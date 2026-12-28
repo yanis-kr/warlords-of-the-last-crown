@@ -26,7 +26,7 @@ var selected := false:
 var empty_slot := false
 ## Roster strips and the transfer sheet draw square tiles without the caption line (approved mockups).
 var show_caption := true
-## Ink on parchment, cream on wood. Two lines let long names such as "Heavy Shooters" stay whole.
+## Two lines let long names such as "Heavy Shooters" stay whole.
 var caption_color := Color("c5d0de")
 var caption_size := 13
 var caption_lines := 1
@@ -81,7 +81,7 @@ func _draw() -> void:
     box.bg_color = FILL
     box.border_color = GOLD if selected else EDGE
     if selected:
-        box.shadow_color = Color(0.1, 0.06, 0.02, 0.8) if caption_color.get_luminance() < 0.5 else Color(GOLD, 0.45)
+        box.shadow_color = Color(GOLD, 0.45)
         box.shadow_size = 6
     draw_style_box(box, frame)
     if portrait != null:
@@ -108,7 +108,7 @@ func _draw() -> void:
         if caption_lines > 1:
             var below := frame.end.y + (0.0 if pace_label.is_empty() else PACE_HEIGHT)
             draw_multiline_string(font, Vector2(0, below + caption_size + 2), caption, HORIZONTAL_ALIGNMENT_CENTER,
-                size.x, caption_size, caption_lines, GOLD if selected and caption_color.get_luminance() > 0.5 else caption_color)
+                size.x, caption_size, caption_lines, GOLD if selected else caption_color)
         else:
             draw_string(font, Vector2(0, size.y - 6), caption, HORIZONTAL_ALIGNMENT_CENTER, size.x, caption_size,
                 GOLD if selected else caption_color)

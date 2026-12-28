@@ -8,7 +8,6 @@ const Half = preload("res://scripts/ui/exchange_half.gd")
 const HeroSheet = preload("res://scripts/ui/hero_sheet.gd")
 const HeroPresentation = preload("res://scripts/ui/hero_presentation.gd")
 const ItemDrag = preload("res://scripts/ui/item_drag.gd")
-const RavenTheme = preload("res://scripts/ui/raven_theme.gd")
 const RavenDialog = preload("res://scripts/ui/raven_dialog.gd")
 const UiStyle = preload("res://scripts/ui/ui_style.gd")
 const CityUi = preload("res://scripts/ui/city_ui.gd")
@@ -47,10 +46,10 @@ func _ready() -> void:
     shell = ResponsiveShell.new()
     add_child(shell)
     shell.heading.text = tr("Exchange")
-    RavenTheme.title_label(shell.heading, 38)
     # A bar that comes and goes changes the width and with it the rows' height, without end (SlotRow).
     shell.content.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE
     shell.use_mockup_header(finished.emit)
+    shell.use_realm_style()
     partners = ScrollContainer.new()
     partners.name = "ExchangePartners"
     partners.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -89,12 +88,12 @@ func _ready() -> void:
     divide_button.text = tr("Divide")
     divide_button.toggle_mode = true
     divide_button.toggled.connect(_divide_toggled)
-    UiStyle.steel_button(divide_button)
+    RealmUi.style_button(divide_button)
     shell.add_action(divide_button)
     done_button = Button.new()
     done_button.name = "ExchangeDone"
     done_button.text = tr("Done")
-    UiStyle.gold_button(done_button)
+    RealmUi.style_button(done_button, true)
     done_button.pressed.connect(finished.emit)
     shell.add_action(done_button)
     drag = ItemDrag.new()
@@ -194,7 +193,7 @@ func _show_partners() -> void:
         button.expand_icon = true
         button.accessibility_name = tr("Exchange with %s") % hero.name
         button.set_meta("chosen", id == place.side)
-        for look: String in ["normal", "hover", "pressed", "focus"]:
+        for look: String in ["normal", "hover", "pressed", "disabled", "focus"]:
             button.add_theme_stylebox_override(look, HeroSheet._tile_style(true, id == place.side))
         button.pressed.connect(func() -> void:
             place.show_side(state, id)

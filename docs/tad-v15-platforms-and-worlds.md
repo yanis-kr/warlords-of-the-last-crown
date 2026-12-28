@@ -272,6 +272,8 @@ On a phone it is nearly as wide as the screen and as tall as its content or the 
 
 **Small windows (0.17.3, #850).** Confirmations, the gain card, the unit card, level-up, rewards, capture, the end-of-turn warning, Army Power, hero ranks, the Crown and dig questions, the rival-turn banner, the hand-over and the ending are night blue with gold headings and at most one gold answer. `RealmUi.window_style()`, `raven_dialog.gd` and `confirm_dialog.gd` hold the look; `small_windows_look_acceptance.gd` checks it.
 
+**Exchange (0.17.4, #851).** Exchange, Garrison and Split army use the same pages, plates and item tiles as the hero screen; the light tile variant is gone. A place that takes the chosen thing has a light green frame. `exchange_look_acceptance.gd` checks it.
+
 **Look (0.17.1, #837).** The menu and the screens around a campaign (New Campaign, Saved Games, Settings, Hall of Fame, How to Play, the Game Guide and the Legend) use the night-blue and gold pieces of `RealmUi`, as the management screens do. One filled gold button is the main action; a chosen option turns gold. Since 0.17.2 the main menu itself shows the approved Sword design (#787): the title in the sky of Last Light Valley, plain words without plates, and one sword under the main action. Its Hall of Fame button wears the shared look where it stands in Settings. `tests/menu_look_acceptance.gd` checks that no wood, parchment or brass plate is left on them, that nothing leaves the screen and that every button can be touched, at six sizes. The map's own bar, lists and place buttons keep the wood for now.
 
 ### 9.6 Place buttons at the movement dial (#682)

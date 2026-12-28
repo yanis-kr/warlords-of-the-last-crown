@@ -5,7 +5,6 @@ extends PanelContainer
 const Movement = preload("res://scripts/core/movement.gd")
 const Artifacts = preload("res://scripts/core/artifacts.gd")
 const ArtAssets = preload("res://scripts/ui/art_assets.gd")
-const RavenTheme = preload("res://scripts/ui/raven_theme.gd")
 const UiStyle = preload("res://scripts/ui/ui_style.gd")
 const SlotRow = preload("res://scripts/ui/slot_row.gd")
 const StackTile = preload("res://scripts/ui/stack_tile.gd")
@@ -16,7 +15,6 @@ const SettlementSummary = preload("res://scripts/ui/settlement_summary.gd")
 const TroopRoster = preload("res://scripts/core/troop_roster.gd")
 const MovementFormat = preload("res://scripts/core/movement_format.gd")
 const TROOP_PLACES := 6
-const GREEN := Color("2f8f4e")
 
 ## A picture or a free place was tapped: kind is "hero", "troops", "slot" or "backpack", `item` what lies there or {}.
 signal tapped(kind: String, key: Variant, item: Dictionary)
@@ -44,11 +42,9 @@ var _packed := 0
 var _civilization := "Human"
 
 func _init() -> void:
-    var frame: StyleBox = RavenTheme.page_style().duplicate()
-    frame.content_margin_left = 12.0
-    frame.content_margin_right = 12.0
-    frame.content_margin_top = 14.0
-    frame.content_margin_bottom = 12.0
+    var frame := RealmUi.box(RealmUi.PLATE, RealmUi.EDGE, 1, 12.0)
+    frame.content_margin_left = 6.0  # seven places in a row need the width of a small phone
+    frame.content_margin_right = 6.0
     add_theme_stylebox_override("panel", frame)
     var column := VBoxContainer.new()
     column.add_theme_constant_override("separation", 3)
@@ -66,6 +62,7 @@ func _init() -> void:
     head.add_child(words)
     heading = HeroSheet._label("", 23, true)
     heading.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+    heading.add_theme_color_override("font_color", RealmUi.GOLD)
     words.add_child(heading)
     leadership = HeroSheet._label("", 18)
     leadership.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -73,9 +70,7 @@ func _init() -> void:
     var led := HBoxContainer.new()
     led.add_theme_constant_override("separation", 4)
     words.add_child(led)
-    var crown := HeroIcon.make("leadership", 20)
-    crown.modulate = Color(0.6, 0.42, 0.25)  # gold is hard to see on parchment
-    led.add_child(crown)
+    led.add_child(HeroIcon.make("leadership", 20))
     led.add_child(leadership)
     movement = HeroSheet._label("", 18)
     movement.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -103,8 +98,8 @@ func _add_mark(zone: Control) -> void:
     mark.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
     var box := StyleBoxFlat.new()
-    box.bg_color = Color(GREEN, 0.18)
-    box.border_color = GREEN
+    box.bg_color = Color(RealmUi.GOOD, 0.18)
+    box.border_color = RealmUi.GOOD
     box.set_border_width_all(5)
     box.set_corner_radius_all(5)
     mark.add_theme_stylebox_override("panel", box)
@@ -192,7 +187,7 @@ func _show_army(state, hero_id: int) -> void:
 ## While troops are held for this army: the movement it would have left, or -1 to show only what it has.
 func show_movement_left(units: int) -> void:
     movement.text = _movement_text if units < 0 else tr("%s, then %s left") % [_movement_text, MovementFormat.from_units(units)]
-    movement.add_theme_color_override("font_color", RavenTheme.INK if units < 0 else Color("a3261f"))
+    movement.add_theme_color_override("font_color", RealmUi.TEXT if units < 0 else RealmUi.BAD)
 
 func _show_heroes() -> void:
     for child: Node in heroes_row.get_children():
@@ -232,7 +227,6 @@ func _show_troops(origins: Dictionary) -> void:
             SettlementTroopSlots.portrait_for(troop, SettlementTroopSlots.dominant_origin(cohort)),
             "%s: %s · %d (%s)" % [_owner, SettlementSummary.troop_name(troop, ""), _troops[troop], ", ".join(parts)])
         tile.show_caption = false
-        tile.caption_color = RavenTheme.INK
         tile.set_meta("item", item)
         tile.pressed.connect(tapped.emit.bind("troops", null, item), CONNECT_DEFERRED)
         troops.add_child(tile)
@@ -278,7 +272,7 @@ func _place(kind: String, key: Variant, artifact_id: String, picture: String, ca
     button.add_child(frame)
     if not picture.is_empty():
         var icon := HeroIcon.make(picture, 0.0)
-        icon.tint = Color.WHITE if filled else Color(RavenTheme.INK, 0.45)
+        icon.tint = Color.WHITE if filled else Color(RealmUi.QUIET, 0.6)
         icon.art = ArtAssets.artifact_icon(artifact_id) if filled else null
         frame.add_child(icon)
     if ultimate:
