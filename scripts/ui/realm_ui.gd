@@ -1,0 +1,135 @@
+class_name RealmUi
+extends RefCounted
+
+## The look of the in-game management screens (#837): night-blue pages, gold headings, quiet blue buttons and one filled
+## gold choice. Kingdom, City, Hero, Recruitment, World and Campaign share these pieces. A screen opts in with
+## `ResponsiveShell.use_realm_style()`; screens that do not keep wood and parchment. Presentation only, no rules.
+
+const RavenTheme = preload("res://scripts/ui/raven_theme.gd")
+
+const PAGE_TOP := Color("17304d")
+const PAGE := Color("081427")
+const PLATE := Color("152b43")
+const PLATE_DOWN := Color("0d1d30")
+const EDGE := Color("50677f")
+const RULE := Color("50677f99")
+const TEXT := Color("f4efe2")
+const QUIET := Color("b9c4d2")
+const GOLD := Color("f8d78e")
+const GOLD_FILL := Color("f0c87b")
+const ON_GOLD := Color("1b1a26")
+const GOOD := Color("84d9ab")
+const BAD := Color("ff9d7a")
+## What needs the player's eye, such as the slowest troop. Always beside a word, never color alone.
+const WARN := Color("ffc360")
+const TRACK := Color("2b3a4e")
+
+## Sizes in canvas units; the canvas is 640 wide on every phone.
+const SECTION := 22
+const BODY := 21
+const CAPTION := 17
+
+static var _page: StyleBoxTexture
+
+## The page behind a whole screen.
+static func page_style() -> StyleBox:
+    if _page == null:
+        var fade := Gradient.new()
+        fade.offsets = PackedFloat32Array([0.0, 0.28, 1.0])
+        fade.colors = PackedColorArray([PAGE_TOP, PAGE.lightened(0.03), PAGE])
+        var texture := GradientTexture2D.new()
+        texture.gradient = fade
+        texture.width = 4
+        texture.height = 256
+        texture.fill_from = Vector2.ZERO
+        texture.fill_to = Vector2(0, 1)
+        _page = StyleBoxTexture.new()
+        _page.texture = texture
+        _page.set_content_margin_all(12.0)
+    return _page
+
+static func box(fill: Color, edge: Color, width := 2, margin := 8.0) -> StyleBoxFlat:
+    var made := StyleBoxFlat.new()
+    made.bg_color = fill
+    made.border_color = edge
+    made.set_border_width_all(width)
+    made.set_corner_radius_all(6)
+    made.set_content_margin_all(margin)
+    return made
+
+static func label(text: String, size := BODY, color := TEXT, bold := false) -> Label:
+    var made := Label.new()
+    made.text = text
+    made.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    made.add_theme_font_size_override("font_size", size)
+    made.add_theme_color_override("font_color", color)
+    if bold:
+        made.add_theme_font_override("font", RavenTheme.body_font(true))
+    return made
+
+## "Army", "Equipment": the gold words above a group.
+static func section(text: String) -> Label:
+    return label(text, SECTION, GOLD, true)
+
+static func rule() -> ColorRect:
+    var line := ColorRect.new()
+    line.color = RULE
+    line.custom_minimum_size.y = 2
+    line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    return line
+
+## A blue button; `primary` is the filled gold one for the main action or the open tab. The caller keeps the touch size,
+## with UiStyle.keep_touch_height or ResponsiveShell.track_action.
+static func style_button(button: Button, primary := false, size := 20) -> void:
+    var fill := GOLD_FILL if primary else PLATE
+    var edge := GOLD if primary else EDGE
+    var words := ON_GOLD if primary else GOLD
+    button.begin_bulk_theme_override()
+    button.add_theme_stylebox_override("normal", box(fill, edge))
+    button.add_theme_stylebox_override("hover", box(fill.lightened(0.08), GOLD))
+    button.add_theme_stylebox_override("pressed", box(fill.darkened(0.2) if primary else PLATE_DOWN, GOLD))
+    button.add_theme_stylebox_override("disabled", box(Color(PLATE_DOWN, 0.7), Color(EDGE, 0.5)))
+    var focus := box(Color.TRANSPARENT, Color.WHITE, 3)
+    focus.draw_center = false
+    button.add_theme_stylebox_override("focus", focus)
+    for color_name: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
+        button.add_theme_color_override(color_name, words)
+    button.add_theme_color_override("font_disabled_color", QUIET)
+    button.add_theme_font_override("font", RavenTheme.body_font(true))
+    button.add_theme_font_size_override("font_size", size)
+    button.end_bulk_theme_override()
+
+## A thin bar without words; the numbers stand beside it.
+static func style_meter(bar: ProgressBar, fill := GOLD_FILL) -> void:
+    bar.show_percentage = false
+    bar.custom_minimum_size.y = 8
+    for part: Array in [["background", TRACK], ["fill", fill]]:
+        var made := StyleBoxFlat.new()
+        made.bg_color = part[1]
+        made.set_corner_radius_all(4)
+        bar.add_theme_stylebox_override(part[0], made)
+
+## One line of facts: the name on the left, the value on the right. A long value wraps under itself.
+class Fact extends HBoxContainer:
+    var title: Label
+    var value: Label
+
+    func _init(text := "", size := BODY) -> void:
+        mouse_filter = Control.MOUSE_FILTER_IGNORE
+        add_theme_constant_override("separation", 12)
+        title = RealmUi.label(text, size)
+        title.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+        add_child(title)
+        value = RealmUi.label("", size, RealmUi.GOLD, true)
+        value.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+        value.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        add_child(value)
+
+    func show_value(text: String, color := RealmUi.GOLD) -> void:
+        value.text = text
+        value.add_theme_color_override("font_color", color)
+
+    ## "9 to 17": what a choice would change. Unchanged values are shown once.
+    func show_change(before: String, after: String, color := RealmUi.GOLD) -> void:
+        show_value(before if before == after else TranslationServer.translate("%s to %s") % [before, after], color)

@@ -1,6 +1,7 @@
 extends MarginContainer
 
 const UiStyle = preload("res://scripts/ui/ui_style.gd")
+const RavenTheme = preload("res://scripts/ui/raven_theme.gd")
 
 ## A full available-area screen with a fixed heading and action row. Content in
 ## the middle may scroll without moving the primary actions off screen.
@@ -9,18 +10,19 @@ var content: ScrollContainer
 var actions: HBoxContainer
 var column: VBoxContainer
 var touch_actions: Array[Control] = []
+var page: PanelContainer
 var back_button: Button
 var close_button: Button
 
 func _ready() -> void:
     size_flags_horizontal = Control.SIZE_EXPAND_FILL
     size_flags_vertical = Control.SIZE_EXPAND_FILL
-    var panel := PanelContainer.new()
-    add_child(panel)
+    page = PanelContainer.new()
+    add_child(page)
     var inset := MarginContainer.new()
     for side: String in ["left", "top", "right", "bottom"]:
         inset.add_theme_constant_override("margin_" + side, 12)
-    panel.add_child(inset)
+    page.add_child(inset)
     column = VBoxContainer.new()
     column.add_theme_constant_override("separation", 8)
     inset.add_child(column)
@@ -62,6 +64,16 @@ func _header_button(kind: String, accessible: String, action: Callable) -> Butto
     button.pressed.connect(action)
     track_action(button)
     return button
+
+## The night-blue look of the management screens (#837), for the page, the title and the two header buttons. Call it after
+## use_mockup_header; the screen styles its own content with RealmUi.
+func use_realm_style() -> void:
+    page.add_theme_stylebox_override("panel", RealmUi.page_style())
+    RavenTheme.title_label(heading, 40)
+    heading.add_theme_color_override("font_color", RealmUi.GOLD)
+    for button: Button in [back_button, close_button]:
+        if button != null:
+            RealmUi.style_button(button)
 
 func add_action(button: Button) -> void:
     button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
