@@ -73,6 +73,7 @@ var hero_card_frame: PanelContainer
 var card_title: Label
 var card_health: ProgressBar
 var card_health_value: Label
+var card_experience: RealmUi.Fact
 var next_rank: Label
 ## Where the movement comes from (#839): the hero alone, the slowest troops, the army with its best bonus, what is left.
 var pace_box: VBoxContainer
@@ -251,6 +252,7 @@ func _build_hero_card(box: VBoxContainer) -> void:
     column.add_child(rank_row)
     card_class = RealmUi.label("", 23, RealmUi.TEXT, true)
     card_class.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS  # next to Level Up a long rank gives way, not the screen
+    card_class.resized.connect(_fit_rank)
     _build_rank_button(rank_row)
     card_health_value = RealmUi.label("", 20, RealmUi.GOOD)
     rank_row.add_child(card_health_value)
@@ -259,11 +261,11 @@ func _build_hero_card(box: VBoxContainer) -> void:
     card_health.accessibility_name = tr("Hero health")
     RealmUi.style_meter(card_health)
     column.add_child(card_health)
-    var experience := RealmUi.Fact.new(tr("Experience"), 20)
-    experience.title.autowrap_mode = TextServer.AUTOWRAP_OFF
-    experience.title.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-    hero_xp_label = experience.value
-    column.add_child(experience)
+    card_experience = RealmUi.Fact.new(tr("Experience"), 20)
+    card_experience.title.autowrap_mode = TextServer.AUTOWRAP_OFF
+    card_experience.title.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+    hero_xp_label = card_experience.value
+    column.add_child(card_experience)
     hero_xp.reparent(column)
     RealmUi.style_meter(hero_xp)
     card_leadership = ProgressBar.new()
@@ -313,14 +315,19 @@ func _build_pace(rows: VBoxContainer) -> void:
     for part: Control in [pace_heading, pace_solo, pace_slowest, pace_army, pace_left, card_movement]:
         pace_box.add_child(part)
 
-## A long name takes a smaller size before it is ever cut.
+## A long name or rank takes a smaller size before it is ever cut.
 func _fit_hero_name() -> void:
-    var points := 40
-    var font := card_title.get_theme_font("font")
-    while points > 20 and font.get_string_size(card_title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, points).x > card_title.size.x:
+    _fit_words(card_title, 40, 20)
+
+func _fit_rank() -> void:
+    _fit_words(card_class, 23, 17)
+
+func _fit_words(label: Label, points: int, least: int) -> void:
+    var font := label.get_theme_font("font")
+    while points > least and font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, points).x > label.size.x:
         points -= 1
-    if card_title.get_theme_font_size("font_size") != points:
-        card_title.add_theme_font_size_override("font_size", points)
+    if label.get_theme_font_size("font_size") != points:
+        label.add_theme_font_size_override("font_size", points)
 
 ## The other heroes take a row of their own. On a short screen the next rank and the hero's solo pace then move behind the
 ## portrait, so that the army, the equipment and the backpack stay in view together.
@@ -388,9 +395,9 @@ func _refit_sheet() -> void:
 func _build_portrait_button(portrait_frame: PanelContainer) -> void:
     portrait_button = Button.new()
     portrait_button.name = "HeroAbilitiesToggle"
-    portrait_button.focus_mode = Control.FOCUS_NONE
     portrait_button.mouse_filter = Control.MOUSE_FILTER_PASS
-    for state_name: String in ["normal", "hover", "pressed", "disabled", "focus"]:
+    RealmUi.style_button(portrait_button)  # for its focus frame
+    for state_name: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
         portrait_button.add_theme_stylebox_override(state_name, StyleBoxEmpty.new())
     portrait_button.pressed.connect(_toggle_facts)
     portrait_frame.add_child(portrait_button)
@@ -428,10 +435,13 @@ func _refresh_hero_card(army: Dictionary, troops_in_army: Dictionary) -> void:
     card_health.max_value = maxi(most, 1)
     card_health.value = health
     card_health_value.text = tr("%d / %d HP") % [health, most]
+    for part: Control in [card_health, card_health_value, card_experience]:
+        part.visible = not hero.is_empty()
     card_class.text = HeroPresentation.class_and_rank(hero) if not hero.is_empty() else ""
     _rank_hero = hero
     if level_up_button.visible and not HeroPresentation.Heroes.unlocked_milestones(hero).is_empty():
         card_class.text = tr(HeroPresentation.title(hero))  # Level Up takes the room of the class
+    _fit_rank()
     shared_command = army.heroes.size() > 1
     rank_button.visible = not hero.is_empty()
     _fit_hero_card()
@@ -477,7 +487,7 @@ func _reorder_management_sections() -> void:
     var home: Control = hero_card if wide else management_box
     if hero_tabs.get_parent() != home:
         hero_tabs.reparent(home, false)
-        hero_tabs.custom_minimum_size.x = 250.0 if wide else 0.0
+        hero_tabs.custom_minimum_size.x = 220.0 if wide else 0.0
         hero_tabs.size_flags_horizontal = Control.SIZE_SHRINK_END if wide else Control.SIZE_EXPAND_FILL
         hero_tabs.size_flags_vertical = Control.SIZE_SHRINK_CENTER if wide else Control.SIZE_FILL
     # Who commands and their five values, the army, what the hero carries; in a city then the way into it.
@@ -846,6 +856,14 @@ func question_buttons() -> Array[Button]:
         buttons.append_array([disband_quantity.minus, disband_quantity.plus])
     return buttons
 
+## Every line the screen shows, for assistive technology.
+func visible_text() -> PackedStringArray:
+    var shown := PackedStringArray()
+    for label: Label in find_children("*", "Label", true, false):
+        if label.is_visible_in_tree() and not label.text.strip_edges().is_empty():
+            shown.append(label.text)
+    return shown
+
 ## What the open dialog says, for assistive technology.
 func question_text() -> PackedStringArray:
     var question := open_question()
@@ -945,6 +963,10 @@ func _pace_note(facts: Dictionary, army: Dictionary) -> String:
 func _army_stack_selected(troop: String) -> void:
     _show_unit_card(troop)
     presentation_changed.emit()
+    await get_tree().process_frame  # the card has its height only after the next layout
+    await get_tree().process_frame
+    if unit_card.is_visible_in_tree():
+        shell.content.ensure_control_visible(unit_card)
 
 func _clear_stack() -> void:
     army_stacks.clear_selection()

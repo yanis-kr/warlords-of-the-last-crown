@@ -13,6 +13,7 @@ static func run(check: Callable, tree: SceneTree) -> void:
     var canvas := tree.root.content_scale_size
     _window(tree, Vector2i(375, 667))
     await _movement(check, tree)
+    await _hand_over(check, tree)
     await _full(check, tree)
     tree.root.size = size
     tree.root.content_scale_size = canvas
@@ -43,7 +44,7 @@ static func _marks(panel) -> Dictionary:
         if tile.pace_limit != tile.pace_label.begins_with("Slowest") or (tile.empty_slot and not tile.pace_label.is_empty()):
             marks.wrong = true
         if not tile.empty_slot:
-            marks[tile.get_meta("troop")] = tile.pace_limit and tile.pace_label in tile.accessibility_name
+            marks[tile.get_meta("troop")] = tile.pace_limit and tile.accessibility_description == tile.pace_label and tile.accessibility_name.ends_with(")")
     return marks
 
 static func _army(game, troops: Dictionary) -> Dictionary:
@@ -111,9 +112,48 @@ static func _movement(check: Callable, tree: SceneTree) -> void:
     check.call(not panel.pace_solo.is_visible_in_tree(), "on a short screen with two heroes the solo pace waits behind the portrait")
     panel.portrait_button.pressed.emit()
     check.call(panel.pace_solo.is_visible_in_tree() and panel.next_rank.is_visible_in_tree(), "and one tap shows it")
+    check.call(panel.portrait_button.focus_mode == Control.FOCUS_ALL and Array(panel.visible_text()).has("12 + 1 = 13")
+        and Array(panel.visible_text()).has("8 + 1 = 9"), "the keyboard reaches the portrait, and the shown numbers are spoken")
     army.heroes.erase(lysa)
     panel._refresh()
     check.call(panel.pace_solo.get_parent() == panel.pace_box and panel.pace_solo.get_index() == 1 and panel.next_rank.get_index() == 1, "alone again, it is back in its place")
+    instance.free()
+
+## Troops that go to the garrison and come back, and boots given to the companion, count at once.
+static func _hand_over(check: Callable, tree: SceneTree) -> void:
+    var instance = await Gains.campaign(tree)
+    var game = instance.state
+    var army := _army(game, {"cavalry": 2, "spearmen": 2})
+    var id: int = game._selected_armies.get(1, 0)
+    var hero: Dictionary = army.heroes[0]
+    hero.equipment = {}
+    hero.backpack = []
+    hero.movement_bonus = 0
+    instance._open_hero()
+    await _settle(tree)
+    var panel = instance.troop_panel
+    for step: Array in [[id, army.tile, "Cavalry · 16", {"cavalry": true}], [army.tile, id, "Spearmen · 8", {"spearmen": true, "cavalry": false}]]:
+        var quote: Dictionary = game.exchange_quote(1, step[0], step[1], "spearmen", 2)
+        var to_army: bool = step[1] is int
+        var offer: Dictionary = game.preview_garrison_transfer(1, id, army.tile, to_army, quote.batches)
+        var result: Dictionary = game.transfer_garrison(1, id, army.tile, to_army, quote.batches, offer)
+        panel.open(game)
+        check.call(result.success and panel.pace_slowest.value.text == step[2] and _marks(panel) == step[3],
+            "spearmen %s the garrison: %s %s" % ["from" if to_army else "to", panel.pace_slowest.value.text, _marks(panel)])
+    var lysa := Heroes.create(90, "Warden", "Lysa")
+    lysa.movement_bonus = 0
+    army.heroes.append(lysa)
+    hero.backpack = [Artifacts.BOOTS]
+    panel._refresh()
+    panel._backpack_pressed(Artifacts.BOOTS)
+    var worn: String = panel.pace_army.title.text
+    panel._give_artifact(Artifacts.BOOTS, "boots", 90)
+    var given: String = panel.pace_army.value.text
+    panel._select_hero(90)
+    panel._backpack_pressed(Artifacts.BOOTS)
+    check.call(worn.ends_with("from Aldric") or worn.ends_with("from %s" % hero.name), "worn boots name their hero: %s" % worn)
+    check.call(given == "8 + 0 = 8" and panel.pace_army.title.text.ends_with("from Lysa") and not panel.pace_army.value.text.begins_with("8 + 0"),
+        "given away they count for nobody until the companion wears them: %s, then %s %s" % [given, panel.pace_army.title.text, panel.pace_army.value.text])
     instance.free()
 
 ## Six kinds of troops, two heroes, every slot worn, a backpack with more than one page and a waiting level-up.
@@ -145,4 +185,16 @@ static func _full(check: Callable, tree: SceneTree) -> void:
         check.call(outside.is_empty() and sheet.backpack_more != null and _marks(panel).size() == 6 and _marks(panel).heavy_shooters,
             "a full army with full equipment is in view at %s: %s in %s" % [size, outside, view])
         check.call(panel.hero_xp_label.get_line_count() == 1, "the waiting level is said in one line at %s" % size)
+        panel.army_stacks._choose("spearmen")
+        await _settle(tree)
+        check.call(view.encloses(panel.unit_card.get_global_rect()) and view.encloses(panel.disband_button.get_global_rect()),
+            "the chosen stack's values and Disband come into view at %s: %s" % [size, panel.unit_card.get_global_rect()])
+        var cut := []
+        for rank: String in ["Field Marshal", "Trailblazer", "Pathfinder"]:
+            panel.card_class.text = rank
+            panel._fit_rank()
+            var points: int = panel.card_class.get_theme_font_size("font_size")
+            if panel.card_class.get_theme_font("font").get_string_size(rank, HORIZONTAL_ALIGNMENT_LEFT, -1, points).x > panel.card_class.size.x:
+                cut.append([rank, points, panel.card_class.size.x])
+        check.call(cut.is_empty(), "no rank is cut beside Level Up at %s: %s" % [size, cut])
     instance.free()

@@ -65,6 +65,7 @@ func show_army(troops: Dictionary, origins: Dictionary) -> void:
         total += count
     heading.text = tr("Army · %d troops") % total if total != 1 else tr("Army · 1 troop")
     var keys := ArtAssets.ranked(troops.keys().filter(func(key: String) -> bool: return troops[key] > 0))
+    var long_names := false
     for troop: String in keys:
         var cohort: Dictionary = origins.get(troop, {})
         var single_origin: String = cohort.keys().front() if cohort.size() == 1 else ""
@@ -76,11 +77,12 @@ func show_army(troops: Dictionary, origins: Dictionary) -> void:
         var tile := StackTile.new().setup(display_name.replace("Orc ", "").replace("Human ", ""), troops[troop],
             SettlementTroopSlots.portrait_for(troop, single_origin if not single_origin.is_empty() else SettlementTroopSlots.dominant_origin(cohort)),
             "%s · %d (%s)" % [display_name, troops[troop], ", ".join(parts)])
+        long_names = long_names or " " in tile.caption
         var pace: int = Movement.TROOPS[troop].points
         tile.pace_limit = slowest.has(troop)
         tile.pace_label = tr("Slowest %d") % pace if tile.pace_limit else tr("Move %d") % pace
-        tile.accessibility_name += " · " + tile.pace_label
-        tile.tooltip_text = tile.accessibility_name
+        tile.accessibility_description = tile.pace_label
+        tile.tooltip_text = "%s · %s" % [tile.accessibility_name, tile.pace_label]
         tile.caption_lines = 2
         tile.caption_size = 17
         tile.caption_color = RealmUi.TEXT
@@ -89,13 +91,10 @@ func show_army(troops: Dictionary, origins: Dictionary) -> void:
         tile.pressed.connect(_choose.bind(troop))
         tiles.add_child(tile)
     # One line for the names unless one of them needs two, such as "Giant Eagles".
-    tiles.caption_height = StackTile.PACE_HEIGHT + (44.0 if _long_names(keys) else 24.0)
+    tiles.caption_height = StackTile.PACE_HEIGHT + (44.0 if long_names else 24.0)
     var shown := tiles.get_child_count()
     for _i in range(maxi(SLOTS_PER_ROW - shown, 1 if shown < ArtAssets.TROOP_ORDER.size() else 0)):
         tiles.add_child(StackTile.placeholder())
-
-func _long_names(troops: Array) -> bool:
-    return troops.any(func(troop: String) -> bool: return " " in SettlementSummary.troop_name(troop, "") or " " in SettlementSummary.troop_name(troop, "Orc"))
 
 func _choose(troop: String) -> void:
     select(troop)
