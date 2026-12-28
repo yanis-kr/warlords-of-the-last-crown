@@ -97,7 +97,7 @@ static func run(check: Callable, tree: SceneTree) -> void:
     instance._open_hero()
     await Exchange._settle(tree)
     var hero_screen = instance.troop_panel
-    var ways: Array = hero_screen.formation_grid.get_children().filter(func(way: Control) -> bool: return way.is_visible_in_tree())
+    var ways: Array = hero_screen.shell.actions.get_children().filter(func(way: Control) -> bool: return way.is_visible_in_tree() and way.name != "TroopDone")
     check.call(ways == [hero_screen.city_button] and hero_screen.city_button.text == "Open City", "the hero screen in a city has one way into it: %s" % [ways])
     hero_screen.city_button.pressed.emit()
     check.call(management.visible and not hero_screen.visible and management.gate == gate

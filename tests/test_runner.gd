@@ -41,6 +41,7 @@ func _run_tests() -> void:
     await preload("res://tests/army_power_presentation_acceptance.gd").run(check, self)
     await preload("res://tests/realm_ui_acceptance.gd").run(check, self)
     await preload("res://tests/hero_army_acceptance.gd").run(check, self)
+    await preload("res://tests/realm_flow_acceptance.gd").run(check, self)
     await preload("res://tests/hero_items_acceptance.gd").run(check, self)
     await preload("res://tests/exchange_screen_acceptance.gd").run(check, self)
     await preload("res://tests/garrison_screen_acceptance.gd").run(check, self)
@@ -5894,8 +5895,8 @@ func _test_kingdom_overview() -> void:
     check(troop_panel.hero_card.get_index() < troop_panel.hero_tabs.get_index()
         and troop_panel.hero_tabs.get_index() < troop_panel.hero_details.get_index()
         and troop_panel.hero_details.get_index() < troop_panel.army_stacks.get_index()
-        and troop_panel.army_stacks.get_index() < troop_panel.formation_grid.get_index(),
-        "portrait army details lead with the hero card, then tabs, details, the army and the city's offices")
+        and troop_panel.army_stacks.get_index() < troop_panel.feedback.get_index(),
+        "portrait army details lead with the hero card, then tabs, details, the army and the answer line")
     check(troop_panel.card_title.text.contains("Scout") and troop_panel.card_leadership.max_value > 0,
         "the hero card shows the selected hero and a leadership bar")
     instance._close_troops()
