@@ -7592,7 +7592,7 @@ func _test_startup_main_menu() -> void:
         await process_frame
         check(_start_page_fits(instance, ["MainTitle", "ResumeCampaign", "OpenNewGame", "OpenHallOfFame", "OpenHowToPlay", "OpenSettings"]),
             "the menu with Continue fits %s" % window_size)
-    await _check_main_menu_plates(instance)
+    await _check_main_menu_sword(instance)
     root.size = Vector2i(390, 844)
     await process_frame
     instance._open_main_menu()
@@ -7615,7 +7615,7 @@ func _test_startup_main_menu() -> void:
     root.size = previous_size
 
 ## The calm menu of issue #787, with the longest summary a save can have, on every kind of screen.
-func _check_main_menu_plates(instance) -> void:
+func _check_main_menu_sword(instance) -> void:
     var menu = instance.start_menu
     var names := ["ResumeCampaign", "OpenNewGame", "OpenHowToPlay", "OpenSettings"]
     for window_size: Vector2i in [Vector2i(320, 568), Vector2i(390, 844), Vector2i(844, 390), Vector2i(820, 1180), Vector2i(1280, 720)]:
@@ -7631,7 +7631,7 @@ func _check_main_menu_plates(instance) -> void:
         var above: Rect2 = menu.find_child("ResumeCampaign", true, false).get_global_rect()
         check(title.size.y <= menu.size.y * (0.4 if window_size.y < 480 else 0.3) and (window_size.y < 480 or title.end.y <= above.position.y),
             "the title takes at most 30%% of the height, above the buttons, at %s" % window_size)
-        check(window_size.y < 480 or title.position.y >= menu.size.y * 0.25, "the painting is free above the title at %s" % window_size)
+        check(window_size.y < 480 or title.end.y <= menu.size.y * 0.30, "the title stays in the sky at %s" % window_size)
         var resume: Button = menu.find_child("ResumeCampaign", true, false)
         var lines := resume.find_children("*", "Label", true, false)
         check(lines.size() == 2 and lines.all(func(label: Label) -> bool: return label.get_line_count() == 1),
@@ -7640,11 +7640,11 @@ func _check_main_menu_plates(instance) -> void:
             var button: Button = menu.find_child(id, true, false)
             check(button.get_combined_minimum_size().x <= button.size.x + 0.5 and button.size.x <= resume.size.x + 0.5,
                 "%s has room for its words at %s" % [id, window_size])
-        check(names.map(func(id: String) -> bool: return menu.find_child(id, true, false).get_theme_stylebox("normal").blue)
-            == [true, false, false, false], "only Continue is blue when there is a save")
+        check(resume.find_child("Sword", true, false) is TextureRect and menu.find_children("Sword", "TextureRect", true, false).size() == 1,
+            "only Continue has the sword when there is a save")
     menu.open_main("")
-    check(menu.find_child("OpenNewGame", true, false).get_theme_stylebox("normal").blue,
-        "New Campaign is the blue button when there is no save")
+    check(menu.find_child("OpenNewGame", true, false).find_child("Sword", true, false) is TextureRect,
+        "New Campaign has the sword when there is no save")
 
 func _test_default_campaign_menu() -> void:
     var previous_size := root.size

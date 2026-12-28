@@ -1,9 +1,7 @@
-# Background assets
+# Last Light Valley
 
-Planned, not yet created: `main-menu-background.webp`, an opaque landscape image for the main menu and campaign introduction. Suggested master: 3840 × 2160, with a compressed 1920 × 1080 delivery variant and smaller variants as needed. Preserve safe space for independently rendered UI and test cropping on target screens. Record provenance and licensing as described in [branding](../branding/README.md). See [art direction](../../docs/ART-DIRECTION.md).
+[Approved sources, prompts and artwork notes](https://github.com/yanis-kr/warlords-of-the-last-crown/tree/0d3a39bd30e6763ffc6d6fdfe72a1e2e40809128/docs/evidence/787-approved) for [#787](https://github.com/yanis-kr/warlords-of-the-last-crown/issues/787). The owner selected the Sword layout and the supplied crown. The paintings were made with OpenAI ImageGen, which did not expose a model version. The SVG is original project work. See the linked record for use and provenance. The existing Pirata One and Gelasio faces are licensed under the SIL OFL.
 
-## Main menu landscape
+The background is the 852 × 1846 last-light.png encoded as WebP at quality 92. Godot crops it to the viewport. The menu draws the heading with live fonts and uses assets/ui/menu-sword.svg beneath its primary action. Both PNG menu mockups are references only.
 
-`menu-landscape-v1.png` is original artwork generated using the built-in OpenAI ImageGen tool for #248, without reference images or third-party source assets. The original generation `exec-c186212b-ac6c-44f4-a568-af727e411fca.png` is used unchanged. The game crops it responsively and adds a dark veil; labels and controls remain separately rendered.
-
-> Use case: illustration-story. Original landscape background art for a mobile-friendly medieval fantasy strategy game's main menu. An expansive painterly kingdom in warm late afternoon light: a distant stone castle on a ridge, wooded valleys and a winding river, mountains in the far distance, atmosphere of adventure and discovery. Rich, original hand-painted gouache and oil illustration with restrained earth, forest green, deep blue and antique gold. Widescreen composition with calm low-contrast darkened center and lower center to leave clear space for separately rendered menu controls and title; no foreground characters. Do not include any text, logos, letters, user-interface, recognizable copyrighted game imagery or copied artwork.
+To rebuild the platform files, download iOS-App-Icon.png and launch@2x.png from the approved sources into one directory and run `node tools/ios/build-app-art.cjs <directory>` with Playwright Chromium installed. Only the crown is resized. The launch image is the supplied text-free portrait. No font or campaign data changes are required.
