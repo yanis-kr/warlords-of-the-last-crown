@@ -6,6 +6,7 @@ const ORDER: Array = Game.Production.RECRUIT_ALL_ORDER
 const ALL := {"heavy_shooters": 1, "giant_eagles": 2, "cavalry": 4, "archers": 8, "spearmen": 16}
 
 static func run(check: Callable) -> void:
+    _projected_purchase(check)
     _hero_then_garrison(check)
     _sides_without_room(check)
     _armies_at_the_gate(check)
@@ -278,3 +279,30 @@ static func _matches_two_purchases(check: Callable) -> void:
     check.call(wrong.limits == 0, "150 random cities: after everything is chosen nothing more can be (%d wrong)" % wrong.limits)
     check.call(wrong.fewer == 0, "150 random cities: one troop fewer can always be bought, and added again (%d wrong)" % wrong.fewer)
     check.call(wrong.exact == 0, "150 random cities: the maximum of a partly chosen order is exact (%d wrong)" % wrong.exact)
+
+static func _projected_purchase(check: Callable) -> void:
+    var game := _city()
+    var army := game.selected_army(1)
+    army.troops = {"cavalry": 4}
+    army.heroes[0].movement_bonus = 1
+    army.movement_spent = Vector2i(1, 2)
+    var before := game.snapshot()
+    var quote := _quote(game, {"spearmen": 3, "archers": 1})
+    var side: Dictionary = quote.hero
+    check.call(game.snapshot() == before and side.movement_before == 17 and side.movement_after == 9
+        and side.remaining_before == 34 and side.remaining_after == 18,
+        "two tied slow stacks preserve the half-day spent and preview exact quarter points")
+    check.call(_line(quote, "spearmen").stack_leadership == 3 and side.power_before == game.army_power(1, _hero_id(game)).total,
+        "stack leadership and current army power come from the live force")
+    var bought := game.recruit_split(1, _gate(game), _hero_id(game), quote)
+    check.call(bought.success and side.power_after == game.army_power(1, _hero_id(game)).total
+        and side.remaining_after == Game.Movement.army_remaining(army)
+        and side.capacity_after == Game.Movement.leadership_used(army.troops)
+        and game.factions[1].gold == quote.gold_remaining, "preview matches committed mixed order")
+    game.factions[1].gold = 10
+    var city: Dictionary = game.factions[1].capital
+    city.production.spearmen.reserve = 1
+    city.garrison_capacity = 11
+    quote = game.preview_recruit_split(1, _gate(game), 0, {})
+    check.call(_line(quote, "spearmen").limits == PackedStringArray(["stock", "gold", "room"])
+        and quote.hero.is_empty() and not quote.garrison.has("remaining_after"), "all three limits bind at one garrison recruit")
