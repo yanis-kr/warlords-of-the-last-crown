@@ -86,6 +86,7 @@ func _ready() -> void:
     visibility_changed.connect(queue_redraw)
     shell = ResponsiveShell.new()
     add_child(shell)
+    shell.use_realm_style()
     navigation = HBoxContainer.new()
     shell.add_header(navigation)
     navigation.add_theme_constant_override("separation", 10)

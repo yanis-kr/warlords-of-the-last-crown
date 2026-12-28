@@ -73,6 +73,7 @@ var _histories_open := {}  # hero id -> true while the whole history is on the c
 func _ready() -> void:
     shell = ResponsiveShell.new()
     add_child(shell)
+    shell.use_realm_style()
     heading = shell.heading
     heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
     heading.add_theme_font_size_override("font_size", 16)
@@ -212,7 +213,7 @@ func _dress(points: float) -> void:
     title.visible = not past
     for control: Control in [gold, income, coin]:
         control.visible = not past
-    RavenTheme.apply_wood_button(done, int(15 * points))
+    RealmUi.style_button(done, false, int(15 * points))
     done.text = tr("Back") if past else tr("Map")
     done.accessibility_name = tr("Back") if past else tr("Back to map")
     done.custom_minimum_size.x = 84 * points
@@ -244,7 +245,7 @@ func _dress(points: float) -> void:
     tabs.add_theme_color_override("font_unselected_color", RavenTheme.CREAM)
     tabs.add_theme_color_override("font_hovered_color", Color.WHITE)
     for button: Button in [recruitment_filter, recruitment_sort, burial_button]:
-        RavenTheme.apply_wood_button(button, int(14 * points))
+        RealmUi.style_button(button, false, int(14 * points))
         button.clip_text = true
     cards.columns = 2 if UiStyle.room(self).x / points >= 760.0 else 1
     for direction: String in ["h_separation", "v_separation"]:
@@ -329,7 +330,7 @@ func _add_card(index: int, body: Control, spoken: String, points: float) -> void
     place.accessibility_name = tr("Show %s on the map") % targets.get_item_text(index)
     place.custom_minimum_size = Vector2(52, 44) * points
     place.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-    RavenTheme.apply_wood_button(place, int(14 * points))
+    RealmUi.style_button(place, false, int(14 * points))
     place.pressed.connect(func() -> void:
         targets.select(index)
         _show_selected_location())
@@ -383,7 +384,7 @@ func _shortcut(parent: Container, caption: String, points: float, callback: Call
     var button := Button.new()
     button.text = caption
     button.custom_minimum_size = Vector2(44, 44) * points
-    RavenTheme.apply_wood_button(button, int(14 * points))
+    RealmUi.style_button(button, false, int(14 * points))
     button.pressed.connect(callback)
     parent.add_child(button)
     return button
