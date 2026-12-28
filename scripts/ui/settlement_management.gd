@@ -546,7 +546,7 @@ func _show_hire_offer(on_city: bool) -> void:
         availability = tr("Need %dg more") % missing
     var scale_unit := CityUi.unit(self)
     hire_offer.custom_minimum_size.y = 44 * scale_unit
-    # Brass, like every other main action, only while a hero can really be hired.
+    # Gold only while a hero can really be hired.
     if reason.is_empty():
         RealmUi.style_button(hire_offer, true, int(16 * scale_unit))
     else:

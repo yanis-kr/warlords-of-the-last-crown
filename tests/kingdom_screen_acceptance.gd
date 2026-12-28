@@ -199,8 +199,9 @@ static func _tavern(check: Callable, tree: SceneTree) -> void:
         await _frames(tree)
         var plot = instance.settlement_management.scene.plots["Tavern"]
         var hire: Button = instance.settlement_management.hire_offer
-        var brass: bool = hire.get_theme_stylebox("normal") == RavenTheme.button_style("brass", "normal")
-        check.call((plot.note.visible and plot.note.text == "Hire a hero" and plot.badge.visible) == (gold == price) and brass == (gold == price),
+        var skin := hire.get_theme_stylebox("normal") as StyleBoxFlat
+        check.call((plot.note.visible and plot.note.text == "Hire a hero" and plot.badge.visible) == (gold == price) \
+            and skin != null and skin.bg_color == (RealmUi.GOLD_FILL if gold == price else RealmUi.PLATE),
             "the Tavern calls for a hero exactly when one can be hired (%d of %d gold)" % [gold, price])
         instance._close_settlement_management()
     instance.queue_free()
