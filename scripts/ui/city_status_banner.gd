@@ -28,7 +28,7 @@ func _ready() -> void:
     column.alignment = BoxContainer.ALIGNMENT_CENTER
     column.add_theme_constant_override("separation", 2)
     row.add_child(column)
-    title = CityUi.label("", 15, RavenTheme.CREAM, true)
+    title = CityUi.label("", 15, RealmUi.TEXT, true)
     title.name = "ConstructionStatusTitle"
     title.clip_text = true
     title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -37,7 +37,7 @@ func _ready() -> void:
     bar = ProgressBar.new()
     bar.show_percentage = false
     bar.max_value = 1.0
-    bar.add_theme_stylebox_override("background", CityUi.box(Color("0a1226"), RavenTheme.BRASS_DARK, 2, 6, 0))
+    bar.add_theme_stylebox_override("background", CityUi.box(Color("0a1226"), RealmUi.EDGE, 2, 6, 0))
     bar.add_theme_stylebox_override("fill", CityUi.box(Color("4f8fdc"), Color("a9d0ff"), 2, 6, 0))
     column.add_child(bar)
     detail = CityUi.label("", 13)
@@ -83,7 +83,7 @@ func _describe(state, city: Dictionary, offer_choice: bool) -> void:
     detail.add_theme_font_size_override("font_size", int(13 * points))
     bar.custom_minimum_size.y = 9 * points
     var active := not pending.is_empty()
-    add_theme_stylebox_override("panel", CityUi.box(RealmUi.PLATE if active else RealmUi.PLATE_DOWN, Color("6fa8e8") if active else RavenTheme.BRASS_DARK, 2, 8, 5 * points))
+    add_theme_stylebox_override("panel", CityUi.box(RealmUi.PLATE if active else RealmUi.PLATE_DOWN, Color("6fa8e8") if active else RealmUi.EDGE, 2, 8, 5 * points))
     custom_minimum_size.y = 62 * points
     bar.visible = active
     badge.visible = active

@@ -142,6 +142,7 @@ static func _turns(check: Callable, tree: SceneTree, root: String) -> void:
     var listed: Array = main._semantic_entries().map(func(entry: Dictionary) -> String: return entry.name)
     check.call(listed == ["Keep in Slot 2 · Empty", "Keep in Slot 3 · Empty", "Restore Without Keeping It", "Back"],
         "the web page lists every answer: %s" % [listed])
+    check.call(_is_default(main.confirm_dialog, main.confirm_dialog.cancel_button), "restoring still defaults to the way back")
     main.confirm_dialog.choices.get_node("SaveSlot2").pressed.emit()
     check.call(Slots.read(Slots.slot_path(root, 2)).state.snapshot() == morning.state.snapshot(), "the autosave is kept in the chosen slot")
     check.call(main.state.snapshot() == Save.read(root).state.snapshot() and main.handoff.visible,
@@ -159,6 +160,12 @@ static func _turns(check: Callable, tree: SceneTree, root: String) -> void:
     await _new_campaign(check, tree, main, root)
     main.free()
 
+## The default answer has the focus and is the only gold one.
+static func _is_default(dialog, answer: Button) -> bool:
+    var gold: Color = answer.get_theme_stylebox("normal").bg_color
+    return answer.has_focus() and dialog.buttons().all(func(button: Button) -> bool:
+        return button == answer or button.get_theme_stylebox("normal").bg_color != gold)
+
 ## The one autosave belongs to whoever plays, so a new campaign asks about the old one first.
 static func _new_campaign(check: Callable, tree: SceneTree, main, root: String) -> void:
     var old := Game.new()
@@ -174,6 +181,7 @@ static func _new_campaign(check: Callable, tree: SceneTree, main, root: String) 
     check.call(dialog.visible and dialog.message.text.contains("day 9") and dialog.choices.get_child_count() == 4
         and dialog.choices.get_node("SaveSlot1").text.begins_with("Keep in Slot 1 · Day ") and dialog.choices.get_node("SaveSlot3").text == "Keep in Slot 3 · Empty",
         "a new campaign offers to keep the old one")
+    check.call(_is_default(dialog, dialog.choices.get_node("WithoutKeeping")), "starting without keeping it is the default answer (#859)")
     dialog.cancel_button.pressed.emit()
     dialog.wait("Saving")
     dialog.cancel()

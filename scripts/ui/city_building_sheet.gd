@@ -48,7 +48,7 @@ func _ready() -> void:
     body = VBoxContainer.new()
     body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     scroll.add_child(body)
-    reason = CityUi.label("", 14, RavenTheme.INK, true)
+    reason = CityUi.label("", 14, RealmUi.TEXT, true)
     reason.name = "BuildingReason"
     reason.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     reason.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -86,7 +86,7 @@ func refresh() -> void:
     var points := CityUi.unit(self)
     var plan: Dictionary = Construction.BUILDINGS[building]
     var now := CityUi.building_state(state, city, building)
-    var skin := CityUi.box(RavenTheme.PARCHMENT, RavenTheme.BRASS, int(3 * points), int(14 * points), 14 * points)
+    var skin := CityUi.box(RealmUi.PAGE.lightened(0.03), RealmUi.GOLD_FILL.darkened(0.25), 2, int(14 * points), 14 * points)
     skin.corner_radius_bottom_left = 0
     skin.corner_radius_bottom_right = 0
     panel.add_theme_stylebox_override("panel", skin)
@@ -104,19 +104,19 @@ func refresh() -> void:
     names.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     names.alignment = BoxContainer.ALIGNMENT_CENTER
     head.add_child(names)
-    var title := _ink(building, 21 * points, true)
+    var title := _words(building, 21 * points, true)
     title.name = "BuildingTitle"
     names.add_child(title)
     var status_row := HBoxContainer.new()
     status_row.add_child(StatusBadge.make(CityUi.BADGES[now.id], 22 * points))
-    var status := _ink(now.text, 15 * points, true)
+    var status := _words(now.text, 15 * points, true)
     status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     status_row.add_child(status)
     names.add_child(status_row)
     var room := Control.new()
     room.custom_minimum_size.x = 40 * points  # the close button
     head.add_child(room)
-    body.add_child(_ink(tr(PURPOSES.get(building, "")), 15 * points))
+    body.add_child(_words(tr(PURPOSES.get(building, "")), 15 * points))
     for line: String in effects(city, building):
         body.add_child(_fact("•", line, points))
     var troop := CityUi.troop_of(building)
@@ -135,18 +135,19 @@ func refresh() -> void:
             link.icon = null
             link.disabled = done
             if done:
-                RavenTheme.apply_wood_button(link, int(14 * points))
+                RealmUi.style_button(link, false, int(14 * points))
             else:
-                RavenTheme.apply_brass_button(link, int(15 * points))
+                RealmUi.style_button(link, false, int(15 * points))
             link.add_theme_color_override("font_disabled_color", CityUi.GOOD)
             link.custom_minimum_size.y = 44 * points
+            link.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART  # the longest name is wider than a 320-point phone
             link.pressed.connect(func() -> void: building_chosen.emit(needed))
             body.add_child(link)
         var cost := HBoxContainer.new()
         cost.name = "BuildingCost"
         cost.add_theme_constant_override("separation", int(8 * points))
         cost.add_child(CityUi.picture(CityUi.COIN, 22 * points, 22 * points))
-        cost.add_child(_ink(tr("%d gold · %s") % [plan.cost, CityUi.days_text(plan.days)], 17 * points, true))
+        cost.add_child(_words(tr("%d gold · %s") % [plan.cost, CityUi.days_text(plan.days)], 17 * points, true))
         body.add_child(cost)
     var restriction: String = state.construction_restriction(state.player, city.tile, building)
     reason.add_theme_font_size_override("font_size", int(14 * points))
@@ -154,7 +155,7 @@ func refresh() -> void:
     reason.text = _why(now, restriction)
     reason.visible = not reason.text.is_empty()
     action.custom_minimum_size.y = 50 * points
-    RavenTheme.apply_brass_button(action, int(18 * points))
+    RealmUi.style_button(action, true, int(18 * points))
     action.disabled = false
     action.show()
     if now.id == "built":
@@ -170,10 +171,9 @@ func refresh() -> void:
         action.disabled = not restriction.is_empty()
         action.text = tr("Cannot build yet") if action.disabled else tr("Build · %d gold") % plan.cost
         # Flat and grey, so it cannot be mistaken for the gold button that spends.
-        action.add_theme_stylebox_override("disabled", CityUi.box(Color("b8ab8e"), Color("8f836a"), 1, int(8 * points), 4))
-        action.add_theme_color_override("font_disabled_color", Color("4a4335"))
-    for style: String in ["normal", "hover", "pressed"]:
-        close.add_theme_stylebox_override(style, RavenTheme.button_style("wood", style))
+        action.add_theme_stylebox_override("disabled", CityUi.box(RealmUi.PLATE_DOWN, Color(RealmUi.EDGE, 0.5), 1, int(8 * points), 4))
+        action.add_theme_color_override("font_disabled_color", RealmUi.QUIET)
+    RealmUi.style_button(close)
     close.custom_minimum_size = Vector2(44, 44) * points
     close.size_flags_horizontal = Control.SIZE_SHRINK_END
     close.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
@@ -213,8 +213,8 @@ func _act() -> void:
     else:
         build_requested.emit(building)
 
-func _ink(text: String, points_size: float, bold := false) -> Label:
-    var made := CityUi.label(text, points_size, RavenTheme.INK, bold)
+func _words(text: String, points_size: float, bold := false) -> Label:
+    var made := CityUi.label(text, points_size, RealmUi.TEXT, bold)
     made.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     made.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     made.add_theme_constant_override("shadow_offset_y", 0)
@@ -222,11 +222,11 @@ func _ink(text: String, points_size: float, bold := false) -> Label:
 
 func _fact(mark: String, text: String, points: float) -> HBoxContainer:
     var row := HBoxContainer.new()
-    var bullet := CityUi.label(mark, 15 * points, RavenTheme.BRASS_DARK, true)
+    var bullet := CityUi.label(mark, 15 * points, RealmUi.GOLD, true)
     bullet.add_theme_constant_override("shadow_offset_y", 0)
     bullet.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
     row.add_child(bullet)
-    row.add_child(_ink(text, 15 * points))
+    row.add_child(_words(text, 15 * points))
     return row
 
 ## What the building changes, asked of the existing rules before and after it stands; no formula is repeated here.

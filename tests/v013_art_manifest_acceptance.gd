@@ -8,10 +8,10 @@ const ArtAssets = preload("res://scripts/ui/art_assets.gd")
 const REQUIRED := ["id", "category", "path", "size", "transparent", "scaling", "filter", "purpose", "status"]
 const STATUSES := ["temporary", "final"]
 const FILTERS := ["linear", "nearest"]
-# The owner asked for these families explicitly (castle, hamlet, mountain, forest, river, bridge, road, hero, troop, city, interface).
+# The owner asked for these families explicitly (castle, hamlet, mountain, forest, river, bridge, road, hero, troop, city). The interface is drawn by RealmUi since #854.
 const Ground = preload("res://scripts/ui/terrain_ground.gd")
 const REQUIRED_GROUPS := ["castle_human", "fort_orc", "hamlet", "mountain_clump", "forest_fir_cluster", "river", "bridge",
-	"road", "hero_mounted", "hero_portrait", "troop_portrait", "city_thumbnail", "ui"]
+	"road", "hero_mounted", "hero_portrait", "troop_portrait", "city_thumbnail"]
 
 static func run(check: Callable) -> void:
 	var entries: Array = ArtAssets.entries()
@@ -71,7 +71,7 @@ static func run(check: Callable) -> void:
 	check.call(covered, "the manifest covers every requested artwork family: %s" % ", ".join(failures))
 	check.call(ArtAssets.group("mountain_clump").size() >= 3, "three mountain clumps vary the peaks")
 	check.call(ArtAssets.group("forest_leaf_grove").size() == 3, "three broadleaf groves vary the forest")
-	for pool: Array in [Ground.LUSH_DETAILS, Ground.PLAIN_DETAILS, Ground.SUNNY_DETAILS, Ground.HILL_DETAILS, Ground.EDGE_DETAILS, Ground.REEDS]:
+	for pool: Array in [Ground.LUSH_DETAILS, Ground.PLAIN_DETAILS, Ground.SUNNY_DETAILS, Ground.EDGE_DETAILS, Ground.REEDS]:
 		var weight := 0.0
 		for detail: Array in pool:
 			check.call(ArtAssets.file_exists(detail[0]), "scenery texture exists: %s" % detail[0])

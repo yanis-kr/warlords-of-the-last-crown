@@ -5,10 +5,10 @@ signal building_chosen(building: String)
 
 const Construction = preload("res://scripts/core/construction.gd")
 
-const FILLS := {"built": Color("26331f"), "available": Color("4a3413"), "queued": Color("33271a"), "building": Color("16305c"),
-    "locked": Color("1c1c20"), "need_gold": Color("3a2019"), "occupied": Color("26221e")}
-const BORDERS := {"built": Color("6f9a5c"), "available": Color("ffd76a"), "queued": Color("8a7446"), "building": Color("7db8ff"),
-    "locked": Color("4b4a4e"), "need_gold": Color("a3563a"), "occupied": Color("6e6658")}
+const FILLS := {"built": Color("12302f"), "available": Color("1d3a59"), "queued": Color("14233a"), "building": Color("16305c"),
+    "locked": Color("0d1726"), "need_gold": Color("38202c"), "occupied": Color("161f2e")}
+const BORDERS := {"built": Color("6f9a5c"), "available": Color("f8d78e"), "queued": Color("6b7f96"), "building": Color("7db8ff"),
+    "locked": Color("3c4a5c"), "need_gold": Color("b8624a"), "occupied": Color("5a6677")}
 
 class Card extends Button:
     var status := ""
@@ -36,7 +36,7 @@ class Card extends Button:
         column.alignment = BoxContainer.ALIGNMENT_CENTER
         column.add_theme_constant_override("separation", 2)
         row.add_child(column)
-        title = CityUi.label("", 15, RavenTheme.CREAM, true)
+        title = CityUi.label("", 15, RealmUi.TEXT, true)
         title.autowrap_mode = TextServer.AUTOWRAP_WORD
         title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         title.add_theme_constant_override("line_spacing", -2)
@@ -99,7 +99,7 @@ func show_city(state, city: Dictionary) -> void:
         card.badge.position = Vector2(-2, -2) * points
         card.title.text = building
         card.title.add_theme_font_size_override("font_size", int((14 if tight else 15) * points))
-        card.title.add_theme_color_override("font_color", CityUi.MUTED if now.id == "locked" else RavenTheme.CREAM)
+        card.title.add_theme_color_override("font_color", CityUi.MUTED if now.id == "locked" else RealmUi.TEXT)
         card.line.text = now.text
         var troop := CityUi.troop_of(building)
         var small := (12.0 if tight else 13.0) * points

@@ -7,7 +7,6 @@ const StackTile = preload("res://scripts/ui/stack_tile.gd")
 const GameState = preload("res://scripts/core/game_state.gd")
 const Gains = preload("res://tests/gains_acceptance.gd")
 const Flow = preload("res://tests/realm_flow_acceptance.gd")
-const ParchmentPage = preload("res://scripts/ui/parchment_page.gd")
 
 static func run(check: Callable, tree: SceneTree, shot := Callable(), sizes := Flow.SIZES) -> void:
     var size := tree.root.size
@@ -142,7 +141,7 @@ static func _dialog(see: Callable, main, name: String) -> void:
     if dialog != null:
         dialog.hide()
 
-static func _see(check: Callable, tree: SceneTree, main: Control, name: String, screen: Node, window: Vector2i, shot: Callable) -> void:
+static func _see(check: Callable, tree: SceneTree, main: Control, name: String, screen: Node, window: Vector2i, shot: Callable, golds := 1) -> void:
     check.call(screen != null, "%s opens at %s" % [name, window])
     if screen == null:
         return
@@ -210,13 +209,13 @@ static func _see(check: Callable, tree: SceneTree, main: Control, name: String, 
         for style_name: String in ["panel", "normal", "pressed", "hover_pressed", "disabled", "hover", "focus"]:
             if part.has_theme_stylebox(style_name) and not part is LineEdit:
                 var style := part.get_theme_stylebox(style_name)
-                if style is ParchmentPage or style is StyleBoxTexture and style != RealmUi.page_style():
+                if style is StyleBoxTexture and style != RealmUi.page_style():
                     old.append([part.name, style_name])
     check.call(old.is_empty(), "%s has no wood, parchment or brass at %s: %s" % [name, window, old.slice(0, 4)])
     check.call(outside.is_empty(), "%s stays on the screen at %s: %s" % [name, window, outside.slice(0, 4)])
     check.call(small.is_empty(), "every button of %s can be touched at %s: %s" % [name, window, small.slice(0, 4)])
     check.call(weak.is_empty(), "every text of %s can be read at %s: %s" % [name, window, weak.slice(0, 4)])
-    check.call(golden <= 1, "%s has at most one gold answer at %s: %d" % [name, window, golden])
+    check.call(golden <= golds, "%s has at most %d gold at %s: %d" % [name, golds, window, golden])
 
 ## What a text stands on: the plate around it, such as a verdict's colored ribbon, or else the lightest, a button's blue.
 static func _ground(part: Control) -> Color:

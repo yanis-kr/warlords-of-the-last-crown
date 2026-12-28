@@ -118,7 +118,7 @@ func _ready() -> void:
     shell.heading.mouse_filter = Control.MOUSE_FILTER_IGNORE
     shell.heading.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
     shell.heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-    info_tier = CityUi.label("", 13, RavenTheme.PARCHMENT_DARK)
+    info_tier = CityUi.label("", 13, RealmUi.QUIET)
     info_tier.clip_text = true
     info_tier.mouse_filter = Control.MOUSE_FILTER_IGNORE
     names.add_child(info_tier)
@@ -165,7 +165,7 @@ func _ready() -> void:
     summary = Label.new()
     summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     summary.add_theme_font_size_override("font_size", 12)
-    summary.add_theme_color_override("font_color", Color("9fb0c4"))
+    summary.add_theme_color_override("font_color", RealmUi.QUIET)
     body.add_child(summary)
     opportunity_details = Label.new()
     opportunity_details.name = "SettlementOpportunityDetails"
@@ -239,7 +239,7 @@ func _header_button(kind: String, accessible: String) -> Button:
     button.tooltip_text = accessible
     button.custom_minimum_size = Vector2(56, 44)
     UiStyle.keep_touch_height(button, 44.0, true)
-    UiStyle.steel_button(button)
+    RealmUi.style_button(button, false, 16)
     shell.track_action(button)
     return button
 
@@ -255,7 +255,7 @@ func _build_info_bar() -> void:
     info_bar.add_child(treasury)
     info_coin = CityUi.picture(CityUi.COIN, 0, 0)
     treasury.add_child(info_coin)
-    info_gold = CityUi.label("", 18, RavenTheme.BRASS_LIGHT, true)
+    info_gold = CityUi.label("", 18, RealmUi.GOLD, true)
     info_gold.name = "CityTreasury"
     treasury.add_child(info_gold)
     info_income = CityUi.label("", 13)
@@ -272,7 +272,7 @@ func _update_info_bar(city: Dictionary) -> void:
         home.move_child(banner, next_city.get_index() + 1 if home == navigation else tab_strip.get_index())
     banner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     banner.size_flags_stretch_ratio = 1.6
-    RavenTheme.title_label(shell.heading, int(23 * points))
+    RealmUi.style_title(shell.heading, int(23 * points))
     RealmUi.style_button(back_button, false, int(15 * points))
     # A phone held upright has no room for the word beside the arrows; the accessible name says it.
     var narrow := minf(UiStyle.room(self).x, UiStyle.PANEL_SIZE.x) / points < 480.0 or CityUi.shallow(self)  # its own size is not settled yet when it opens
@@ -300,8 +300,8 @@ func _update_info_bar(city: Dictionary) -> void:
 
 func _card_style() -> StyleBoxFlat:
     var box := StyleBoxFlat.new()
-    box.bg_color = Color("14233a")
-    box.border_color = Color("8d7a4a")
+    box.bg_color = RealmUi.PLATE_DOWN
+    box.border_color = RealmUi.EDGE
     box.set_border_width_all(2)
     box.set_corner_radius_all(14)
     box.set_content_margin_all(12)
@@ -599,7 +599,7 @@ func _apply_tab() -> void:
     if building_sheet.visible:
         building_sheet.city = city
         building_sheet.refresh()
-    UiStyle.skin_buttons(sub_card, PackedStringArray(PRIMARY_ACTIONS))
+    _style_actions()
     if tab == TAB_TAVERN:
         var points := CityUi.unit(self)
         tavern_view.fit_width(minf(size.x - 84.0, 420.0 * points))
@@ -607,7 +607,15 @@ func _apply_tab() -> void:
         _style_candidates(points)
         tavern_view.heading.add_theme_font_size_override("font_size", int(18 * points))
 
-## The chosen hero stands out by a parchment row, as the chosen tab and destination do.
+## Gold for the main actions, blue for the rest. Tiles draw themselves.
+func _style_actions() -> void:
+    for button: Button in sub_card.find_children("*", "Button", true, false):
+        if button is StackTile or button is CheckButton or button.flat:
+            continue
+        RealmUi.style_button(button, PRIMARY_ACTIONS.any(func(prefix: String) -> bool: return button.text.begins_with(prefix)), 18)
+        button.custom_minimum_size.y = maxf(button.custom_minimum_size.y, UiStyle.touch_px(self))
+
+## The chosen hero stands out by a gold row, as the chosen tab and destination do.
 func _style_candidates(points: float) -> void:
     for row: Node in tavern_view.option.get_children():
         var button := row as Button
@@ -615,9 +623,9 @@ func _style_candidates(points: float) -> void:
         button.custom_minimum_size.y = 56 * points
         button.alignment = HORIZONTAL_ALIGNMENT_LEFT
         for style: String in ["pressed", "hover_pressed"]:
-            button.add_theme_stylebox_override(style, CityUi.box(RavenTheme.PARCHMENT, RavenTheme.BRASS, 3, int(8 * points), 4 * points))
+            button.add_theme_stylebox_override(style, CityUi.box(RealmUi.GOLD_FILL, RealmUi.GOLD, 3, int(8 * points), 4 * points))
         for color_name: String in ["font_pressed_color", "font_hover_pressed_color"]:
-            button.add_theme_color_override(color_name, RavenTheme.INK)
+            button.add_theme_color_override(color_name, RealmUi.ON_GOLD)
 
 ## Puts off this city's suggestions: "Not now" takes the place of Choose once the buildings are in view. While something is
 ## being built only troops can still be suggested, so the offer moves to Recruit and says what it hides.

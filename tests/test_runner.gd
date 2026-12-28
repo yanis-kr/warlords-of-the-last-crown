@@ -47,6 +47,7 @@ func _run_tests() -> void:
     await preload("res://tests/exchange_look_acceptance.gd").run(check, self)
     await preload("res://tests/battle_look_acceptance.gd").run(check, self)
     await preload("res://tests/map_look_acceptance.gd").run(check, self)
+    await preload("res://tests/city_look_acceptance.gd").run(check, self)
     await preload("res://tests/hero_items_acceptance.gd").run(check, self)
     await preload("res://tests/exchange_screen_acceptance.gd").run(check, self)
     await preload("res://tests/garrison_screen_acceptance.gd").run(check, self)
@@ -64,7 +65,6 @@ func _run_tests() -> void:
     await preload("res://tests/v014_motion_acceptance.gd").run(check, self)
     await preload("res://tests/v015_platform_acceptance.gd").run(check, self)
     await preload("res://tests/ios_points_acceptance.gd").run(check, self)
-    preload("res://tests/parchment_page_acceptance.gd").run(check)
     await preload("res://tests/troop_cloth_acceptance.gd").run(check, self)
     await preload("res://tests/small_leftovers_acceptance.gd").run(check, self)
     await preload("res://tests/minimize_lists_acceptance.gd").run(check, self)
@@ -7715,7 +7715,7 @@ func _test_default_campaign_menu() -> void:
     check(not dialog.visible and instance.state.snapshot() == running and menu.visible, "Cancel keeps the running campaign")
     menu.find_child("StartCampaign", true, false).grab_focus()
     _press_start_menu(instance, "StartCampaign")
-    check(root.gui_get_focus_owner() == dialog.cancel_button and dialog.cancel_button.find_next_valid_focus() == dialog.confirm_button
+    check(root.gui_get_focus_owner() == dialog.confirm_button and dialog.cancel_button.find_next_valid_focus() == dialog.confirm_button
         and dialog.confirm_button.find_next_valid_focus() == dialog.cancel_button, "Tab stays inside the question")
     var escape := InputEventAction.new()
     escape.action = "ui_cancel"
@@ -8314,6 +8314,8 @@ func _test_xs_context() -> void:
 func _test_hero_identity() -> void:
     const Presentation = preload("res://scripts/ui/hero_presentation.gd")
     var catalog := GameState.Tavern.NAMES.Human.duplicate()
+    check(not catalog.has("Leofric") and not catalog.has("Lyanna"), "new heroes are never called Leofric or Lyanna")
+    catalog.merge(GameState.Tavern.RETIRED)
     catalog.merge(GameState.Tavern.FOUNDERS)
     var compatible := true
     for hero_class: String in GameState.Heroes.CLASSES:
@@ -8339,6 +8341,10 @@ func _test_hero_identity() -> void:
             deterministic = deterministic and offer.portrait_variant == catalog[offer.name]
             seen[offer.class + offer.portrait_variant] = true
     check(deterministic and seen.size() == 6, "seeded recruitment offers both presentations independently of class")
+    var old_orcs := GameState.Tavern.candidates(42, 1, "Orc", 0, "Warlord", true, [])
+    check(old_orcs.size() == 2 and old_orcs.all(func(offer: Dictionary) -> bool:
+            return GameState.Tavern.NAMES.Human.has(offer.name) and offer.portrait_variant == "orc"),
+        "an Orc kingdom of an old save hires from the common names and keeps its portraits")
     var game := GameState.new(1, 42)
     var founder: Dictionary = game.selected_army(2).heroes[0]
     founder.erase("portrait_variant")
