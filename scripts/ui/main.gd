@@ -1686,6 +1686,8 @@ func _resize_board() -> void:
     if _update_ui_unit():
         _apply_hud_scale()
         _fit_handoff()
+        if fit_excavation.is_valid():
+            fit_excavation.call()
         campaign_introduction.fit(ui_unit)
     if reward_panel.visible:
         _refit_realm_menu.call_deferred()

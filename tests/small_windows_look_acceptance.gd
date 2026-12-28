@@ -62,6 +62,11 @@ static func _walk(check: Callable, tree: SceneTree, window: Vector2i, shot: Call
     main._open_excavation()
     check.call(main.excavation_panel.visible, "the dig itself opens at %s" % window)
     await see.call("dig-start", main.excavation_panel)
+    var turned := Vector2i(window.y, window.x)
+    for next: Vector2i in [turned, window]:  # the phone is turned with the question open, and back
+        tree.root.size = next
+        tree.root.content_scale_size = UiStyle.canvas_size(Vector2(next))
+        await _see(check, tree, main, "dig-turned", main.excavation_panel, next, Callable())
     main._close_excavation()
     army.tile = home
     main._show_enemy_banner("Orange Kingdom is moving")
