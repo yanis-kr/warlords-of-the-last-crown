@@ -66,20 +66,23 @@ func _ring(buttons: Array[Button]) -> void:
         for side: String in ["focus_previous", "focus_neighbor_top", "focus_neighbor_left"]:
             buttons[index].set(side, previous)
 
-func ask(title: String, body: String, confirm_text: String, cancel_text: String, action: Callable) -> void:
+## The way out is the default answer; `go_on` makes the action the default instead.
+func ask(title: String, body: String, confirm_text: String, cancel_text: String, action: Callable, go_on := false) -> void:
     _clear_choices()
     confirm_button.show()
     _ring([confirm_button, cancel_button])
     _action = action
     confirm_button.text = confirm_text
-    _open(title, body, cancel_text, [confirm_button])
+    _open(title, body, cancel_text, [confirm_button], confirm_button if go_on else cancel_button)
 
-## One question with several answers. Each is {"name": node name, "text": label, "action": what it does}.
+## One question with several answers. Each is {"name": node name, "text": label, "action": what it does}. The one with "default": true is
+## the default answer; without one it is the way out.
 func choose(title: String, body: String, answers: Array[Dictionary], cancel_text: String) -> void:
     _clear_choices()
     confirm_button.hide()
     _action = Callable()
     var buttons: Array[Button] = []
+    var main := cancel_button
     for answer: Dictionary in answers:
         var button := Button.new()
         button.name = answer.name
@@ -91,8 +94,10 @@ func choose(title: String, body: String, answers: Array[Dictionary], cancel_text
             _confirm())
         choices.add_child(button)
         buttons.append(button)
+        if answer.get("default", false):
+            main = button
     _ring(buttons + ([cancel_button] as Array[Button]))
-    _open(title, body, cancel_text, buttons)
+    _open(title, body, cancel_text, buttons, main)
 
 func _clear_choices() -> void:
     for child in choices.get_children():
@@ -110,7 +115,7 @@ func wait(title: String) -> void:
     _clear_choices()
     confirm_button.hide()
     _action = Callable()
-    _open(title, "", "", [])
+    _open(title, "", "", [], cancel_button)
     cancel_button.hide()
     _busy = true
 
@@ -118,7 +123,7 @@ func done() -> void:
     _busy = false
     _close()
 
-func _open(title: String, body: String, cancel_text: String, answers: Array[Button]) -> void:
+func _open(title: String, body: String, cancel_text: String, answers: Array[Button], main: Button) -> void:
     heading.text = title
     message.text = body
     message.visible = not body.is_empty()
@@ -136,16 +141,14 @@ func _open(title: String, body: String, cancel_text: String, answers: Array[Butt
     _column.add_theme_constant_override("separation", int(12 * unit))
     RealmUi.style_title(heading, int(26 * unit))
     message.add_theme_font_size_override("font_size", int(16 * unit))
-    # The answer that loses nothing is the prominent one.
-    for button in answers:
-        RealmUi.style_button(button, false, int((18 if button == confirm_button else 16) * unit))
-    RealmUi.style_button(cancel_button, true, int(18 * unit))
+    # The default answer is the gold one and has the focus.
     for button: Button in answers + [cancel_button]:
+        RealmUi.style_button(button, button == main, int((18 if button in [main, confirm_button, cancel_button] else 16) * unit))
         button.custom_minimum_size.y = 52.0 * unit
     _return_focus = get_viewport().gui_get_focus_owner()
     _focus_shown = _return_focus != null and _return_focus.has_focus(true)
     show()
-    cancel_button.grab_focus(not _focus_shown)
+    main.grab_focus(not _focus_shown)
 
 ## While waiting there is no answer to hold the focus, so no key may reach what is behind.
 func _input(_event: InputEvent) -> void:

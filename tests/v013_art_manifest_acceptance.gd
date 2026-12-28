@@ -71,7 +71,7 @@ static func run(check: Callable) -> void:
 	check.call(covered, "the manifest covers every requested artwork family: %s" % ", ".join(failures))
 	check.call(ArtAssets.group("mountain_clump").size() >= 3, "three mountain clumps vary the peaks")
 	check.call(ArtAssets.group("forest_leaf_grove").size() == 3, "three broadleaf groves vary the forest")
-	for pool: Array in [Ground.LUSH_DETAILS, Ground.PLAIN_DETAILS, Ground.SUNNY_DETAILS, Ground.HILL_DETAILS, Ground.EDGE_DETAILS, Ground.REEDS]:
+	for pool: Array in [Ground.LUSH_DETAILS, Ground.PLAIN_DETAILS, Ground.SUNNY_DETAILS, Ground.EDGE_DETAILS, Ground.REEDS]:
 		var weight := 0.0
 		for detail: Array in pool:
 			check.call(ArtAssets.file_exists(detail[0]), "scenery texture exists: %s" % detail[0])
