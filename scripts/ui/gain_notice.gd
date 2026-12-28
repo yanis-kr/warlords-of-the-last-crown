@@ -1,6 +1,6 @@
 extends PanelContainer
 
-## A small parchment card over the map that says what was just gained (#654): picture, name and one or two short lines.
+## A small night-blue card over the map that says what was just gained (#654): picture, name and one or two short lines.
 ## It takes no taps, leaves by itself and is replaced by the next one. Reduced motion skips only the fades.
 
 const CityUi = preload("res://scripts/ui/city_ui.gd")
@@ -34,7 +34,7 @@ func _init() -> void:
     set_meta("gain_notice", true)
     mouse_filter = Control.MOUSE_FILTER_IGNORE
     accessibility_live = AccessibilityServer.LIVE_POLITE
-    add_theme_stylebox_override("panel", RavenTheme.page_style())
+    add_theme_stylebox_override("panel", RealmUi.window_style(14.0))
 
 func _fill(picture: Texture2D, title: String, text: PackedStringArray) -> void:
     var points := CityUi.unit(self)
@@ -49,8 +49,8 @@ func _fill(picture: Texture2D, title: String, text: PackedStringArray) -> void:
     words.alignment = BoxContainer.ALIGNMENT_CENTER
     words.add_theme_constant_override("separation", 0)
     row.add_child(words)
-    heading = CityUi.label(title, 17 * points, RavenTheme.INK, true)
-    lines = CityUi.label("\n".join(text), 14 * points, RavenTheme.INK)
+    heading = CityUi.label(title, 17 * points, RealmUi.GOLD, true)
+    lines = CityUi.label("\n".join(text), 14 * points, RealmUi.TEXT)
     for label: Label in [heading, lines]:
         label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
         label.custom_minimum_size.x = 210 * points

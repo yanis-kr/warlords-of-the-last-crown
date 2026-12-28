@@ -49,7 +49,7 @@ static func run(check: Callable, tree: SceneTree) -> void:
         for row: Node in sheet.rows.get_children():
             if row.has_meta("earned"):
                 var words: Label = row.find_children("*", "Label", true, false).front()
-                colors.append([row.get_meta("earned"), words.get_theme_color("font_color") == RavenTheme.INK])
+                colors.append([row.get_meta("earned"), words.get_theme_color("font_color") == RealmUi.TEXT])
         check.call(colors == [[true, true], [true, true], [false, false], [false, false]], "only the coming ranks are greyed")
         check.call(sheet.size.x <= panel.get_viewport_rect().size.x and sheet.size.y <= panel.get_viewport_rect().size.y, "the window fits at %s" % window)
         tree.root.size = Vector2i(window.y, window.x)  # the phone is turned with the list open

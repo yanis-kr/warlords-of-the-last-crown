@@ -7,7 +7,7 @@ extends AcceptDialog
 const RavenTheme = preload("res://scripts/ui/raven_theme.gd")
 const HeroPresentation = preload("res://scripts/ui/hero_presentation.gd")
 const Heroes = preload("res://scripts/core/heroes.gd")
-const FADED := Color("6d5d47")
+const FADED := Color("93a0b1")
 const SUMS := {
     "leadership_percent": ["+%d%% leadership", 1.0], "attack_bonus": ["+%d%% troop attack", 100.0],
     "siege_attack": ["+%d%% troop attack against settlements", 100.0], "defense_bonus": ["+%d%% troop defense", 100.0],
@@ -36,13 +36,13 @@ class Insignia extends Control:
         var at := func(x: float, y: float) -> Vector2: return Vector2(x, y) * side + (size - Vector2.ONE * side) * 0.5
         var shield := PackedVector2Array([at.call(0.1, 0.06), at.call(0.9, 0.06), at.call(0.9, 0.55), at.call(0.75, 0.8),
             at.call(0.5, 0.96), at.call(0.25, 0.8), at.call(0.1, 0.55)])
-        draw_colored_polygon(shield, Color("8f8674") if faded else RavenTheme.NAVY)
+        draw_colored_polygon(shield, RealmUi.PLATE_DOWN if faded else RealmUi.PLATE)
         shield.append(shield[0])
-        draw_polyline(shield, Color("6d6555") if faded else RavenTheme.BRASS, maxf(1.5, side * 0.07), true)
+        draw_polyline(shield, RealmUi.EDGE if faded else RealmUi.GOLD_FILL, maxf(1.5, side * 0.07), true)
         for index in rank:
             var y := 0.68 - index * 0.14
             draw_polyline(PackedVector2Array([at.call(0.26, y), at.call(0.5, y - 0.13), at.call(0.74, y)]),
-                Color("d8cfb8") if faded else RavenTheme.BRASS_LIGHT, maxf(1.5, side * 0.075), true)
+                FADED if faded else RealmUi.GOLD, maxf(1.5, side * 0.075), true)
 
 var rows: VBoxContainer
 var scroll: ScrollContainer
@@ -58,7 +58,7 @@ func _init() -> void:
     var page := MarginContainer.new()
     page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     for side: String in ["left", "right"]:
-        page.add_theme_constant_override("margin_" + side, 18)  # clear of the ornaments
+        page.add_theme_constant_override("margin_" + side, 6)
     page.add_theme_constant_override("margin_top", 10)
     scroll.add_child(page)
     rows = VBoxContainer.new()
@@ -88,9 +88,9 @@ func show_ranks(hero: Dictionary) -> void:
     title = "%s · %s" % [hero.name, tr(HeroPresentation.title(hero))]
     var bonuses := together(hero)
     var ranks: Dictionary = Heroes.MILESTONES.get(hero.class, {})
-    rows.add_child(_ink(tr("Bonuses now"), 23, true))
-    rows.add_child(_ink("\n".join(bonuses) if not bonuses.is_empty() else tr("None yet. The first rank comes at level %d.") % ranks.keys().min(), 21))
-    rows.add_child(HSeparator.new())
+    rows.add_child(RealmUi.section(tr("Bonuses now")))
+    rows.add_child(_words("\n".join(bonuses) if not bonuses.is_empty() else tr("None yet. The first rank comes at level %d.") % ranks.keys().min(), 21))
+    rows.add_child(RealmUi.rule())
     var number := 0
     for level: int in ranks:
         number += 1
@@ -104,10 +104,10 @@ func show_ranks(hero: Dictionary) -> void:
         words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         words.add_theme_constant_override("separation", 0)
         row.add_child(words)
-        var color := RavenTheme.INK if earned else FADED
-        words.add_child(_ink(tr(ranks[level].title), 23, true, color))
-        words.add_child(_ink(tr(ranks[level].description), 21, false, color))
-        words.add_child(_ink(tr("Earned at level %d") % level if earned else tr("Comes at level %d") % level, 19, false, color))
+        var color := RealmUi.TEXT if earned else FADED
+        words.add_child(_words(tr(ranks[level].title), 23, true, color))
+        words.add_child(_words(tr(ranks[level].description), 21, false, color))
+        words.add_child(_words(tr("Earned at level %d") % level if earned else tr("Comes at level %d") % level, 19, false, color))
         rows.add_child(row)
 
 ## As wide as the screen allows and as tall as its text; a longer sheet scrolls. Call again once the text is laid out.
@@ -116,7 +116,7 @@ func fit(screen: Vector2) -> void:
         minf(rows.get_combined_minimum_size().y + 14.0, screen.y - (330.0 if screen.y > screen.x else 230.0)))
     reset_size()
 
-func _ink(text: String, font_size: int, bold := false, color := RavenTheme.INK) -> Label:
+func _words(text: String, font_size: int, bold := false, color := RealmUi.TEXT) -> Label:
     var label := Label.new()
     label.text = text
     label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

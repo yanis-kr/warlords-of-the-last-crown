@@ -243,6 +243,7 @@ var join_button: Button
 var excavate_button: Button
 var excavator: OptionButton
 var excavation_panel: CenterContainer
+var fit_excavation := Callable()  # sizes the dig question for the screen it opens on
 var chest_button: Button
 var visit_button: Button
 var neutral_recruit_button: Button
@@ -466,7 +467,7 @@ func _ready() -> void:
     add_child(Music.new())
     theme = RavenTheme.build()
     background = ColorRect.new()
-    background.color = RavenTheme.WOOD_DARK
+    background.color = RealmUi.PAGE
     background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     add_child(background)
     menu_backdrop = MenuBackdrop.new()
@@ -1205,25 +1206,35 @@ func _add_excavation(layout: VBoxContainer) -> void:
     excavation_panel = CenterContainer.new()
     excavation_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
     layout.add_child(excavation_panel)
+    var frame := PanelContainer.new()
+    excavation_panel.add_child(frame)
     var choices := VBoxContainer.new()
     choices.add_theme_constant_override("separation", 8)
-    excavation_panel.add_child(choices)
+    frame.add_child(choices)
     var instructions := Label.new()
+    instructions.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    instructions.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     instructions.text = "Excavation uses all army movement.\nIt completes on your next turn."
     choices.add_child(instructions)
     excavator = OptionButton.new()
-    excavator.custom_minimum_size.y = 44
     choices.add_child(excavator)
     var start := Button.new()
     start.text = "Start Excavation"
-    start.custom_minimum_size.y = 44
     start.pressed.connect(_start_excavation)
     choices.add_child(start)
     var cancel := Button.new()
     cancel.text = "Cancel"
-    cancel.custom_minimum_size.y = 44
     cancel.pressed.connect(_close_excavation)
     choices.add_child(cancel)
+    fit_excavation = func() -> void:
+        frame.add_theme_stylebox_override("panel", RealmUi.window_style(14.0))
+        instructions.add_theme_font_size_override("font_size", _font(17))
+        instructions.add_theme_color_override("font_color", RealmUi.TEXT)
+        instructions.custom_minimum_size.x = _reward_width(300)
+        for button: Button in [excavator, start, cancel]:
+            RealmUi.style_button(button, button == start, _font(16))
+            button.custom_minimum_size.y = _u(48)
+    fit_excavation.call()
     excavation_panel.hide()
 
 func _open_excavation() -> void:
@@ -1233,6 +1244,7 @@ func _open_excavation() -> void:
     var army: Dictionary = state.selected_army(state.player)
     for hero: Dictionary in army.heroes:
         excavator.add_item(hero.name, hero.id)
+    fit_excavation.call()
     board_and_controls.hide()
     excavation_panel.show()
 
@@ -1400,7 +1412,7 @@ func _show_reward(heading: String, framed := true) -> void:
     _hide_start_menu()
     _show_quiet_backdrop()
     reward_picture.hide()
-    reward_frame.add_theme_stylebox_override("panel", RavenTheme.panel_style("wood") if framed else StyleBoxEmpty.new())
+    reward_frame.add_theme_stylebox_override("panel", RealmUi.window_style(14.0) if framed else StyleBoxEmpty.new())
     for child in reward_choices.get_children():
         reward_choices.remove_child(child)
         child.queue_free()
@@ -1408,7 +1420,7 @@ func _show_reward(heading: String, framed := true) -> void:
     title.text = heading
     title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     if framed:
-        RavenTheme.title_label(title, _font(26))
+        RealmUi.style_title(title, _font(26))
         title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
         title.custom_minimum_size.x = _reward_width(300)
     reward_choices.add_child(title)
@@ -1424,7 +1436,7 @@ func _add_reward_choice(label: String, action: Callable, container: Container = 
     var button := Button.new()
     button.text = label
     button.custom_minimum_size = Vector2(_reward_width(300), _u(48))
-    RavenTheme.apply_wood_button(button, _font(16))
+    RealmUi.style_button(button, false, _font(16))
     button.pressed.connect(action)
     if container == null:
         container = reward_choices
@@ -1557,11 +1569,11 @@ func _add_handoff(layout: VBoxContainer) -> void:
     handoff.hide()
 
 func _fit_handoff() -> void:
-    RavenTheme.title_label(handoff_label, _font(28))
+    RealmUi.style_title(handoff_label, _font(28))
     handoff_label.custom_minimum_size.x = _u(300)
-    RavenTheme.apply_brass_button(ready_button, _font(20))
+    RealmUi.style_button(ready_button, true, _font(20))
     ready_button.custom_minimum_size = Vector2(_u(120), _u(56))
-    RavenTheme.apply_wood_button(handoff_save, _font(17))
+    RealmUi.style_button(handoff_save, false, _font(17))
     handoff_save.custom_minimum_size = Vector2(_u(160), _u(56))
     handoff_feedback.add_theme_font_size_override("font_size", _font(15))
 
@@ -1674,6 +1686,8 @@ func _resize_board() -> void:
     if _update_ui_unit():
         _apply_hud_scale()
         _fit_handoff()
+        if fit_excavation.is_valid():
+            fit_excavation.call()
         campaign_introduction.fit(ui_unit)
     if reward_panel.visible:
         _refit_realm_menu.call_deferred()
@@ -3097,7 +3111,7 @@ func _build_unit_popup() -> void:
     unit_popup = PanelContainer.new()
     unit_popup.name = "RibbonUnitCard"
     unit_popup.z_index = 14
-    unit_popup.add_theme_stylebox_override("panel", RavenTheme.panel_style("navy"))
+    unit_popup.add_theme_stylebox_override("panel", RealmUi.window_style(12.0))
     unit_popup.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
     unit_popup.offset_left = 8.0
     unit_popup.offset_right = -8.0
@@ -3113,14 +3127,14 @@ func _build_unit_popup() -> void:
     unit_popup_text.name = "RibbonUnitCardText"
     unit_popup_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     unit_popup_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    unit_popup_text.add_theme_color_override("font_color", RavenTheme.CREAM)
+    unit_popup_text.add_theme_color_override("font_color", RealmUi.TEXT)
     row.add_child(unit_popup_text)
     unit_popup_close = Button.new()
     unit_popup_close.name = "RibbonUnitCardClose"
     unit_popup_close.text = "×"
     unit_popup_close.accessibility_name = "Close unit card"
     unit_popup_close.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-    RavenTheme.apply_wood_button(unit_popup_close, _font(18))
+    RealmUi.style_button(unit_popup_close, false, _font(18))
     unit_popup_close.pressed.connect(_close_unit_popup)
     row.add_child(unit_popup_close)
     unit_popup.hide()
@@ -3418,16 +3432,16 @@ func _open_level_up(hero_id: int = 0) -> void:
             var choice := _add_reward_choice("%s\n%s" % [tr("%s: %s to %s") % [tr(change.name), change.before, change.after], effect],
                 _choose_level_up.bind(hero.id, hero.level + 1, option), row)
             choice.name = "LevelOption%d" % hero.level_options.find(option)
-            RavenTheme.apply_brass_button(choice, _font(17 if small else 19))
+            RealmUi.style_button(choice, false, _font(17 if small else 19))
             var beside: int = hero.level_options.size() if lying else 1
             choice.custom_minimum_size = Vector2(floorf((wide - 8.0 * (beside - 1)) / beside), _u(50.0 if lying else 56.0 if small else 68.0))
             choice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART  # the smallest phone needs a third line
     if hero_id == 0 and heroes.size() > 1:
         for button: Button in reward_choices.find_children("*", "Button", true, false):
-            RavenTheme.apply_brass_button(button, _font(19))
+            RealmUi.style_button(button, false, _font(19))
             button.custom_minimum_size = Vector2(wide, _u(52))
     var back := _add_reward_choice(tr("Decide Later"), _close_level_up)
-    RavenTheme.apply_wood_button(back, _font(17))
+    RealmUi.style_button(back, false, _font(17))
     back.custom_minimum_size = Vector2(wide, _u(48))
 
 ## A hero with enough experience is asked about at once: as soon as the report, reward or question that brought it has
@@ -3911,13 +3925,13 @@ func _show_end_turn_warning(result: Dictionary) -> void:
     var reasons: Dictionary = result.get("reasons", {})
     var frame := PanelContainer.new()
     frame.name = "UnfinishedFrame"
-    frame.add_theme_stylebox_override("panel", RavenTheme.page_style())
+    frame.add_theme_stylebox_override("panel", RealmUi.box(RealmUi.PLATE_DOWN, RealmUi.EDGE, 1, 14.0))
     frame.custom_minimum_size.x = _u(300)
     reward_choices.add_child(frame)
     var list := Label.new()
     list.name = "UnfinishedActions"
     list.add_theme_font_size_override("font_size", _font(15))
-    list.add_theme_color_override("font_color", RavenTheme.INK)
+    list.add_theme_color_override("font_color", RealmUi.TEXT)
     list.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     # A long list scrolls inside the page, so the buttons below always stay on the screen.
@@ -3967,7 +3981,7 @@ func _show_end_turn_warning(result: Dictionary) -> void:
     cancel.name = "EndTurnCancel"
     var confirm := _add_reward_choice(tr("End Turn"), _confirm_queue_end, actions)
     confirm.name = "EndTurnConfirm"
-    RavenTheme.apply_brass_button(confirm, _font(16))
+    RealmUi.style_button(confirm, true, _font(16))
     if actions != null:
         for button: Button in actions.get_children():
             button.custom_minimum_size.x = 0
@@ -4086,18 +4100,19 @@ func _show_enemy_banner(text: String) -> void:
         enemy_overlay.get_node("Shade").hide()  # the player watches the map
         var panel := PanelContainer.new()
         panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 12)
+        panel.grow_horizontal = Control.GROW_DIRECTION_BOTH  # the words come later and widen it to both sides
         panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-        panel.add_theme_stylebox_override("panel", UiStyle.card_style(Color("2b1f17")))
+        panel.add_theme_stylebox_override("panel", RealmUi.window_style(10.0))
         enemy_banner = Label.new()
         enemy_banner.name = "EnemyTurnBanner"
         enemy_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-        enemy_banner.add_theme_font_size_override("font_size", 18)
-        enemy_banner.add_theme_color_override("font_color", Color("f6e7c1"))
+        enemy_banner.add_theme_color_override("font_color", RealmUi.GOLD)
         enemy_banner.accessibility_live = AccessibilityServer.LIVE_POLITE
         panel.add_child(enemy_banner)
         enemy_overlay.frame = panel
         enemy_overlay.add_child(panel)
         add_child(enemy_overlay)
+    enemy_banner.add_theme_font_size_override("font_size", _font(15))
     enemy_banner.text = text
     enemy_overlay.show()
     _defer_web_semantics_sync()
@@ -4536,7 +4551,7 @@ func _open_campaign_menu(startup := false, feedback := "") -> void:
         heading = tr("%s Campaign · Map seed %d") % [state.scenario_id.capitalize(), state.match_seed]
     _show_reward(heading, false)
     var title: Label = reward_choices.get_child(0)
-    RavenTheme.title_label(title, _font(28))
+    RealmUi.style_title(title, _font(28))
     var room := size.x - 100.0
     if title.get_minimum_size().x > room:  # a long seed goes on its own line, so the menu never leaves the screen
         title.text = heading.replace(" · ", "\n")
@@ -4898,7 +4913,7 @@ func _show_capture() -> bool:
     _picture_reward(_city_thumbnail(city.tile))
     var frame := PanelContainer.new()
     frame.name = "CaptureFacts"
-    frame.add_theme_stylebox_override("panel", RavenTheme.page_style())
+    frame.add_theme_stylebox_override("panel", RealmUi.box(RealmUi.PLATE_DOWN, RealmUi.EDGE, 1, 14.0))
     frame.custom_minimum_size.x = _u(300)
     reward_choices.add_child(frame)
     var list := VBoxContainer.new()
@@ -4908,13 +4923,13 @@ func _show_capture() -> bool:
         var row := HBoxContainer.new()
         row.add_theme_constant_override("separation", int(_u(8)))
         row.add_child(StatusBadge.make(entry[0], _u(20)))
-        var words := CityUi.label(entry[1], _font(15), RavenTheme.INK)
+        var words := CityUi.label(entry[1], _font(15), RealmUi.TEXT)
         words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
         words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         row.add_child(words)
         list.add_child(row)
     _add_reward_choice(tr("Enter City"), _enter_captured.bind(city.tile))
-    RavenTheme.apply_brass_button(_add_reward_choice(tr("Continue"), _leave_capture), _font(16))
+    RealmUi.style_button(_add_reward_choice(tr("Continue"), _leave_capture), true, _font(16))
     Motion.settle(reward_choices.get_child(0))
     return true
 
@@ -4988,7 +5003,7 @@ func _show_finished_campaign() -> void:
             loss = tr("The %s has forged the Last Crown and now rules the land.\n\nRaise a new banner and try again.")
         ending = {"heading": "Defeat", "narrative": loss % state.faction_label(state.winner)}
     _show_reward(tr(ending.heading), false)
-    RavenTheme.title_label(reward_choices.get_child(0), _font(34))
+    RealmUi.style_title(reward_choices.get_child(0), _font(34))
     # The illuminated chronicle opens the ending where the screen has the height for it.
     if UiStyle.room(self).y > UiStyle.room(self).x and not CityUi.compact(self):
         var chronicle := CityUi.picture(ArtAssets.plate("journal_spread"), _u(250), _u(104))
@@ -5043,7 +5058,7 @@ func _show_finished_campaign() -> void:
         summary.show_summary(state.campaign_stats(viewer), state.report_history(viewer, false), viewer)
         var index := 0
         for event: Dictionary in state.eliminations(viewer, handoff.visible, true):
-            var notice := CityUi.label(_proclamation(event), _font(16), RavenTheme.BRASS_LIGHT, true)
+            var notice := CityUi.label(_proclamation(event), _font(16), RealmUi.GOLD, true)
             notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
             notice.set_meta("public_fall", true)
             summary.add_child(notice)
@@ -5065,7 +5080,7 @@ func _show_finished_campaign() -> void:
     else:
         var again := _add_reward_choice("New Campaign", _open_new_campaign_setup, actions)
         again.name = "NewCampaignAfterVictory"
-        RavenTheme.apply_brass_button(again, _font(16))
+        RealmUi.style_button(again, true, _font(16))
         _add_reward_choice(tr("Main Menu"), func() -> void:
             _confirm_leaving(tr("Leave This Campaign?"), tr("Main Menu"), _open_main_menu),
             actions).name = "MainMenuAfterVictory"
@@ -5090,7 +5105,7 @@ func _show_finished_campaign() -> void:
         UiStyle.keep_touch_height(button, PRESENTATION_ACTION_MIN_HEIGHT)
         button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         if button.name != "NewCampaignAfterVictory":
-            RavenTheme.apply_wood_button(button, _font(16))
+            RealmUi.style_button(button, false, _font(16))
 
 ## The narrowest width that needs no more lines, so that no word stands alone on the last one.
 func _balance_lines(label: Label) -> void:
@@ -5164,7 +5179,7 @@ func _ask_player_name(facts: Dictionary) -> void:
     dialog.visibility_changed.connect(func() -> void:
         if not dialog.visible:
             dialog.queue_free())
-    RavenDialog.ask(dialog, self)
+    RavenDialog.ask(dialog, self, dialog.get_ok_button())
     field.grab_focus()
 
 func _show_victor_history() -> void:
@@ -6815,8 +6830,8 @@ func _ask_to_forge_xs() -> void:
             else:
                 _refresh())
     # Neither answer loses progress, so the one the player worked for stands out.
-    RavenTheme.apply_brass_button(confirm_dialog.confirm_button, _font(18))
-    RavenTheme.apply_wood_button(confirm_dialog.cancel_button, _font(18))
+    RealmUi.style_button(confirm_dialog.confirm_button, true, _font(18))
+    RealmUi.style_button(confirm_dialog.cancel_button, false, _font(18))
 
 ## A question of the map in a window of its own: the Crown Relics or the excavation site.
 func _open_dialog() -> AcceptDialog:
@@ -6879,7 +6894,7 @@ func _show_crown_progress(prompt := false) -> void:
             button.name = "ShowBearer%d" % texts.get_child_count()
             button.text = tr("Show %s on the map") % bearer.name
             button.custom_minimum_size.y = _u(44)
-            RavenTheme.apply_wood_button(button, _font(15))
+            RealmUi.style_button(button, false, _font(15))
             button.pressed.connect(func() -> void:
                 dialog.hide()
                 board.focus_region(bearer.tile, true))
@@ -6906,7 +6921,7 @@ func _show_crown_progress(prompt := false) -> void:
     _defer_web_semantics_sync()
 
 func _crown_text(words: String, points: int, width: float, strong := false) -> Label:
-    var label := CityUi.label(words, _font(points), RavenTheme.INK, strong)
+    var label := CityUi.label(words, _font(points), RealmUi.TEXT, strong)
     label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     label.custom_minimum_size.x = width
     label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -6994,8 +7009,6 @@ func _offer_dig_stop(destination: Vector2i, resume := Callable(), stop := Callab
     dialog.ok_button_text = tr("Stop Here")
     dialog.cancel_button_text = tr("Continue Moving")
     dialog.get_label().add_theme_font_size_override("font_size", _font(15))
-    RavenTheme.apply_brass_button(dialog.get_ok_button(), _font(15))
-    RavenTheme.apply_wood_button(dialog.get_cancel_button(), _font(15))
     for choice: Button in [dialog.get_ok_button(), dialog.get_cancel_button()]:
         choice.custom_minimum_size.y = _u(44)
     if stop.is_valid():
@@ -7012,5 +7025,6 @@ func _offer_dig_stop(destination: Vector2i, resume := Callable(), stop := Callab
             dialog.queue_free()
             _defer_web_semantics_sync())
     add_child(dialog)
-    dialog.popup_centered()
+    RavenDialog.ask(dialog, self, dialog.get_ok_button())
+    dialog.get_ok_button().grab_focus()
     _defer_web_semantics_sync()

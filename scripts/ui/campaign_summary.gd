@@ -31,7 +31,7 @@ func show_score(facts: Dictionary, place: String) -> void:
     var parts := Score.calculate(facts)
     var panel := PanelContainer.new()
     panel.name = "VictoryScore"
-    panel.add_theme_stylebox_override("panel", CityUi.box(RavenTheme.NAVY_DEEP, RavenTheme.BRASS, 2, 10, 9 * points))
+    panel.add_theme_stylebox_override("panel", RealmUi.box(RealmUi.PLATE_DOWN, RealmUi.GOLD_FILL.darkened(0.25), 2, 9 * points))
     add_child(panel)
     move_child(panel, 0)
     var rows := VBoxContainer.new()
@@ -44,12 +44,12 @@ func show_score(facts: Dictionary, place: String) -> void:
     placed.name = "ScorePlace"
     placed.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART  # sixteen wide letters are wider than a phone
     rows.add_child(placed)
-    rows.add_child(HSeparator.new())
+    rows.add_child(RealmUi.rule())
     for line: Array in ScoreText.lines(facts):
         _score_row(rows, line[0], "+" + ScoreText.number(line[1]), 15 * points)
 
 func _score_row(rows: VBoxContainer, words: String, value: String, font_size: float, total := false) -> void:
-    var color := RavenTheme.BRASS_LIGHT if total else RavenTheme.CREAM
+    var color := RealmUi.GOLD if total else RealmUi.TEXT
     var row := HBoxContainer.new()
     row.set_meta("score", true)  # read out with the ending
     rows.add_child(row)
@@ -82,8 +82,9 @@ func show_summary(stats: Dictionary, records: Array, viewer: int) -> void:
     timeline_button.text = "Campaign timeline"
     UiStyle.keep_touch_height(timeline_button, 44)
     var points := CityUi.unit(self) if is_inside_tree() else 1.0
-    RavenTheme.apply_wood_button(timeline_button, int(16 * points))
     timeline_button.toggle_mode = true
+    RealmUi.style_button(timeline_button, false, int(16 * points))
+    RealmUi.focus_inside(timeline_button)  # it stands in a scrolling box
     add_child(timeline_button)
     timeline_box = VBoxContainer.new()
     timeline_box.name = "Timeline"
@@ -95,7 +96,7 @@ func show_summary(stats: Dictionary, records: Array, viewer: int) -> void:
         heading.text = "Day %d" % int(day.day)
         heading.add_theme_font_override("font", RavenTheme.body_font(true))
         heading.add_theme_font_size_override("font_size", int(16 * points))
-        heading.add_theme_color_override("font_color", RavenTheme.BRASS_LIGHT)
+        heading.add_theme_color_override("font_color", RealmUi.GOLD)
         timeline_box.add_child(heading)
         for line: String in day.lines:
             var label := Label.new()
@@ -113,10 +114,7 @@ func show_summary(stats: Dictionary, records: Array, viewer: int) -> void:
 func _tile(value: int, caption: String, picture: String) -> Control:
     var points := CityUi.unit(self) if is_inside_tree() else 1.0
     var panel := PanelContainer.new()
-    var page: StyleBox = RavenTheme.panel_style("parchment").duplicate()
-    page.content_margin_left = 15.0 * points  # captions wrap clear of the painted corners
-    page.content_margin_right = 15.0 * points
-    panel.add_theme_stylebox_override("panel", page)
+    panel.add_theme_stylebox_override("panel", RealmUi.box(RealmUi.PLATE, RealmUi.EDGE, 1, 8.0 * points))
     panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     var column := VBoxContainer.new()
     column.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -135,13 +133,13 @@ func _tile(value: int, caption: String, picture: String) -> Control:
     number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     number.add_theme_font_override("font", RavenTheme.body_font(true))
     number.add_theme_font_size_override("font_size", int(22 * points))
-    number.add_theme_color_override("font_color", RavenTheme.INK)
+    number.add_theme_color_override("font_color", RealmUi.GOLD)
     column.add_child(number)
     var label := Label.new()
     label.text = caption
     label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     label.add_theme_font_size_override("font_size", int(13 * points))
-    label.add_theme_color_override("font_color", RavenTheme.INK)
+    label.add_theme_color_override("font_color", RealmUi.TEXT)
     label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     column.add_child(label)
     return panel

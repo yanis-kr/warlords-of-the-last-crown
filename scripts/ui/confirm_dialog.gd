@@ -2,7 +2,6 @@ extends Control
 
 ## One question over whatever is on screen, with a named action and a way out. Used where going on would lose progress.
 
-const RavenTheme = preload("res://scripts/ui/raven_theme.gd")
 const UiStyle = preload("res://scripts/ui/ui_style.gd")
 
 var heading: Label
@@ -22,7 +21,7 @@ func _ready() -> void:
     set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     mouse_filter = Control.MOUSE_FILTER_STOP
     var shade := ColorRect.new()
-    shade.color = Color(0.03, 0.02, 0.02, 0.72)
+    shade.color = Color(0.01, 0.03, 0.07, 0.72)
     shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
     shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     add_child(shade)
@@ -32,7 +31,6 @@ func _ready() -> void:
     center.mouse_filter = Control.MOUSE_FILTER_IGNORE
     add_child(center)
     _panel = PanelContainer.new()
-    _panel.add_theme_stylebox_override("panel", RavenTheme.panel_style("parchment"))
     center.add_child(_panel)
     _column = VBoxContainer.new()
     _panel.add_child(_column)
@@ -43,7 +41,7 @@ func _ready() -> void:
     message = Label.new()
     message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    message.add_theme_color_override("font_color", RavenTheme.INK)
+    message.add_theme_color_override("font_color", RealmUi.TEXT)
     _column.add_child(message)
     choices = GridContainer.new()
     choices.name = "Choices"
@@ -127,9 +125,7 @@ func _open(title: String, body: String, cancel_text: String, answers: Array[Butt
     cancel_button.text = cancel_text
     cancel_button.show()
     var unit: float = css_unit.call() if css_unit.is_valid() else clampf(1.0 / UiStyle.canvas_scale(self), 0.5, 2.0)
-    var style: StyleBox = RavenTheme.panel_style("parchment").duplicate()
-    style.set_content_margin_all(24.0 * unit)
-    _panel.add_theme_stylebox_override("panel", style)
+    _panel.add_theme_stylebox_override("panel", RealmUi.window_style(24.0 * unit))
     # A phone on its side has no height for a list of answers.
     var room := UiStyle.room(self)
     choices.columns = 2 if answers.size() > 2 and room.y < 480.0 * unit and room.x >= 560.0 * unit else 1
@@ -138,13 +134,12 @@ func _open(title: String, body: String, cancel_text: String, answers: Array[Butt
     choices.add_theme_constant_override("v_separation", int(10 * unit))
     _panel.custom_minimum_size.x = minf((340.0 if choices.columns == 1 else 540.0) * unit, room.x - 24.0 * unit)
     _column.add_theme_constant_override("separation", int(12 * unit))
-    RavenTheme.title_label(heading, int(26 * unit))
-    heading.add_theme_color_override("font_color", RavenTheme.INK)
+    RealmUi.style_title(heading, int(26 * unit))
     message.add_theme_font_size_override("font_size", int(16 * unit))
     # The answer that loses nothing is the prominent one.
     for button in answers:
-        RavenTheme.apply_wood_button(button, int((18 if button == confirm_button else 16) * unit))
-    RavenTheme.apply_brass_button(cancel_button, int(18 * unit))
+        RealmUi.style_button(button, false, int((18 if button == confirm_button else 16) * unit))
+    RealmUi.style_button(cancel_button, true, int(18 * unit))
     for button: Button in answers + [cancel_button]:
         button.custom_minimum_size.y = 52.0 * unit
     _return_focus = get_viewport().gui_get_focus_owner()
