@@ -60,7 +60,22 @@ static func _walk(check: Callable, tree: SceneTree, window: Vector2i, shot: Call
     var hero = instance.troop_panel
     await _see(check, tree, instance, hero, "hero", window, shot)
     check.call(hero.pace_slowest.value.text == "Spearmen · 8" and hero.army_stacks.heading.text.contains("3"), "the hero screen counts the recruit and names the new slowest troop at %s: %s" % [window, hero.pace_slowest.value.text])
-    hero.city_requested.emit()
+    # Merge, Split army, Open City and Done together are the most the bottom row ever holds.
+    for full: bool in [false, true]:
+        hero.merge_button.visible = full
+        hero.split_button.visible = full
+        await tree.process_frame
+        await tree.process_frame
+        var narrow := []
+        for button: Button in hero.shell.actions.get_children():
+            if button.visible and (not hero.get_viewport_rect().encloses(button.get_global_rect()) or button.size.y < UiStyle.touch_px(hero) - 1.0
+                    or button.size.x < button.get_theme_font("font").get_string_size(button.text, HORIZONTAL_ALIGNMENT_LEFT, -1, button.get_theme_font_size("font_size")).x):
+                narrow.append([button.name, button.get_global_rect()])
+        check.call(hero.city_button.is_visible_in_tree() and narrow.is_empty() and hero.shell.content.scroll_vertical == 0,
+            "Open City is in view without scrolling at %s: %s" % [window, narrow])
+    if shot.is_valid():
+        await shot.call("hero-actions-%dx%d" % [window.x, window.y])
+    hero.city_button.pressed.emit()
     await _see(check, tree, instance, management, "city-from-hero", window, shot)
     management.finished.emit()
     await _see(check, tree, instance, hero, "hero-again", window, shot)

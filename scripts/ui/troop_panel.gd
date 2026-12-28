@@ -91,7 +91,6 @@ var disband_quantity: QuantityPicker
 var disband_text: Label
 var card_leadership: ProgressBar
 var power_sheet: ArmyPowerSheet
-var formation_grid: GridContainer
 var selected_hero_id := -1
 
 func _ready() -> void:
@@ -159,20 +158,14 @@ func _ready() -> void:
     feedback.add_theme_font_size_override("font_size", 20)
     feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     box.add_child(feedback)
-    var formation := GridContainer.new()
-    formation_grid = formation
-    box.add_child(formation)
-    merge_button = _add_button(formation, "MergeArmies", "Merge", func() -> void: merge_requested.emit())
-    split_button = _add_button(formation, "SplitArmy", "Split army", func() -> void: split_requested.emit())
+    # The bottom row stays in view while the page scrolls: Merge, Split army, Open City and Done, as far as they apply.
+    merge_button = _add_button(shell.actions, "MergeArmies", "Merge", func() -> void: merge_requested.emit())
+    split_button = _add_button(shell.actions, "SplitArmy", "Split army", func() -> void: split_requested.emit())
+    RealmUi.style_button(merge_button)
     RealmUi.style_button(split_button)
     # One way into the city; its garrison, recruits, buildings and Tavern are there (#652).
-    city_button = _add_button(formation, "OpenCity", tr("Open City"), city_requested.emit)
-    RealmUi.style_button(city_button, false, 25)
-    # Bottom row as in the hero mockup: Split army (when a second hero can leave) and Done.
-    split_button.reparent(shell.actions)
-    merge_button.reparent(shell.actions)
-    shell.actions.move_child(merge_button, 0)
-    RealmUi.style_button(merge_button)
+    city_button = _add_button(shell.actions, "OpenCity", tr("Open City"), city_requested.emit)
+    RealmUi.style_button(city_button)
     RealmUi.style_button(_add_button(shell.actions, "TroopDone", "Done", func() -> void: finished.emit()), true)
     management_heading.hide()  # the tiles carry the stats; the text summary stays for assistive tools and tests
     confirmation = ConfirmationDialog.new()
@@ -492,7 +485,7 @@ func _reorder_management_sections() -> void:
         hero_tabs.size_flags_vertical = Control.SIZE_SHRINK_CENTER if wide else Control.SIZE_FILL
     # Who commands and their five values, the army, what the hero carries; in a city then the way into it.
     var order: Array[Control] = [hero_card_frame, forge_button, hero_tabs, hero_details, army_stacks, hero_sheet,
-        feedback, formation_grid, management_heading]
+        feedback, management_heading]
     var index := 0
     for section: Control in order:
         if section != null and section.get_parent() == management_box:  # the XP bar now lives inside the hero card
