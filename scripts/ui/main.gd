@@ -4338,12 +4338,12 @@ func _request_restore(path: String) -> void:
     _protect_autosave(tr("Restore this save?"), tr("Restore"), tr("Restore Without Keeping It"), action, path)
 
 ## Another campaign, or an older save, is about to take over the one autosave. Progress that is in no slot can be kept.
-## The slot being restored is no place to keep it.
+## The slot being restored is no place to keep it. Without one a new campaign was asked for, and starting it is the default (#859).
 func _protect_autosave(title: String, confirm_text: String, without_text: String, action: Callable, restoring := "") -> void:
     var risk := CampaignSlots.unkept_autosave(campaign_path)
     if risk.is_empty():
         if start_menu.over_campaign:
-            _confirm_leaving(title, confirm_text, action)
+            _confirm_leaving(title, confirm_text, action, restoring.is_empty())
         else:
             action.call()
         return
@@ -4351,7 +4351,7 @@ func _protect_autosave(title: String, confirm_text: String, without_text: String
     if start_menu.over_campaign and _has_unsaved_progress():
         body = tr("Your progress since the last save will be lost.") + "\n\n" + body
     var answers := _slot_answers(func(path: String) -> void: _keep_autosave(path, confirm_text, action), tr("Keep in %s"), restoring)
-    answers.append({"name": "WithoutKeeping", "text": without_text, "action": action})
+    answers.append({"name": "WithoutKeeping", "text": without_text, "action": action, "default": restoring.is_empty()})
     confirm_dialog.choose(title, body, answers, tr("Back"))
 
 func _keep_autosave(path: String, confirm_text: String, action: Callable) -> void:
@@ -4448,9 +4448,9 @@ func _start_chosen_campaign(choices: CampaignChoices) -> void:
     _adopt_new_campaign(candidate)
 
 ## Asks first only when the running campaign has progress that is not in the save.
-func _confirm_leaving(title: String, confirm_text: String, action: Callable) -> void:
+func _confirm_leaving(title: String, confirm_text: String, action: Callable, go_on := false) -> void:
     if _has_unsaved_progress():
-        confirm_dialog.ask(title, tr("Your progress since the last save will be lost."), confirm_text, tr("Cancel"), action)
+        confirm_dialog.ask(title, tr("Your progress since the last save will be lost."), confirm_text, tr("Cancel"), action, go_on)
     else:
         action.call()
 
