@@ -167,7 +167,9 @@ static func _whole_screen(check: Callable, tree: SceneTree) -> void:
     overview.recruitment_filter.select(overview.Filter.RESTOCKED)
     overview.recruitment_filter.item_selected.emit(overview.Filter.RESTOCKED)
     await _frames(tree)
-    check.call(overview.recruitment_filter.is_visible_in_tree() and Gains.texts(overview.cards).contains("No settlements match this filter"), "the filters work on the cards")
+    check.call(overview.recruitment_filter.is_visible_in_tree() and overview.summary_strip.is_visible_in_tree()
+        and overview.summary_strip.text == "No settlements match this filter" and overview.cards.get_child_count() == 0,
+        "an empty filter explains the result above the cleared grid")
     overview.recruitment_filter.select(overview.Filter.ALL)
     for window: Vector2i in [Vector2i(844, 390), Vector2i(1280, 720), Vector2i(320, 568), Vector2i(390, 844)]:
         tree.root.size = window
@@ -261,8 +263,15 @@ static func _shortcuts(check: Callable, tree: SceneTree) -> void:
     game.factions[1].armies[700] = guest
     var overview = instance.kingdom_overview
     instance._open_kingdom()
+    tree.root.size = Vector2i(1280, 800)
+    await _frames(tree)
+    check.call(overview.summary_strip.visible and overview.summary_strip.size.x >= overview.cards.size.x
+        and overview.summary_strip.get_global_rect().end.y <= overview.cards.global_position.y,
+        "wide recruitment totals span the list above the city cards")
+    tree.root.size = Vector2i(375, 667)
     overview.tabs.current_tab = overview.Tab.SETTLEMENTS
     await _frames(tree)
+    check.call(not overview.summary_strip.visible, "recruitment totals stay on the recruitment tab")
     check.call(overview.attention.visible, "settlement alerts appear")
     var names := Gains.texts(overview.cards)
     check.call(names.contains(guest.heroes[0].name) and names.contains(game.selected_army(1).heroes[0].name)

@@ -59,6 +59,7 @@ var income: Label
 var coin: TextureRect
 var facts: HBoxContainer
 var burial_button: Button
+var summary_strip := RealmUi.label("", 15, RealmUi.GOLD, true)
 var attention := HFlowContainer.new()
 var alert_cursor := {}
 var return_index := 0
@@ -107,6 +108,10 @@ func _ready() -> void:
     var page := VBoxContainer.new()
     page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     shell.content.add_child(page)
+    summary_strip.name = "KingdomNote"
+    summary_strip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    summary_strip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    page.add_child(summary_strip)
     page.add_child(attention)
     cards = GridContainer.new()
     cards.name = "KingdomCards"
@@ -206,6 +211,7 @@ func _build_header() -> void:
 func _dress(points: float) -> void:
     var past := history_faction != 0
     heading.visible = past
+    summary_strip.visible = not past and not summary_strip.text.is_empty()
     attention.visible = not past and attention.get_child_count() > 0
     cards.visible = not past
     histories.visible = past
@@ -247,7 +253,7 @@ func _dress(points: float) -> void:
     for button: Button in [recruitment_filter, recruitment_sort, burial_button]:
         RealmUi.style_button(button, false, int(14 * points))
         button.clip_text = true
-    cards.columns = 2 if UiStyle.room(self).x / points >= 760.0 else 1
+    _fit_card_columns(points)
     for direction: String in ["h_separation", "v_separation"]:
         cards.add_theme_constant_override(direction, int(8 * points))
 
@@ -266,8 +272,12 @@ func _show_facts(counts: Array, points: float) -> void:
             column.add_child(part)
         facts.add_child(cell)
 
+func _fit_card_columns(points: float) -> void:
+    cards.columns = 2 if targets.item_count > 1 and UiStyle.room(self).x / points >= 760.0 else 1
+
 ## One card per entry of the model, in its order.
 func _show_cards(points: float) -> void:
+    _fit_card_columns(points)
     CityUi.clear(cards)
     CityUi.clear(attention)
     if tabs.current_tab == Tab.SETTLEMENTS and history_faction == 0:
@@ -280,13 +290,10 @@ func _show_cards(points: float) -> void:
     elif tabs.current_tab == Tab.RECRUITMENT:
         var last := details.text.get_slice("\n", details.text.get_slice_count("\n") - 1)
         note = last if last.begins_with("Total available") else ""
-    if not note.is_empty():
-        var strip := CityUi.label(note, 15 * points, RavenTheme.INK, true)
-        strip.name = "KingdomNote"
-        strip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-        strip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-        strip.add_theme_stylebox_override("normal", CityUi.box(RavenTheme.PARCHMENT, RavenTheme.BRASS, 2, 8, 8 * points))
-        cards.add_child(strip)
+    summary_strip.text = note
+    summary_strip.visible = history_faction == 0 and not note.is_empty()
+    summary_strip.add_theme_font_size_override("font_size", int(15 * points))
+    summary_strip.add_theme_stylebox_override("normal", RealmUi.box(RealmUi.PLATE, RealmUi.EDGE, 2, 8 * points))
     for index in targets.item_count:
         var entry: Dictionary = targets.get_item_metadata(index)
         var body := VBoxContainer.new()
