@@ -16,6 +16,7 @@ static func run(check: Callable, tree: SceneTree, shot := Callable()) -> void:
     var hall := FileAccess.open(HALL, FileAccess.WRITE)
     hall.store_string(JSON.stringify({"player": "Player", "entries": [VICTORY]}))
     hall.close()
+    _crowns(check)
     for window: Vector2i in Flow.SIZES:
         tree.root.size = window
         tree.root.content_scale_size = UiStyle.canvas_size(Vector2(window))
@@ -24,6 +25,37 @@ static func run(check: Callable, tree: SceneTree, shot := Callable()) -> void:
     tree.root.size = size
     tree.root.content_scale_size = canvas
     await tree.process_frame
+
+## One crown everywhere: plain gold, as on the app icon, without red, blue or green gems (#872).
+static func _crowns(check: Callable) -> void:
+    var small: Image = preload("res://assets/ui/hud-crown.png").get_image()
+    var large := Image.load_from_file(ProjectSettings.globalize_path("res://platform/ios/app-icon.png"))
+    check.call(small.get_width() >= 192 and small.has_mipmaps(), "the small crown is large enough to be sharp on a phone")
+    check.call(large.get_size() == Vector2i(1024, 1024) and not large.detect_alpha(), "the app icon is an opaque 1024 square")
+    for entry: Array in [["small crown", small], ["app icon", large]]:
+        var gems := 0
+        for y in range(0, entry[1].get_height(), 2):
+            for x in range(0, entry[1].get_width(), 2):
+                var color: Color = entry[1].get_pixel(x, y)
+                var red := color.r > 0.45 and color.g < color.r * 0.3
+                var blue := color.b > 0.45 and color.b > color.r * 1.3
+                var green := color.g > 0.35 and color.g > color.r * 1.2
+                gems += int(color.a > 0.5 and (red or blue or green))
+        check.call(gems == 0, "the %s has no gems: %d colored spots" % [entry[0], gems])
+    # tools/build-crown-icon.py cuts this square out of the icon and makes it a quarter brighter.
+    var cut := large.get_region(Rect2i(55, 91, 906, 906))
+    cut.resize(small.get_width(), small.get_height(), Image.INTERPOLATE_LANCZOS)
+    var difference := 0.0
+    var compared := 0
+    for y in small.get_height():
+        for x in small.get_width():
+            var color := small.get_pixel(x, y)
+            if color.a > 0.95:
+                var other := cut.get_pixel(x, y)
+                difference += absf(color.r - minf(1.0, other.r * 1.25)) + absf(color.g - minf(1.0, other.g * 1.25))
+                compared += 1
+    check.call(compared > 4000 and difference / maxi(1, compared) < 0.08,
+        "the small crown is the crown of the app icon: %d points, difference %.3f" % [compared, difference / maxi(1, compared)])
 
 static func _walk(check: Callable, tree: SceneTree, window: Vector2i, shot: Callable) -> void:
     var instance = await Gains.campaign(tree)
