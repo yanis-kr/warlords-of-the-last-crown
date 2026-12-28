@@ -47,7 +47,7 @@ const Motion = preload("res://scripts/ui/motion.gd")
 const ATTACK_ICON = preload("res://assets/ui/attack-icon.svg")
 const HUD_GOLD_ICON = preload("res://assets/ui/hud-gold.svg")
 const HUD_DAY_ICON = preload("res://assets/ui/hud-day.svg")
-const HUD_CROWN_ICON = preload("res://assets/ui/hud-crown.svg")
+const HUD_CROWN_ICON = preload("res://assets/ui/hud-crown.png")
 const DIRECTIONS := [
     Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1),
     Vector2i(-1, 0), Vector2i.ZERO, Vector2i(1, 0),
@@ -853,6 +853,7 @@ func _ready() -> void:
         var place_button := Button.new()
         place_button.name = "Place" + action.to_pascal_case()
         place_button.expand_icon = true
+        place_button.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
         place_button.add_theme_constant_override("icon_max_width", 28)
         RealmUi.style_button(place_button)
         place_button.pressed.connect(_use_place.bind(action))
@@ -965,6 +966,7 @@ func _ready() -> void:
     world_button.name = "World"
     world_button.text = tr("World")
     world_button.icon = HUD_CROWN_ICON
+    world_button.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
     world_button.pressed.connect(_open_kingdoms)
     places_row.add_child(world_button)
     for place: Button in [kingdom_button, world_button]:
@@ -5224,6 +5226,7 @@ func _hud_icon(texture: Texture2D, icon_name: String) -> TextureRect:
     icon.custom_minimum_size = Vector2(22, 22)
     icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
     icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
     icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
     icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
     return icon
