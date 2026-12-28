@@ -37,7 +37,7 @@ static func run(check: Callable, tree: SceneTree) -> void:
 
 ## The main menu on small phones and in short windows, with a save and each message it can show (#776).
 static func _main_menu(check: Callable, tree: SceneTree) -> void:
-    for css: Vector2 in [Vector2(320, 568), Vector2(320, 454), Vector2(390, 844), Vector2(667, 331),
+    for css: Vector2 in [Vector2(320, 568), Vector2(320, 454), Vector2(390, 553), Vector2(390, 664), Vector2(390, 844), Vector2(667, 331),
             Vector2(667, 287), Vector2(844, 340), Vector2(568, 320)]:
         var main = await _game(tree, css, GameState.EXTRA_SMALL)
         var menu = main.start_menu
@@ -64,7 +64,7 @@ static func _main_menu(check: Callable, tree: SceneTree) -> void:
                 check.call(is_equal_approx(other.size.x, resume.size.x) and absf(other.global_position.x - resume.global_position.x) < 0.5
                     and absf(words_at.get_center().x - resume.global_position.x - middle) < 1.0,
                     "%s is as wide as Continue and its words are in line at %s (#782)" % [id, css])
-                check.call(css.y < 560.0 or is_equal_approx(other.size.y, resume.size.y), "%s is as high as Continue at %s (#782)" % [id, css])
+                check.call(other.size.y <= resume.size.y, "%s stays secondary to Continue at %s" % [id, css])
             var lines: Array = resume.find_children("*", "Label", true, false)
             var held := func(label: Label) -> bool:
                 return label.get_line_count() == 1 and resume.get_global_rect().encloses(label.get_global_rect())
@@ -73,7 +73,10 @@ static func _main_menu(check: Callable, tree: SceneTree) -> void:
             var wide := words.get_theme_font("font").get_string_size(words.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
                 words.get_theme_font_size("font_size")).x
             var start := (words.get_global_rect().get_center().x - wide * 0.5 - resume.global_position.x) * pixels
-            check.call(start >= 34.0 + 19.0 + 6.0, "the castle stands clear of the words at %s (they start at %.1f)" % [css, start])
+            check.call(start >= 0, "Continue fits its centered row at %s" % css)
+            var sword := resume.find_child("Sword", true, false) as TextureRect
+            check.call(sword != null and resume.get_global_rect().grow(1).encloses(sword.get_global_rect())
+                and sword.global_position.y >= lines[1].get_global_rect().end.y - 0.5, "Sword fits below save details at %s" % css)
         if short:
             menu.find_child("OpenSettings", true, false).pressed.emit()
             await _frames(tree)

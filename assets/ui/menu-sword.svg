@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="44" viewBox="0 0 440 44">
+<defs>
+<linearGradient id="gold" x2="0" y2="1"><stop stop-color="#fff3bc"/><stop offset=".35" stop-color="#ffc564"/><stop offset=".48" stop-color="#fff4ba"/><stop offset=".55" stop-color="#c77c2e"/><stop offset=".8" stop-color="#f7b54d"/><stop offset="1" stop-color="#90511b"/></linearGradient>
+<linearGradient id="edge"><stop stop-color="#a95718"/><stop offset=".4" stop-color="#fed485"/><stop offset=".58" stop-color="#fffde3"/><stop offset=".8" stop-color="#ffd377"/><stop offset="1" stop-color="#e79831"/></linearGradient>
+</defs>
+<path fill="url(#gold)" d="M1 22L58 19 342 15V29L58 25Z"/>
+<path fill="url(#edge)" d="M1 22L58 19 342 15V21Z"/>
+<path fill="#714221" d="M74 22L333 20V24Z"/>
+<path fill="url(#gold)" d="M344 15H357L361 18H404L408 15H416V29H408L404 26H361L357 29H344Z"/>
+<path stroke="#7c4221" stroke-width="2" d="M365 18l5 8m3-8 5 8m3-8 5 8m3-8 5 8m3-8 5 8"/>
+<path fill="url(#gold)" stroke="#ffc867" d="M329 2L338 4 351 18V26L338 40 329 42 339 27V17Z"/>
+<path fill="url(#gold)" d="M331 22L344 10 357 22 344 34ZM405 22L420 10 439 22 420 34Z"/>
+<path fill="#fff3b5" d="M331 22L344 10V22ZM405 22L420 10V22Z"/>
+<path fill="#844014" d="M344 16L350 22 344 28 338 22Z"/>
+<path fill="#ffcb61" d="M344 18L348 22 344 26 340 22Z"/>
+<path fill="#fff9d9" d="M193 10L194.5 18 218 19 194.5 20 193 28 191.5 20 170 19 191.5 18Z"/>
+</svg>
