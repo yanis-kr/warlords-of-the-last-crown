@@ -3,7 +3,8 @@ extends RefCounted
 
 ## The look of the in-game management screens (#837): night-blue pages, gold headings, quiet blue buttons and one filled
 ## gold choice. Kingdom, City, Hero, Recruitment, World and Campaign share these pieces. A screen opts in with
-## `ResponsiveShell.use_realm_style()`; screens that do not keep wood and parchment. Presentation only, no rules.
+## `ResponsiveShell.use_realm_style()`; the Menu and the screens around a campaign use the pieces directly. The map and
+## the small windows over it keep wood and parchment. Presentation only, no rules.
 
 const RavenTheme = preload("res://scripts/ui/raven_theme.gd")
 

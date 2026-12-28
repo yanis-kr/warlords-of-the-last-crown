@@ -235,7 +235,9 @@ func _build_slots() -> void:
         var kind := tr("Autosave") if entry.automatic else tr("Slot %d") % entry.slot
         if entry.status != "saved":
             var state := tr("Empty") if entry.status == "empty" else tr("Cannot be read by this version")
-            _menu_button("Restore%d" % index, tr("%s · %s") % [kind, state], func() -> void: pass, false, "", body).disabled = true
+            var empty := _menu_button("Restore%d" % index, tr("%s · %s") % [kind, state], func() -> void: pass, false, "", body)
+            empty.disabled = true
+            empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
             continue
         var campaign := tr("Legacy campaign") if entry.id == 0 else tr("Campaign %d") % entry.id
         var map := tr(str(entry.map).capitalize())
@@ -246,7 +248,7 @@ func _build_slots() -> void:
         var detail := tr("%s\nWeek %d · Day %d · %s\n%s UTC") % [
             campaign, ceili(entry.day / 7.0), entry.day, entry.kingdom, date]
         var button := _menu_button("Restore%d" % index, title, restore_requested.emit.bind(entry.path), false, detail, body)
-        button.custom_minimum_size.y = _touch(128)
+        button.custom_minimum_size.y = _touch(150 if entry.recovered else 128)  # "Recovered" takes a second line
         button.accessibility_name = "%s · %s" % [title, detail.replace("\n", " · ")]
 
 func open_setup_from_menu() -> void:
@@ -257,7 +259,7 @@ func open_setup_from_menu() -> void:
 func _build_setup() -> void:
     _header(tr("New Campaign"), _leave_setup)
     var body := _scroll_body()
-    var sheet := _sheet(body, "wood")
+    var sheet := _sheet(body)
     # A phone with the browser's bars showing has no height to spare: every choice still fits without scrolling.
     var tight := UiStyle.room(self).y / _unit < 740.0
     if tight:
@@ -278,7 +280,7 @@ func _build_setup() -> void:
     if choices.hot_seat():
         var shared := _text(tr(HOT_SEAT_NOTE), 14, true)
         shared.name = "HotSeatNote"
-        shared.add_theme_color_override("font_color", RavenTheme.PARCHMENT)
+        shared.add_theme_color_override("font_color", RealmUi.QUIET)
         sheet.add_child(shared)
     else:
         _kingdom_cards(sheet)
@@ -331,7 +333,7 @@ func _kingdom_card(seat: int, group: ButtonGroup) -> Button:
     var spare := UiStyle.room(self).y / _unit - (664.0 if saved_summary.is_empty() else 692.0)
     card.custom_minimum_size.y = _u(clampf(80.0 + spare, 64.0, 118.0))
     card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    _style_choice(card)
+    RealmUi.style_button(card, false, _font(17))
     var stack := VBoxContainer.new()
     stack.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, int(_u(6)))
     stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -347,7 +349,7 @@ func _kingdom_card(seat: int, group: ButtonGroup) -> Button:
     stack.add_child(label)
     card.pressed.connect(func() -> void: card.button_pressed = true)
     var tint := func(chosen: bool) -> void:
-        label.add_theme_color_override("font_color", RavenTheme.INK if chosen else RavenTheme.CREAM)
+        label.add_theme_color_override("font_color", RealmUi.ON_GOLD if chosen else RealmUi.GOLD)
     tint.call(card.button_pressed)
     card.toggled.connect(func(chosen: bool) -> void:
         tint.call(chosen)
@@ -358,7 +360,7 @@ func _kingdom_card(seat: int, group: ButtonGroup) -> Button:
 
 ## One size for both names, small enough that neither takes a second line, which would shrink the banner above it.
 func _kingdom_font() -> int:
-    # Less the margins of the wooden sheet, the gap between the cards and the margins inside each.
+    # Less the margins of the sheet, the gap between the cards and the margins inside each.
     var room := _u((minf(CONTENT_WIDTH, UiStyle.room(self).x / _unit - 32.0) - 28.0 - 10.0) * 0.5 - 12.0) - _u(3)
     var widest := 0.0
     for color: String in CampaignChoices.KINGDOMS:
@@ -405,7 +407,7 @@ func _draw_kingdom(art: Control, color: Color) -> void:
 func _build_settings() -> void:
     _header(tr("Settings"), _show.bind("main"))
     var body := _scroll_body()
-    var sheet := _sheet(body, "wood")
+    var sheet := _sheet(body)
     _section(sheet, tr("Animations"))
     var mode := ReducedMotion.saved_mode(preference_path)
     _segments(sheet, "Animations", tr("Animations"), MOTION_LABELS, MOTION_MODES.find(mode), MOTION_NOTES,
@@ -417,12 +419,14 @@ func _build_settings() -> void:
     _segments(sheet, "Music", tr("Music"), SOUND_LABELS, 0 if Music.saved(preference_path) else 1, MUSIC_NOTES,
         func(index: int) -> void: Music.save(index == 0, preference_path))
     if _hall_in_settings():
-        _menu_button("OpenHallOfFame", tr("Hall of Fame"), open_hall, false, "", body)
-    var about := _sheet(body, "parchment")
+        var hall := _menu_button("OpenHallOfFame", tr("Hall of Fame"), open_hall, false, "", body)
+        hall.custom_minimum_size.x = 0.0  # as wide as the sheets, beside the scroll bar
+        hall.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    var about := _sheet(body, true)
     about.name = "About"
-    _section(about, tr("About"), RavenTheme.INK)
-    about.add_child(_ink(tr("Warlords of the Last Crown"), 18))
-    var version := _ink(version_text, 15)
+    _section(about, tr("About"))
+    about.add_child(_text(tr("Warlords of the Last Crown"), 18))
+    var version := _text(version_text, 15)
     version.name = "VersionText"
     about.add_child(version)
 
@@ -432,7 +436,7 @@ func _build_hall() -> void:
     _header(tr("Hall of Fame"), _leave_setup)
     var body := _scroll_body()
     body.add_theme_constant_override("separation", int(_u(8)))
-    var filters := _sheet(body, "wood")
+    var filters := _sheet(body)
     var maps: Array[String] = ["All"]
     maps.append_array(CampaignChoices.MAPS)
     _segments(filters, "HallMap", tr("Map"), maps, hall_map, [], func(index: int) -> void:
@@ -451,24 +455,24 @@ func _build_hall() -> void:
             else tr("No victories with this choice yet."), 17, true, true))
     for index in best.size():
         body.add_child(_hall_row(index + 1, best[index]))
-    var about := _sheet(body, "parchment")
+    var about := _sheet(body, true)
     about.name = "ScoreRules"
-    _section(about, tr("How the score works"), RavenTheme.INK)
+    _section(about, tr("How the score works"))
     for rule: String in ScoreText.rules():
-        about.add_child(_ink(rule, 15))
-    about.add_child(_ink(tr("The list is kept on this device: the ten best victories on each map."), 15))
+        about.add_child(_text(rule, 15))
+    about.add_child(_text(tr("The list is kept on this device: the ten best victories on each map."), 15))
 
 func _hall_row(rank: int, entry: Dictionary) -> Control:
     var card := PanelContainer.new()
     card.name = "HallEntry%d" % rank
-    var frame := CityUi.box(RavenTheme.NAVY_DEEP, FactionSetup.COLORS.get(entry.color, RavenTheme.BRASS), 2, 8, _u(8))
+    var frame := CityUi.box(RealmUi.PLATE, FactionSetup.COLORS.get(entry.color, RealmUi.EDGE), 2, 8, _u(8))
     frame.border_width_left = int(_u(7))
     frame.content_margin_left = _u(15)
     card.add_theme_stylebox_override("panel", frame)
     var row := HBoxContainer.new()
     row.add_theme_constant_override("separation", int(_u(8)))
     card.add_child(row)
-    var place := CityUi.label(str(rank), _font(22), RavenTheme.BRASS_LIGHT, true)
+    var place := CityUi.label(str(rank), _font(22), RealmUi.GOLD, true)
     place.custom_minimum_size.x = _u(26)
     row.add_child(place)
     var words := VBoxContainer.new()
@@ -480,14 +484,14 @@ func _hall_row(rank: int, entry: Dictionary) -> Control:
             ["%s · %s" % [ScoreText.map_name(entry.scenario_id), tr(CampaignChoices.DIFFICULTIES[entry.difficulty])], 15, false],
             [tr("%s on day %d") % [ScoreText.ending(entry.outcome), entry.day], 15, false],
             ["%04d-%02d-%02d" % [date.year, date.month, date.day], 14, false]]:
-        var label := CityUi.label(line[0], _font(line[1]), RavenTheme.CREAM, line[2])
+        var label := CityUi.label(line[0], _font(line[1]), RealmUi.TEXT, line[2])
         label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
         words.add_child(label)
     var total := VBoxContainer.new()
     total.add_theme_constant_override("separation", 0)
     row.add_child(total)
     for line: Array in [[ScoreText.number(entry.score), 20], [tr(ScoreText.Score.title(entry.score)), 14]]:
-        var label := CityUi.label(line[0], _font(line[1]), RavenTheme.BRASS_LIGHT, true)
+        var label := CityUi.label(line[0], _font(line[1]), RealmUi.GOLD, true)
         label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
         total.add_child(label)
     return card
@@ -497,7 +501,7 @@ func _hall_row(rank: int, entry: Dictionary) -> Control:
 func _build_how_to() -> void:
     _header(tr("How to Play"), _show.bind("main"))
     var body := _scroll_body()
-    var sheet := _sheet(body, "wood")
+    var sheet := _sheet(body)
     sheet.add_child(_text(tr("New here? The tutorial walks you through a short campaign, one step at a time."), 16))
     _menu_button("StartGuidedTutorial", tr("Guided Tutorial"), tutorial_requested.emit, true, tr("Recommended for new players"), sheet)
     sheet.add_child(_text(tr("Look up how the game works, one topic at a time."), 16))
@@ -519,7 +523,7 @@ func _build_guide() -> void:
         button.add_theme_constant_override("icon_max_width", int(_u(44)))
         button.add_theme_constant_override("h_separation", int(_u(14)))
         button.custom_minimum_size.y = _u(56)
-        RavenTheme.apply_wood_button(button, _font(18))
+        RealmUi.style_button(button, false, _font(18))
         button.pressed.connect(_open_topic.bind(index))
         body.add_child(button)
 
@@ -532,7 +536,7 @@ func _build_topic() -> void:
     var topic := topics[_topic]
     _header(tr(topic.title), _show.bind("guide"))
     var body := _scroll_body()
-    var sheet := _sheet(body, "parchment")
+    var sheet := _sheet(body, true)
     var art := TextureRect.new()
     art.texture = ArtAssets.texture(topic.art)
     art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -540,8 +544,8 @@ func _build_topic() -> void:
     art.custom_minimum_size.y = _u(96)
     sheet.add_child(art)
     for section: Array in topic.sections:
-        _section(sheet, tr(section[0]), RavenTheme.INK)
-        sheet.add_child(_ink(tr(section[1]), 16))
+        _section(sheet, tr(section[0]))
+        sheet.add_child(_text(tr(section[1]), 16))
     var footer := HBoxContainer.new()
     footer.add_theme_constant_override("separation", int(_u(10)))
     _column.add_child(footer)
@@ -552,14 +556,14 @@ func _build_topic() -> void:
         button.disabled = _topic + int(step[2]) < 0 or _topic + int(step[2]) >= topics.size()
         button.custom_minimum_size.y = _touch(52)
         button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-        RavenTheme.apply_wood_button(button, _font(18))
+        RealmUi.style_button(button, false, _font(18))
         button.pressed.connect(_open_topic.bind(_topic + int(step[2])))
         footer.add_child(button)
 
 func _build_legend() -> void:
     _header(tr("The Legend"), _show.bind("how_to"))
-    var sheet := _sheet(_scroll_body(), "parchment")
-    var story := _ink("\n\n".join(GameGuide.LEGEND.map(func(paragraph: String) -> String: return tr(paragraph))), 18)
+    var sheet := _sheet(_scroll_body(), true)
+    var story := _text("\n\n".join(GameGuide.LEGEND.map(func(paragraph: String) -> String: return tr(paragraph))), 18)
     story.name = "LegendStory"
     sheet.add_child(story)
 
@@ -575,7 +579,7 @@ func _header(title: String, back: Callable) -> void:
     button.expand_icon = true
     button.add_theme_constant_override("icon_max_width", int(_u(20)))
     button.custom_minimum_size = Vector2(_u(88), _touch(48))
-    RavenTheme.apply_wood_button(button, _font(16))
+    RealmUi.style_button(button, false, _font(16))
     button.pressed.connect(back)
     row.add_child(button)
     var heading := Label.new()
@@ -584,7 +588,7 @@ func _header(title: String, back: Callable) -> void:
     heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     RavenTheme.title_label(heading, _font(30))
-    heading.add_theme_color_override("font_outline_color", RavenTheme.WOOD_DARK)
+    heading.add_theme_color_override("font_outline_color", RealmUi.PAGE)
     heading.add_theme_constant_override("outline_size", int(_u(6)))
     row.add_child(heading)
     # As wide as Back, so the title sits in the middle of the screen; a narrow phone gives the room to the title.
@@ -606,28 +610,18 @@ func _scroll_body() -> VBoxContainer:
     scroll.add_child(body)
     return body
 
-func _sheet(parent: Control, kind: String) -> VBoxContainer:
+## A night-blue plate over the painting; `reading` gives long texts wider margins.
+func _sheet(parent: Control, reading := false) -> VBoxContainer:
     var panel := PanelContainer.new()
-    var style: StyleBox = RavenTheme.panel_style(kind).duplicate()
-    style.set_content_margin_all(_u(14 if kind == "wood" else 26))  # the parchment has ornamented corners
-    if kind == "parchment":
-        style.content_margin_top = _u(34)
-        style.content_margin_bottom = _u(34)
-    panel.add_theme_stylebox_override("panel", style)
+    panel.add_theme_stylebox_override("panel", RealmUi.box(Color(RealmUi.PAGE, 0.94), RealmUi.EDGE, 2, _u(18 if reading else 14)))
     parent.add_child(panel)
     var sheet := VBoxContainer.new()
     sheet.add_theme_constant_override("separation", int(_u(8)))
     panel.add_child(sheet)
     return sheet
 
-func _section(parent: Control, title: String, color := RavenTheme.BRASS_LIGHT) -> void:
-    var label := Label.new()
-    label.text = title
-    RavenTheme.title_label(label, _font(22))
-    label.add_theme_color_override("font_color", color)
-    if color == RavenTheme.INK:
-        label.add_theme_color_override("font_shadow_color", Color.TRANSPARENT)
-    parent.add_child(label)
+func _section(parent: Control, title: String) -> void:
+    parent.add_child(RealmUi.label(title, _font(18), RealmUi.GOLD, true))
 
 func _text(text: String, css: int, centered := false, outlined := false) -> Label:
     var label := Label.new()
@@ -635,17 +629,12 @@ func _text(text: String, css: int, centered := false, outlined := false) -> Labe
     label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     label.mouse_filter = Control.MOUSE_FILTER_IGNORE
     label.add_theme_font_size_override("font_size", _font(css))
+    label.add_theme_color_override("font_color", RealmUi.TEXT)
     if centered:
         label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     if outlined:
-        label.add_theme_color_override("font_outline_color", RavenTheme.WOOD_DARK)
+        label.add_theme_color_override("font_outline_color", RealmUi.PAGE)
         label.add_theme_constant_override("outline_size", int(_u(5)))
-    return label
-
-func _ink(text: String, css: int) -> Label:
-    var label := _text(text, css)
-    label.add_theme_color_override("font_color", RavenTheme.INK)
-    label.add_theme_color_override("font_shadow_color", Color.TRANSPARENT)
     return label
 
 ## A wide menu button; `detail` is a second, quieter line.
@@ -668,10 +657,8 @@ func _menu_button(id: String, text: String, action: Callable, primary := false, 
             plate.content_margin_left = _u(before)
             plate.content_margin_right = _u(after)
             button.add_theme_stylebox_override(state, plate)
-    elif primary:
-        RavenTheme.apply_brass_button(button, _font(22))
     else:
-        RavenTheme.apply_wood_button(button, _font(22))
+        RealmUi.style_button(button, primary, _font(20))
     if detail.is_empty():
         button.text = text
     else:
@@ -694,36 +681,19 @@ func _menu_button(id: String, text: String, action: Callable, primary := false, 
                 var needed := font.get_string_size(line[0], HORIZONTAL_ALIGNMENT_LEFT, -1, _font(line[1])).x
                 var share := minf(1.0, (_u(width - before - after) - _u(2)) / maxf(needed, 1.0))
                 label.add_theme_font_size_override("font_size", maxi(int(_font(line[1]) * share), _font(11)))
-            label.add_theme_color_override("font_color", RavenTheme.INK if primary and icon.is_empty() else RavenTheme.CREAM)
+            if icon.is_empty():
+                label.add_theme_color_override("font_color", RealmUi.ON_GOLD if primary else RealmUi.GOLD if line[2] else RealmUi.TEXT)
+            else:
+                label.add_theme_color_override("font_color", RavenTheme.CREAM)
             if primary and icon.is_empty():
                 label.add_theme_color_override("font_shadow_color", Color.TRANSPARENT)
             lines.add_child(label)
     if not icon.is_empty():
         button.draw.connect(func() -> void:
             MenuPlate.draw_icon(button, icon, Vector2(_u(34 if narrow else 40), button.size.y * 0.5), _unit))
-    else:
-        button.draw.connect(_draw_ornament.bind(button, RavenTheme.BRASS_DARK if primary else RavenTheme.BRASS))
     button.pressed.connect(action)
     (_column if parent == null else parent).add_child(button)
     return button
-
-## A small brass lozenge and rule at each end of a menu button.
-func _draw_ornament(button: Button, color: Color) -> void:
-    var middle := button.size.y * 0.5
-    for side: float in [1.0, -1.0]:
-        var x := _u(22) if side > 0 else button.size.x - _u(22)
-        var r := _u(5)
-        button.draw_colored_polygon(PackedVector2Array([Vector2(x - r, middle), Vector2(x, middle - r),
-            Vector2(x + r, middle), Vector2(x, middle + r)]), color)
-        button.draw_line(Vector2(x + side * _u(9), middle), Vector2(x + side * _u(24), middle), color, maxf(_u(1.2), 1.0))
-
-func _style_choice(button: Button) -> void:
-    RavenTheme.apply_wood_button(button, _font(17))
-    var chosen := RavenTheme.button_style("brass", "normal")
-    for state: String in ["pressed", "hover_pressed"]:
-        button.add_theme_stylebox_override(state, chosen)
-    for color_name: String in ["font_pressed_color", "font_hover_pressed_color"]:
-        button.add_theme_color_override(color_name, RavenTheme.INK)
 
 ## One row of choices, with a line below that explains the chosen one where the names do not say enough.
 func _segments(parent: Control, id: String, title: String, labels: Array[String], selected: int, notes: Array[String], choose: Callable) -> void:
@@ -737,7 +707,7 @@ func _segments(parent: Control, id: String, title: String, labels: Array[String]
     if not notes.is_empty():
         note = _text(tr(notes[selected]), 14, true)
         note.name = id + "Note"
-        note.add_theme_color_override("font_color", RavenTheme.PARCHMENT)
+        note.add_theme_color_override("font_color", RealmUi.QUIET)
         parent.add_child(note)
     var group := ButtonGroup.new()
     for index in labels.size():
@@ -751,9 +721,9 @@ func _segments(parent: Control, id: String, title: String, labels: Array[String]
         button.pressed.connect(func() -> void: button.button_pressed = true)  # also when activated by assistive technology
         button.custom_minimum_size.y = _touch(48)
         button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-        _style_choice(button)
-        if labels.size() == 4:  # four names share the row: longer ones take two lines
-            if " " in button.text:
+        RealmUi.style_button(button, false, _font(17))
+        if labels.size() >= 4:  # the names share little room: longer ones take two lines where four stand in a row
+            if labels.size() == 4 and " " in button.text:
                 button.autowrap_mode = TextServer.AUTOWRAP_WORD
             button.add_theme_font_size_override("font_size", _font(15))
         row.add_child(button)
