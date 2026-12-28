@@ -4098,18 +4098,19 @@ func _show_enemy_banner(text: String) -> void:
         enemy_overlay.get_node("Shade").hide()  # the player watches the map
         var panel := PanelContainer.new()
         panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 12)
+        panel.grow_horizontal = Control.GROW_DIRECTION_BOTH  # the words come later and widen it to both sides
         panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
         panel.add_theme_stylebox_override("panel", RealmUi.window_style(10.0))
         enemy_banner = Label.new()
         enemy_banner.name = "EnemyTurnBanner"
         enemy_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-        enemy_banner.add_theme_font_size_override("font_size", 18)
         enemy_banner.add_theme_color_override("font_color", RealmUi.GOLD)
         enemy_banner.accessibility_live = AccessibilityServer.LIVE_POLITE
         panel.add_child(enemy_banner)
         enemy_overlay.frame = panel
         enemy_overlay.add_child(panel)
         add_child(enemy_overlay)
+    enemy_banner.add_theme_font_size_override("font_size", _font(15))
     enemy_banner.text = text
     enemy_overlay.show()
     _defer_web_semantics_sync()

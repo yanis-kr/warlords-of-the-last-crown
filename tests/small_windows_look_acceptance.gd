@@ -66,6 +66,8 @@ static func _walk(check: Callable, tree: SceneTree, window: Vector2i, shot: Call
     army.tile = home
     main._show_enemy_banner("Orange Kingdom is moving")
     await see.call("rival", main.enemy_overlay)
+    var banner: Rect2 = main.enemy_overlay.frame.get_global_rect()
+    check.call(absf(banner.get_center().x - main.size.x * 0.5) < 2.0, "the rival banner is centered at %s: %s" % [window, banner])
     main._hide_enemy_banner()
 
     hero.level = 4
