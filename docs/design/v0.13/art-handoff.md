@@ -69,7 +69,7 @@ legacy Wyvern Roost, the four improvement sites, chest, artifact rewards, map fr
 recruitment sites resolve their art from the observed site name), all 13 artifact illustrations (`artifact_*`, in Hero
 Details equipment and backpack), the city plate behind the City Details hotspots, legacy Orc troop portraits and Orc
 Warden/Ranger busts for restored saves only, and the revised east/west town gates. The oak and parchment
-interface pack was removed in 0.17.7 (#854); `RealmUi` draws the interface. Battle, report and journal plates are in the
+interface pack was removed in 0.17.8 (#854); `RealmUi` draws the interface. Battle, report and journal plates are in the
 manifest (`plate_*`) for Milestones B and C.
 
 Troop slots follow the tier order Spearmen, Archers, Cavalry, Giant Eagles, Ballista Squads, then Dragons, with

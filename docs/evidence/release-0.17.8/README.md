@@ -1,4 +1,4 @@
-# 0.17.7: the last wood, parchment and brass (#854)
+# 0.17.8: the last wood, parchment and brass (#854)
 
 Rendered by the game on Windows in emulated window sizes, not on a phone. The states are filled with example data.
 
