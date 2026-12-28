@@ -454,7 +454,7 @@ func _city_actions(body: Container, city: Dictionary, points: float) -> void:
                 allocation += tr(" · short of gold")
             if line.exclusions.has("capacity"):
                 allocation += tr(" · no room")
-            lines.append(tr("%s %d ready → %s") % [troop, line.reserve, allocation])
+            lines.append(tr("%s %d ready · %s") % [troop, line.reserve, allocation])
     if not lines.is_empty():
         lines.insert(0, tr("Recruit all · %d gold") % quote.total_cost)
     elif Economy.is_occupied(city):
@@ -463,7 +463,7 @@ func _city_actions(body: Container, city: Dictionary, points: float) -> void:
         lines.append(tr("No troops ready"))
     if visitor == 0:
         lines.append(tr("Transfers need a visiting army"))
-    var note := CityUi.label("\n".join(lines), 14 * points, CityUi.MUTED)
+    var note := CityUi.label("\n".join(lines), 14 * points, RealmUi.QUIET)
     note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     note.mouse_filter = Control.MOUSE_FILTER_IGNORE
     body.add_child(note)
