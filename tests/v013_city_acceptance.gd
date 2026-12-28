@@ -385,6 +385,11 @@ static func _map_indicators(check: Callable, tree: SceneTree, instance, home: Di
 	home.turn_updates = {}
 	instance._close_settlement_management()
 	await _frames(tree)
+	# Route markers can collapse the city list. Measure the visible cards after reopening it.
+	if instance.city_chip.is_visible_in_tree():
+		instance.city_chip.pressed.emit()
+		await _frames(tree)
+	check.call(instance.city_items.is_visible_in_tree(), "city strip is visible before checking its layout")
 	var suffix := "%d_%d" % [home.tile.x, home.tile.y]
 	var alert: Control = instance.city_items.find_child("CityAlert" + suffix, true, false)
 	var days: Label = alert.find_child("CityStripNumber", true, false) if alert != null else null

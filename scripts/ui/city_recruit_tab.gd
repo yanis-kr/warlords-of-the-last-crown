@@ -432,7 +432,7 @@ func _show_row(row: Row, troop: String, site: Dictionary, occupied: bool, points
     row.plus.accessibility_name = tr("More %s") % row.title.text
     row.plus.accessibility_description = size_words(troop)
     row.most.accessibility_name = tr("Max %s") % row.title.text
-    row.title.add_theme_font_size_override("font_size", int(15 * points))
+    row.title.add_theme_font_size_override("font_size", int((14 if slim else 15) * points))
     row.title.add_theme_color_override("font_color", RavenTheme.CREAM if built else CityUi.MUTED)
     CityUi.clear(row.cost)
     row.cost.add_theme_constant_override("separation", int(7 * points))
