@@ -1009,6 +1009,7 @@ func _ready() -> void:
     for command: Button in command_frame.find_children("*", "Button", true, false):
         RealmUi.style_button(command)
     for command: Button in command_box.find_children("*", "Button", true, false):
+        RealmUi.focus_inside(command)
         command.pressed.connect(command_frame.hide)  # after its own work, so the map or the new screen is free
     _add_handoff(layout)
     reward_panel = CenterContainer.new()

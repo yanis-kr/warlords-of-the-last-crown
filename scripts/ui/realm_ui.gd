@@ -106,6 +106,12 @@ static func style_button(button: Button, primary := false, size := 20) -> void:
     button.add_theme_font_size_override("font_size", size)
     button.end_bulk_theme_override()
 
+## For a blue button at the edge of a scrolling list, which would cut off a focus frame around it.
+static func focus_inside(button: Button) -> void:
+    var focus := button.get_theme_stylebox("focus") as StyleBoxFlat
+    if focus != null:
+        focus.set_expand_margin_all(0)
+
 ## A thin bar without words; the numbers stand beside it.
 static func style_meter(bar: ProgressBar, fill := GOLD_FILL) -> void:
     bar.show_percentage = false

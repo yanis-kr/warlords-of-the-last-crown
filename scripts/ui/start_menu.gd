@@ -237,6 +237,7 @@ func _build_slots() -> void:
             var state := tr("Empty") if entry.status == "empty" else tr("Cannot be read by this version")
             var empty := _menu_button("Restore%d" % index, tr("%s · %s") % [kind, state], func() -> void: pass, false, "", body)
             empty.disabled = true
+            RealmUi.focus_inside(empty)
             empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
             continue
         var campaign := tr("Legacy campaign") if entry.id == 0 else tr("Campaign %d") % entry.id
@@ -248,6 +249,7 @@ func _build_slots() -> void:
         var detail := tr("%s\nWeek %d · Day %d · %s\n%s UTC") % [
             campaign, ceili(entry.day / 7.0), entry.day, entry.kingdom, date]
         var button := _menu_button("Restore%d" % index, title, restore_requested.emit.bind(entry.path), false, detail, body)
+        RealmUi.focus_inside(button)
         button.custom_minimum_size.y = _touch(150 if entry.recovered else 128)  # "Recovered" takes a second line
         button.accessibility_name = "%s · %s" % [title, detail.replace("\n", " · ")]
 
@@ -524,6 +526,7 @@ func _build_guide() -> void:
         button.add_theme_constant_override("h_separation", int(_u(14)))
         button.custom_minimum_size.y = _u(56)
         RealmUi.style_button(button, false, _font(18))
+        RealmUi.focus_inside(button)
         button.pressed.connect(_open_topic.bind(index))
         body.add_child(button)
 
