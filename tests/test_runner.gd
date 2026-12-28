@@ -2319,9 +2319,10 @@ func _test_troop_origins() -> void:
         and game.garrison_origins(annex).spearmen == {"Unknown": 4, "Human": 12}
         and game.army_origins(army).spearmen == {"Unknown": 4, "Human": 2},
         "depositing mixed troops carries proportional origin counts into the garrison")
+    # Both shares have a half-unit remainder. Human takes the tie before Unknown.
     check(game.transfer_at_capital(1, "spearmen", 6, true)
-        and game.garrison_origins(annex).spearmen == {"Unknown": 2, "Human": 8}
-        and game.army_origins(army).spearmen == {"Unknown": 6, "Human": 6}
+        and game.garrison_origins(annex).spearmen == {"Unknown": 3, "Human": 7}
+        and game.army_origins(army).spearmen == {"Unknown": 5, "Human": 7}
         and army.movement_spent == Vector2i(1, 2),
         "withdrawing troops preserves both provenance and movement already spent")
     var legacy := game.snapshot()
@@ -4488,7 +4489,7 @@ func _test_incompatible_saves(game: GameState, path: String) -> void:
     var backup := path + Slots.BACKUP
     check(CampaignSave.write(game, false, backup) == OK and Slots.read(backup).state.snapshot() == initial,
         "a compatible save loads unchanged")
-    for kind in ["faction", "capital", "hero", "candidate", "army", "garrison"]:
+    for kind in ["faction", "capital", "hero", "candidate", "army", "garrison", "guardians"]:
         var data := initial.duplicate(true)
         var faction: Dictionary = data.factions[1]
         var army: Dictionary = faction.armies[data._selected_armies[1]]
@@ -4499,6 +4500,7 @@ func _test_incompatible_saves(game: GameState, path: String) -> void:
             "candidate": faction.tavern.candidates[0].portrait_variant = "orc"
             "army": army.troop_origins.spearmen = {"Orc": army.troops.spearmen}
             "garrison": faction.capital.garrison_origins.spearmen = {"Orc": faction.capital.garrison.spearmen}
+            "guardians": data.locations.values()[0].guardian_origins = {"spearmen": {&"Orc": 1}}
         var payload := var_to_bytes({"campaign": data, "awaiting_handoff": false, "footprint_cells": game.footprint_cells})
         var file := FileAccess.open(path, FileAccess.WRITE)
         file.store_32(CampaignSave.MAGIC)

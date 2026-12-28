@@ -166,11 +166,14 @@ static func contains_orcs(value: Variant, in_origins := false) -> bool:
         for key: Variant in value:
             var child: Variant = value[key]
             var origins := in_origins
-            if key is String:
-                if in_origins and key.to_lower() == "orc":
+            # Dot assignment can introduce StringName keys, including on tavern offers.
+            if key is String or key is StringName:
+                var field := String(key)
+                if in_origins and field.to_lower() == "orc":
                     return true
-                origins = in_origins or key == "origins" or key.ends_with("_origins")
-                if key in ["civilization", "portrait_variant", "origin"] and child is String and child.to_lower() == "orc":
+                origins = in_origins or field == "origins" or field.ends_with("_origins")
+                if field in ["civilization", "portrait_variant", "origin"] and (child is String or child is StringName) \
+                        and String(child).to_lower() == "orc":
                     return true
             if (child is Dictionary or child is Array) and contains_orcs(child, origins):
                 return true
