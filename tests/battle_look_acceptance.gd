@@ -81,7 +81,7 @@ static func _crowded(stage: Control) -> Array:
         var last := Rect2()
         for tile: Control in stage.side_columns[side].find_children("*", "Button", true, false):
             var area := tile.get_global_rect()
-            if last.grow(-0.5).intersects(area) or not stage.get_global_rect().grow(0.5).encloses(area):
+            if last.has_area() and last.grow(-0.5).intersects(area) or not stage.get_global_rect().grow(0.5).encloses(area):
                 crowded.append(area)
             last = area
     return crowded
