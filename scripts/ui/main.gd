@@ -6531,8 +6531,9 @@ func _sync_web_semantics() -> void:
                 settlement_text.append("%s. %s" % [recruiting.rows[troop].title.text, recruiting.size_words(troop)])
                 if recruiting.rows[troop].controls.visible:
                     settlement_text.append(tr("%s · Selected %d") % [recruiting.rows[troop].title.text, recruiting.quantities.get(troop, 0)])
-    if exchange_panel.is_visible_in_tree():
-        settlement_text.append_array(exchange_panel.visible_text())
+    for screen: Control in [troop_panel, exchange_panel]:
+        if screen.is_visible_in_tree() and screen.open_question() == null:  # a question is read alone
+            settlement_text.append_array(screen.visible_text())
     for asking: Control in [troop_panel, exchange_panel]:
         if asking.open_question() != null:
             settlement_text.append_array(asking.question_text())
