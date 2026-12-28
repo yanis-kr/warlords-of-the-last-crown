@@ -32,6 +32,8 @@ static func _pace(check: Callable) -> void:
         "a mixed army moves 9 and both slowest troops are named, a stack of none is not: %s" % ArmyPace.slowest_text(pace))
     check.call(ArmyPace.remaining_text(pace) == "6 / 9" and ArmyPace.solo_text(pace) == "12 + 1 = 13", "what is left stands apart from the daily pace")
     check.call(army == before, "asking changes nothing")
+    army.movement_spent = Vector2i(3, 17)
+    check.call(ArmyPace.remaining_text(ArmyPace.describe(army, aldric)) == "7.25 / 9", "what is left is what can be spent, in quarter points")
     var lysa := _hero(2, "Lysa", 3)
     army.heroes.append(lysa)
     pace = ArmyPace.describe(army, aldric)
@@ -40,6 +42,19 @@ static func _pace(check: Callable) -> void:
     lysa.movement_bonus = 1
     pace = ArmyPace.describe(army, aldric)
     check.call(pace.army_total == 9 and ArmyPace.bonus_text(pace) == "+1 from Aldric & Lysa, counted once", "equal bonuses are not added")
+    # Artifacts and ranks count like level-ups, for the bonus and for its source.
+    lysa.movement_bonus = 0
+    lysa.equipment = {"boots": Heroes.Artifacts.BOOTS}
+    pace = ArmyPace.describe(army, lysa)
+    var worn := int(Heroes.Artifacts.bonus(lysa, "movement_bonus"))
+    check.call(worn > 0 and pace.personal_bonus == worn and pace.army_bonus == maxi(worn, 1) and pace.bonus_heroes.has("Lysa")
+        and pace.bonus_heroes.has("Aldric") == (worn == 1), "a worn artifact is a source: %s" % ArmyPace.bonus_text(pace))
+    lysa.equipment = {}
+    lysa["class"] = "Ranger"
+    lysa.level = 20
+    pace = ArmyPace.describe(army, aldric)
+    check.call(pace.army_bonus == 4 and pace.bonus_heroes == ["Lysa"], "and so is a rank")
+    lysa.level = 1
     for hero: Dictionary in army.heroes:
         hero.movement_bonus = 0
     check.call(ArmyPace.bonus_text(ArmyPace.describe(army)) == "", "no bonus, no source")
@@ -79,7 +94,21 @@ static func _shell(check: Callable, tree: SceneTree) -> void:
     await tree.process_frame
     check.call(realm.page.get_theme_stylebox("panel") == RealmUi.page_style() and plain.page.get_theme_stylebox("panel") != RealmUi.page_style(),
         "only a screen that asks for it gets the new page")
-    check.call(realm.back_button.size.y >= 44.0 and realm.close_button.get_theme_stylebox("focus") is StyleBoxFlat, "its header keeps touch size and focus")
+    check.call(realm.back_button.size.y >= 44.0 and realm.back_button.get_theme_stylebox("normal").bg_color == RealmUi.PLATE
+        and realm.close_button.get_theme_stylebox("focus").border_color == Color.WHITE, "its header is blue, touch-sized and shows the focus")
+    var tab := Button.new()
+    tab.toggle_mode = true
+    RealmUi.style_button(tab)
+    var main := Button.new()
+    RealmUi.style_button(main, true)
+    check.call(tab.get_theme_stylebox("normal").bg_color == RealmUi.PLATE and tab.get_theme_stylebox("pressed").bg_color == RealmUi.GOLD_FILL
+        and tab.get_theme_stylebox("hover_pressed").bg_color == RealmUi.GOLD_FILL and tab.get_theme_color("font_pressed_color") == RealmUi.ON_GOLD
+        and tab.get_theme_color("font_hover_pressed_color") == RealmUi.ON_GOLD, "the open tab is gold with dark words, also under the pointer")
+    check.call(main.get_theme_stylebox("normal").bg_color == RealmUi.GOLD_FILL and main.get_theme_color("font_color") == RealmUi.ON_GOLD
+        and main.get_theme_stylebox("pressed").bg_color != RealmUi.GOLD_FILL and main.get_theme_stylebox("disabled").bg_color != RealmUi.GOLD_FILL
+        and main.get_theme_stylebox("focus").expand_margin_left > 0.0, "the main action is gold, and its focus ring stands outside it")
+    tab.free()
+    main.free()
     var fact := RealmUi.Fact.new("Leadership")
     fact.show_change("18", "18")
     var same := fact.value.text

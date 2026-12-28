@@ -12,8 +12,8 @@ const SettlementSummary = preload("res://scripts/ui/settlement_summary.gd")
 const MovementRing = preload("res://scripts/ui/movement_ring.gd")
 
 ## `hero` is the one being shown; {} leaves the personal part at the best hero of the army.
-## All values are whole movement points except remaining_units, the quarter points that can be spent, and `ring`, the exact
-## remaining share as the map draws it.
+## All values are whole movement points except remaining_units, the quarter points that can be spent, and `ring`, which is
+## for drawing a bar like the one on the map. There is no visibility check: pass only armies that the viewer may see.
 static func describe(army: Dictionary, hero: Dictionary = {}) -> Dictionary:
     var troops: Dictionary = army.get("troops", {})
     var heroes: Array = army.get("heroes", [])
@@ -48,7 +48,7 @@ static func army_text(pace: Dictionary) -> String:
     return "%d + %d = %d" % [pace.army_base, pace.army_bonus, pace.army_total]
 
 static func remaining_text(pace: Dictionary) -> String:
-    return "%s / %d" % [MovementFormat.fraction_points(pace.ring.remaining_numerator, pace.ring.denominator), pace.army_total]
+    return "%s / %d" % [MovementFormat.from_units(pace.remaining_units), pace.army_total]
 
 ## "Spearmen & Archers · 8": every troop that holds the army back, or "" without troops.
 static func slowest_text(pace: Dictionary) -> String:
