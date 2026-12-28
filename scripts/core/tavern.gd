@@ -16,10 +16,6 @@ const NAMES := {
         "Maelis": "female", "Helena": "female", "Ansel": "male", "Beatrix": "female",
         "Cerys": "female", "Lucan": "male", "Sigrid": "female", "Owyn": "male",
     },
-    "Orc": {
-        "Brakka": "orc", "Dorga": "orc", "Rokan": "orc", "Vesh": "orc",
-        "Dren": "orc", "Korga": "orc", "Nesh": "orc", "Grath": "orc",
-    },
 }
 const FOUNDERS := {
     "Aldric": "male", "Isolde": "female", "Berengar": "male",
@@ -51,7 +47,7 @@ static func candidates(match_seed: int, faction_id: int, civilization: String, g
     var rng := RandomNumberGenerator.new()
     rng.seed = match_seed + faction_id * 1013 + generation * 7919
     var classes := Heroes.CLASSES.keys()
-    var names: Array = NAMES[civilization].keys()
+    var names: Array = NAMES.Human.keys()  # an Orc kingdom of an old save hires from the same list
     for hero_name: String in used_names:
         names.erase(hero_name)
     if not previously_recruited:

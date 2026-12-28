@@ -8344,6 +8344,10 @@ func _test_hero_identity() -> void:
             deterministic = deterministic and offer.portrait_variant == catalog[offer.name]
             seen[offer.class + offer.portrait_variant] = true
     check(deterministic and seen.size() == 6, "seeded recruitment offers both presentations independently of class")
+    var old_orcs := GameState.Tavern.candidates(42, 1, "Orc", 0, "Warlord", true, [])
+    check(old_orcs.size() == 2 and old_orcs.all(func(offer: Dictionary) -> bool:
+            return GameState.Tavern.NAMES.Human.has(offer.name) and offer.portrait_variant == "orc"),
+        "an Orc kingdom of an old save hires from the common names and keeps its portraits")
     var game := GameState.new(1, 42)
     var founder: Dictionary = game.selected_army(2).heroes[0]
     founder.erase("portrait_variant")
