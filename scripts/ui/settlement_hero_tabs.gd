@@ -139,9 +139,9 @@ func _show_card(hero: Dictionary) -> void:
     card_portrait.custom_minimum_size = Vector2(42, 42) * points
     card_title.add_theme_font_size_override("font_size", int(15 * points))
     card_troops.add_theme_font_size_override("font_size", int(12 * points))
-    RavenTheme.apply_brass_button(transfer_button, int(15 * points))
+    RealmUi.style_button(transfer_button, false, int(15 * points))
     transfer_button.custom_minimum_size = Vector2(124, 44) * points
-    RavenTheme.apply_wood_button(meet_button, int(15 * points))
+    RealmUi.style_button(meet_button, false, int(15 * points))
     meet_button.custom_minimum_size.y = 44 * points
     heading.add_theme_font_size_override("font_size", int(12 * points))
     details.add_theme_font_size_override("font_size", int(14 * points))

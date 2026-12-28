@@ -1130,6 +1130,7 @@ func _ready() -> void:
     kingdom_overview.size_flags_vertical = Control.SIZE_EXPAND_FILL
     kingdom_overview.finished.connect(_close_kingdom)
     kingdom_overview.recruitment_requested.connect(_recruit_from_kingdom)
+    kingdom_overview.garrison_requested.connect(_garrison_from_kingdom)
     kingdom_overview.construction_requested.connect(_build_from_kingdom)
     kingdom_overview.settlement_manage_requested.connect(_manage_settlement_from_kingdom)
     kingdom_overview.tavern_requested.connect(_tavern_from_kingdom)
@@ -3632,6 +3633,10 @@ func _close_settlement_management() -> void:
 
 func _recruit_from_kingdom(tile: Vector2i) -> void:
     _show_settlement_management(tile, true, SettlementManagement.TAB_RECRUIT)
+
+func _garrison_from_kingdom(tile: Vector2i) -> void:
+    _show_settlement_management(tile, true)
+    _open_garrison(tile)
 
 func _build_from_kingdom(capital: Dictionary) -> void:
     _show_settlement_management(capital.tile, true, SettlementManagement.TAB_BUILD)

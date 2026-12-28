@@ -10,6 +10,7 @@ static func _frames(tree: SceneTree, count := 4) -> void:
 
 static func run(check: Callable, tree: SceneTree) -> void:
     var before := tree.root.size
+    await _shortcuts(check, tree)
     var armory = preload("res://scripts/ui/world_armory.gd")
     check.call(armory.count({}, "cities") == "?" and armory.count({"cities": null}, "cities") == "?"
         and armory.count({"cities": 0}, "cities") == "0", "unknown World values differ from zero")
@@ -211,7 +212,9 @@ static func _whole_screen(check: Callable, tree: SceneTree) -> void:
     overview.recruitment_filter.select(overview.Filter.RESTOCKED)
     overview.recruitment_filter.item_selected.emit(overview.Filter.RESTOCKED)
     await _frames(tree)
-    check.call(overview.recruitment_filter.is_visible_in_tree() and Gains.texts(overview.cards).contains("No settlements match this filter"), "the filters work on the cards")
+    check.call(overview.recruitment_filter.is_visible_in_tree() and overview.summary_strip.is_visible_in_tree()
+        and overview.summary_strip.text == "No settlements match this filter" and overview.cards.get_child_count() == 0,
+        "an empty filter explains the result above the cleared grid")
     overview.recruitment_filter.select(overview.Filter.ALL)
     for window: Vector2i in [Vector2i(844, 390), Vector2i(1280, 720), Vector2i(320, 568), Vector2i(390, 844)]:
         tree.root.size = window
@@ -243,8 +246,9 @@ static func _tavern(check: Callable, tree: SceneTree) -> void:
         await _frames(tree)
         var plot = instance.settlement_management.scene.plots["Tavern"]
         var hire: Button = instance.settlement_management.hire_offer
-        var brass: bool = hire.get_theme_stylebox("normal") == RavenTheme.button_style("brass", "normal")
-        check.call((plot.note.visible and plot.note.text == "Hire a hero" and plot.badge.visible) == (gold == price) and brass == (gold == price),
+        var skin := hire.get_theme_stylebox("normal") as StyleBoxFlat
+        check.call((plot.note.visible and plot.note.text == "Hire a hero" and plot.badge.visible) == (gold == price) \
+            and skin != null and skin.bg_color == (RealmUi.GOLD_FILL if gold == price else RealmUi.PLATE),
             "the Tavern calls for a hero exactly when one can be hired (%d of %d gold)" % [gold, price])
         instance._close_settlement_management()
     instance.queue_free()
@@ -285,5 +289,77 @@ static func _cards(check: Callable, tree: SceneTree, window: Vector2i) -> void:
     check.call(overview.visible and overview.tabs.current_tab == 1, "and the city leads back to the Kingdom")
     overview.cards.get_child(0).find_child("Place", true, false).pressed.emit()
     check.call(not overview.visible and instance.board_and_controls.visible, "Map on a card shows the place")
+    instance.queue_free()
+    await _frames(tree)
+
+static func _shortcuts(check: Callable, tree: SceneTree) -> void:
+    tree.root.size = Vector2i(375, 667)
+    var instance = await Gains.campaign(tree)
+    var game = Game.new(1, 42, Game.SMALL)
+    instance.state = game
+    instance.board.state = game
+    for city: Dictionary in game.settlements():
+        city.owner = 1
+    var home: Dictionary = game.factions[1].capital
+    var away: Dictionary = game.factions[2].capital
+    away.garrison.clear()
+    var guest := Game.Scenario.create_warlord_army(700, home.tile, {"spearmen": 1})
+    guest.heroes[0].name = "Alexandria of the Northern Marches"
+    game.factions[1].armies[700] = guest
+    var overview = instance.kingdom_overview
+    instance._open_kingdom()
+    tree.root.size = Vector2i(1280, 800)
+    await _frames(tree)
+    check.call(overview.summary_strip.visible and overview.summary_strip.size.x >= overview.cards.size.x
+        and overview.summary_strip.get_global_rect().end.y <= overview.cards.global_position.y,
+        "wide recruitment totals span the list above the city cards")
+    tree.root.size = Vector2i(375, 667)
+    overview.tabs.current_tab = overview.Tab.SETTLEMENTS
+    await _frames(tree)
+    check.call(not overview.summary_strip.visible, "recruitment totals stay on the recruitment tab")
+    check.call(overview.attention.visible, "settlement alerts appear")
+    var names := Gains.texts(overview.cards)
+    check.call(names.contains(guest.heroes[0].name) and names.contains(game.selected_army(1).heroes[0].name)
+        and overview.cards.size.x <= instance.get_viewport_rect().size.x, "multiple visiting heroes wrap inside a narrow list")
+    for key: String in ["Build", "Recruit", "Garrison"]:
+        var index := -1
+        for i in overview.targets.item_count:
+            if overview.targets.get_item_metadata(i).tile == away.tile:
+                index = i
+        var card = overview.cards.get_node("KingdomCard%d" % index)
+        var button = card.find_child(key, true, false)
+        overview.shell.content.ensure_control_visible(button)
+        await _frames(tree)
+        var offset: int = overview.shell.content.scroll_vertical
+        button.pressed.emit()
+        await _frames(tree)
+        var panel = instance.settlement_management
+        check.call(panel.gate == away.tile, key + " targets the remote city")
+        if key == "Garrison":
+            check.call(instance.exchange_panel.visible, "remote garrison opens without a visitor")
+            instance._close_exchange()
+        else:
+            check.call(panel.visible and panel.tabs.current_tab == (panel.TAB_BUILD if key == "Build" else panel.TAB_RECRUIT),
+                key + " opens directly")
+        instance._close_settlement_management()
+        await _frames(tree, 6)
+        var focus = tree.root.gui_get_focus_owner()
+        check.call(overview.visible and focus != null and focus.name == key and overview.shell.content.scroll_vertical == offset,
+            key + " restores focus and list position")
+    overview.tabs.current_tab = overview.Tab.RECRUITMENT
+    overview.recruitment_filter.select(overview.Filter.STOCK)
+    overview._refresh()
+    overview.cards.find_child("Recruit", true, false).pressed.emit()
+    for city: Dictionary in game.owned_settlements(1):
+        for stock: Dictionary in city.production.values():
+            stock.reserve = 0
+    instance._close_settlement_management()
+    await _frames(tree)
+    check.call(overview.recruitment_filter.has_focus(), "an empty stock filter receives focus after the last purchase")
+    home.production.spearmen.reserve = 5
+    game.factions[1].gold = 0
+    overview.open_settlement(game, home.tile)
+    await _frames(tree)
+    check.call(Gains.texts(overview.cards).contains("short of gold"), "stock survives a treasury change without promising unaffordable troops")
     instance.queue_free()
     await _frames(tree)

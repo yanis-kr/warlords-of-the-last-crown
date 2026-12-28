@@ -1,6 +1,7 @@
 extends MarginContainer
 
 signal recruitment_requested(tile: Vector2i)
+signal garrison_requested(tile: Vector2i)
 signal construction_requested(capital: Dictionary)
 signal settlement_manage_requested(tile: Vector2i)
 signal tavern_requested(tile: Vector2i)
@@ -58,6 +59,13 @@ var income: Label
 var coin: TextureRect
 var facts: HBoxContainer
 var burial_button: Button
+var summary_strip := RealmUi.label("", 15, RealmUi.GOLD, true)
+var attention := HFlowContainer.new()
+var alert_cursor := {}
+var return_index := 0
+var return_action := ""
+var return_scroll := 0
+var return_tile := Vector2i(-1, -1)
 var cards: GridContainer
 var histories: PanelContainer
 var model: VBoxContainer
@@ -66,6 +74,7 @@ var _histories_open := {}  # hero id -> true while the whole history is on the c
 func _ready() -> void:
     shell = ResponsiveShell.new()
     add_child(shell)
+    shell.use_realm_style()
     heading = shell.heading
     heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
     heading.add_theme_font_size_override("font_size", 16)
@@ -99,6 +108,11 @@ func _ready() -> void:
     var page := VBoxContainer.new()
     page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     shell.content.add_child(page)
+    summary_strip.name = "KingdomNote"
+    summary_strip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    summary_strip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    page.add_child(summary_strip)
+    page.add_child(attention)
     cards = GridContainer.new()
     cards.name = "KingdomCards"
     cards.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -197,13 +211,15 @@ func _build_header() -> void:
 func _dress(points: float) -> void:
     var past := history_faction != 0
     heading.visible = past
+    summary_strip.visible = not past and not summary_strip.text.is_empty()
+    attention.visible = not past and attention.get_child_count() > 0
     cards.visible = not past
     histories.visible = past
     facts.visible = not past
     title.visible = not past
     for control: Control in [gold, income, coin]:
         control.visible = not past
-    RavenTheme.apply_wood_button(done, int(15 * points))
+    RealmUi.style_button(done, false, int(15 * points))
     done.text = tr("Back") if past else tr("Map")
     done.accessibility_name = tr("Back") if past else tr("Back to map")
     done.custom_minimum_size.x = 84 * points
@@ -215,8 +231,8 @@ func _dress(points: float) -> void:
     coin.custom_minimum_size = Vector2.ONE * 20 * points
     details.add_theme_color_override("font_color", RavenTheme.INK)
     details.add_theme_font_size_override("font_size", int(15 * points))
-    var chosen := CityUi.box(RavenTheme.PARCHMENT, RavenTheme.BRASS, 3, 8, 4)
-    var other: StyleBox = RavenTheme.button_style("wood", "normal").duplicate()
+    var chosen := RealmUi.box(RealmUi.GOLD_FILL, RealmUi.GOLD, 2, 4)
+    var other := RealmUi.box(RealmUi.PLATE, RealmUi.EDGE, 2, 4)
     tabs.add_theme_font_override("font", RavenTheme.body_font(true))
     tabs.add_theme_font_size_override("font_size", int(16 * points))
     # The three tabs together fill the row, like City, Build and Recruit.
@@ -235,9 +251,9 @@ func _dress(points: float) -> void:
     tabs.add_theme_color_override("font_unselected_color", RavenTheme.CREAM)
     tabs.add_theme_color_override("font_hovered_color", Color.WHITE)
     for button: Button in [recruitment_filter, recruitment_sort, burial_button]:
-        RavenTheme.apply_wood_button(button, int(14 * points))
+        RealmUi.style_button(button, false, int(14 * points))
         button.clip_text = true
-    cards.columns = 2 if UiStyle.room(self).x / points >= 760.0 else 1
+    _fit_card_columns(points)
     for direction: String in ["h_separation", "v_separation"]:
         cards.add_theme_constant_override(direction, int(8 * points))
 
@@ -256,9 +272,17 @@ func _show_facts(counts: Array, points: float) -> void:
             column.add_child(part)
         facts.add_child(cell)
 
+func _fit_card_columns(points: float) -> void:
+    cards.columns = 2 if targets.item_count > 1 and UiStyle.room(self).x / points >= 760.0 else 1
+
 ## One card per entry of the model, in its order.
 func _show_cards(points: float) -> void:
+    _fit_card_columns(points)
     CityUi.clear(cards)
+    CityUi.clear(attention)
+    if tabs.current_tab == Tab.SETTLEMENTS and history_faction == 0:
+        _attention(points)
+    attention.visible = attention.get_child_count() > 0
     var note := ""
     if targets.item_count == 0:
         note = tr("No living heroes") if tabs.current_tab == Tab.HEROES else tr("No settlements match this filter") \
@@ -266,13 +290,10 @@ func _show_cards(points: float) -> void:
     elif tabs.current_tab == Tab.RECRUITMENT:
         var last := details.text.get_slice("\n", details.text.get_slice_count("\n") - 1)
         note = last if last.begins_with("Total available") else ""
-    if not note.is_empty():
-        var strip := CityUi.label(note, 15 * points, RavenTheme.INK, true)
-        strip.name = "KingdomNote"
-        strip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-        strip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-        strip.add_theme_stylebox_override("normal", CityUi.box(RavenTheme.PARCHMENT, RavenTheme.BRASS, 2, 8, 8 * points))
-        cards.add_child(strip)
+    summary_strip.text = note
+    summary_strip.visible = history_faction == 0 and not note.is_empty()
+    summary_strip.add_theme_font_size_override("font_size", int(15 * points))
+    summary_strip.add_theme_stylebox_override("normal", RealmUi.box(RealmUi.PLATE, RealmUi.EDGE, 2, 8 * points))
     for index in targets.item_count:
         var entry: Dictionary = targets.get_item_metadata(index)
         var body := VBoxContainer.new()
@@ -316,7 +337,7 @@ func _add_card(index: int, body: Control, spoken: String, points: float) -> void
     place.accessibility_name = tr("Show %s on the map") % targets.get_item_text(index)
     place.custom_minimum_size = Vector2(52, 44) * points
     place.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-    RavenTheme.apply_wood_button(place, int(14 * points))
+    RealmUi.style_button(place, false, int(14 * points))
     place.pressed.connect(func() -> void:
         targets.select(index)
         _show_selected_location())
@@ -366,6 +387,100 @@ func _troops(parent: Container, troops: Dictionary, civilization: String, points
         pair.add_child(CityUi.label(str(int(troops[troop])), 15 * points, RavenTheme.CREAM, true))
         parent.add_child(pair)
 
+func _shortcut(parent: Container, caption: String, points: float, callback: Callable) -> Button:
+    var button := Button.new()
+    button.text = caption
+    button.custom_minimum_size = Vector2(44, 44) * points
+    RealmUi.style_button(button, false, int(14 * points))
+    button.pressed.connect(callback)
+    parent.add_child(button)
+    return button
+
+func _attention(points: float) -> void:
+    var groups := { "Build": [], "Recruit": [], "Garrison": [], "Hero": [] }
+    for index in targets.item_count:
+        var city: Dictionary = targets.get_item_metadata(index)
+        if not city.has("pending_construction") and CityUi.startable(state, city) > 0:
+            groups.Build.append(index)
+        if not Economy.is_occupied(city) and _settlement_row(city).stock > 0:
+            groups.Recruit.append(index)
+        if city.garrison.is_empty():
+            groups.Garrison.append(index)
+    for id: int in state.factions[state.player].armies:
+        for hero: Dictionary in state.factions[state.player].armies[id].heroes:
+            if not hero.get("level_options", []).is_empty():
+                groups.Hero.append(id)
+    var captions := [tr("Idle builds"), tr("Ready recruits"), tr("Empty garrisons"), tr("Level-ups")]
+    var i := 0
+    for key: String in groups:
+        var caption: String = captions[i]
+        i += 1
+        var matches: Array = groups[key]
+        if matches.is_empty():
+            continue
+        if attention.get_child_count() == 0:
+            attention.add_child(CityUi.label(tr("Needs attention"), 15 * points, RavenTheme.BRASS_LIGHT, true))
+        _shortcut(attention, "%s · %d" % [caption, matches.size()], points, func() -> void:
+            var position: int = alert_cursor.get(key, 0) % matches.size()
+            var index: int = matches[position]
+            alert_cursor[key] = position + 1
+            if key == "Hero":
+                army_manage_requested.emit(index)
+            else:
+                targets.select(index)
+                _update_selection_details()
+                var card := cards.get_node("KingdomCard%d" % index)
+                card.find_child(key, true, false).grab_focus()
+                shell.content.ensure_control_visible(card))
+
+func _direct(city: Dictionary, key: String) -> void:
+    for i in targets.item_count:
+        if targets.get_item_metadata(i).tile == city.tile:
+            targets.select(i)
+            return_index = i
+            break
+    return_action = key
+    return_tile = city.tile
+    return_scroll = shell.content.scroll_vertical
+    match key:
+        "Build": construction_requested.emit(city)
+        "Recruit": recruitment_requested.emit(city.tile)
+        "Garrison": garrison_requested.emit(city.tile)
+
+func _city_actions(body: Container, city: Dictionary, points: float) -> void:
+    var visitor: int = state.visiting_army_id(city.tile)
+    var quote: Dictionary = state.preview_recruit_split(state.player, city.tile, visitor)
+    var lines := PackedStringArray()
+    for line: Dictionary in quote.lines:
+        if line.reserve > 0:
+            var troop := SettlementSummary.troop_name(line.troop, city.civilization)
+            var allocation := tr("%d garrison") % line.garrison
+            if visitor != 0:
+                allocation += tr(" · %d to %s") % [line.hero, state.army_display_name(state.player, visitor, state.player)]
+            if line.exclusions.has("gold"):
+                allocation += tr(" · short of gold")
+            if line.exclusions.has("capacity"):
+                allocation += tr(" · no room")
+            lines.append(tr("%s %d ready · %s") % [troop, line.reserve, allocation])
+    if not lines.is_empty():
+        lines.insert(0, tr("Recruit all · %d gold") % quote.total_cost)
+    elif Economy.is_occupied(city):
+        lines.append(tr("Recruitment paused by occupation"))
+    else:
+        lines.append(tr("No troops ready"))
+    if visitor == 0:
+        lines.append(tr("Transfers need a visiting army"))
+    var note := CityUi.label("\n".join(lines), 14 * points, RealmUi.QUIET)
+    note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    body.add_child(note)
+    var actions := _row(body, points, true)
+    var captions := [tr("Build (%d)") % CityUi.startable(state, city), tr("Recruit"), tr("Garrison")]
+    for key: String in ["Build", "Recruit", "Garrison"]:
+        var button := _shortcut(actions, captions.pop_front(), points, _direct.bind(city, key))
+        button.name = key
+        button.accessibility_name = "%s · %s" % [button.text, state.settlement_name(city)]
+
 func _city_card(body: VBoxContainer, city: Dictionary, points: float) -> String:
     var recruiting := tabs.current_tab == Tab.RECRUITMENT
     var row := _settlement_row(city)
@@ -408,10 +523,14 @@ func _city_card(body: VBoxContainer, city: Dictionary, points: float) -> String:
         for job: Dictionary in city.get("pending_recruits", []):
             _sign(signs, "visitor", tr("%s arrives on Day %d") % [job.hero.name, job.completes_day], points)
     if not row.visitors.is_empty():
-        _sign(signs, "visitor", tr("Visiting: %s") % ", ".join(row.visitors), points)
+        var visitors := CityUi.label(tr("Visiting: %s") % ", ".join(row.visitors), 14 * points)
+        visitors.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        visitors.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        body.add_child(visitors)
     for notice: String in state.settlement_notices(city):
         _sign(signs, "battle" if notice == "Undefended" else "built", tr(notice), points)
     signs.visible = signs.get_child_count() > 0
+    _city_actions(body, city, points)
     return tr("Recruit in %s") % row.name if recruiting else tr("Open %s") % row.name
 
 func _hero_line(body: Container, hero: Dictionary, line: String, points: float, faded := false) -> void:
@@ -469,7 +588,7 @@ func _deeds(body: VBoxContainer, hero: Dictionary, points: float) -> void:
     more.text = tr("Latest deeds only") if all else tr("All %d deeds of %s") % [lines.size(), hero.name]
     more.custom_minimum_size.y = 44 * points
     more.clip_text = true
-    RavenTheme.apply_wood_button(more, int(14 * points))
+    RealmUi.style_button(more, false, int(14 * points))
     more.pressed.connect(func() -> void:
         if all:
             _histories_open.erase(hero.id)
@@ -491,6 +610,8 @@ func _scroll_to_selected() -> void:
 func open(game_state, finished_faction := 0) -> void:
     if state != game_state or viewed_faction != game_state.player:
         targets.clear()
+        alert_cursor.clear()
+        return_action = ""
         _histories_open.clear()
         recruitment_filter.select(Filter.ALL)
         recruitment_sort.select(SortOrder.NAME)
@@ -503,14 +624,42 @@ func open(game_state, finished_faction := 0) -> void:
 
 func open_settlement(game_state, tile: Vector2i) -> void:
     open(game_state)
-    tabs.current_tab = Tab.SETTLEMENTS
+    var restore := return_action if tile == return_tile else ""
+    return_action = ""
+    if restore.is_empty():
+        tabs.current_tab = Tab.SETTLEMENTS
     _refresh()
     for index in targets.item_count:
         if targets.get_item_metadata(index).tile == tile:
             targets.select(index)
             _update_selection_details()
-            _scroll_to_selected()
-            break
+            if restore.is_empty():
+                _scroll_to_selected()
+            else:
+                _restore_shortcut(index, restore)
+            return
+    if not restore.is_empty():
+        if targets.item_count == 0:
+            recruitment_filter.grab_focus()
+        else:
+            var nearest := mini(return_index, targets.item_count - 1)
+            targets.select(nearest)
+            _update_selection_details()
+            _restore_shortcut(nearest, restore)
+
+func _restore_shortcut(index: int, key: String) -> void:
+    await get_tree().process_frame
+    await get_tree().process_frame
+    if not visible or viewed_faction != state.player:
+        return
+    var card := cards.get_node_or_null("KingdomCard%d" % index)
+    if card != null:
+        var button := card.find_child(key, true, false) as Button
+        if button != null:
+            button.grab_focus()
+            shell.content.scroll_vertical = return_scroll
+            if not shell.content.get_global_rect().encloses(button.get_global_rect()):
+                shell.content.ensure_control_visible(button)
 
 func _button(parent: Container, label: String, callback: Callable) -> Button:
     var button := Button.new()
