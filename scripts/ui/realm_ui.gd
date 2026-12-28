@@ -3,8 +3,8 @@ extends RefCounted
 
 ## The look of the in-game management screens (#837): night-blue pages, gold headings, quiet blue buttons and one filled
 ## gold choice. Kingdom, City, Hero, Recruitment, World and Campaign share these pieces. A screen opts in with
-## `ResponsiveShell.use_realm_style()`; the Menu and the screens around a campaign use the pieces directly. The map and
-## the small windows over it keep wood and parchment. Presentation only, no rules.
+## `ResponsiveShell.use_realm_style()`; the Menu and the screens around a campaign use the pieces directly. The small
+## windows over the map (#850) use `window_style()`; the map's own controls keep wood and parchment. Presentation only, no rules.
 
 const RavenTheme = preload("res://scripts/ui/raven_theme.gd")
 
@@ -57,6 +57,19 @@ static func box(fill: Color, edge: Color, width := 2, margin := 8.0) -> StyleBox
     made.set_corner_radius_all(6)
     made.set_content_margin_all(margin)
     return made
+
+## A small window over the map or a page: a solid night-blue card with a gold edge.
+static func window_style(margin := 20.0) -> StyleBoxFlat:
+    var made := box(PAGE.lightened(0.03), GOLD_FILL.darkened(0.25), 2, margin)
+    made.shadow_color = Color(0, 0, 0, 0.45)
+    made.shadow_size = 8
+    return made
+
+## The display heading of a window.
+static func style_title(title: Label, size := 26) -> void:
+    title.add_theme_font_override("font", RavenTheme.display_font())
+    title.add_theme_font_size_override("font_size", size)
+    title.add_theme_color_override("font_color", GOLD)
 
 static func label(text: String, size := BODY, color := TEXT, bold := false) -> Label:
     var made := Label.new()

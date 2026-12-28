@@ -398,7 +398,7 @@ func _build_division() -> void:
     var column := VBoxContainer.new()
     column.add_theme_constant_override("separation", 8)
     division.add_child(column)
-    division_text = HeroSheet._label("", 23)
+    division_text = RealmUi.label("", 23)
     division_text.custom_minimum_size = Vector2(440, 64)
     division_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     column.add_child(division_text)
@@ -408,9 +408,9 @@ func _build_division() -> void:
     division_quantity.minus.accessibility_name = tr("One fewer")
     division_quantity.plus.accessibility_name = tr("One more")
     division_quantity.value_label.add_theme_font_size_override("font_size", 25)
-    division_quantity.value_label.add_theme_color_override("font_color", RavenTheme.INK)
+    division_quantity.value_label.add_theme_color_override("font_color", RealmUi.GOLD)
     for step: Button in [division_quantity.minus, division_quantity.plus]:
-        RavenTheme.apply_wood_button(step, 25)
+        RealmUi.style_button(step, false, 25)
     column.add_child(division_quantity)
     division_quantity.value_changed.connect(_division_changed)
     division.confirmed.connect(func() -> void:
@@ -433,7 +433,7 @@ func _ask_how_many(item: Dictionary, limit: Dictionary) -> void:
     @warning_ignore("integer_division")
     division_quantity.value = clampi(int(limit.held) / 2, 1, limit.max)
     _division_changed(division_quantity.value)
-    RavenDialog.ask(division, self)
+    RavenDialog.ask(division, self, division.get_ok_button())
 
 func _division_changed(count: float) -> void:
     if _pending.is_empty():

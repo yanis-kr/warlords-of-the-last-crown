@@ -813,7 +813,7 @@ func _build_disband_question() -> void:
     disband_text = Label.new()
     disband_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     disband_text.custom_minimum_size.x = 440
-    disband_text.add_theme_color_override("font_color", RavenTheme.INK)
+    disband_text.add_theme_color_override("font_color", RealmUi.TEXT)
     disband_text.add_theme_color_override("font_shadow_color", Color.TRANSPARENT)
     disband_text.add_theme_font_size_override("font_size", 23)
     question.add_child(disband_text)
@@ -823,9 +823,9 @@ func _build_disband_question() -> void:
     disband_quantity.minus.accessibility_name = tr("One fewer")
     disband_quantity.plus.accessibility_name = tr("One more")
     disband_quantity.value_label.add_theme_font_size_override("font_size", 25)
-    disband_quantity.value_label.add_theme_color_override("font_color", RavenTheme.INK)
+    disband_quantity.value_label.add_theme_color_override("font_color", RealmUi.GOLD)
     for step: Button in [disband_quantity.minus, disband_quantity.plus]:
-        step.add_theme_font_size_override("font_size", 34)
+        RealmUi.style_button(step, false, 34)
     question.add_child(disband_quantity)
     disband_quantity.value_changed.connect(func(count: float) -> void:
         if not pending_disband.is_empty():

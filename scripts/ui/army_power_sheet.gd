@@ -31,7 +31,7 @@ func _init() -> void:
     var page := MarginContainer.new()
     page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     for side: String in ["left", "right"]:
-        page.add_theme_constant_override("margin_" + side, 18)  # clear of the ornaments
+        page.add_theme_constant_override("margin_" + side, 6)
     page.add_theme_constant_override("margin_top", 10)
     scroll.add_child(page)
     page.add_child(rows)
@@ -94,11 +94,11 @@ func _row(picture: Texture2D, title_text: String, attack: String, endurance: Str
         art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
         art.custom_minimum_size = Vector2(PICTURE, PICTURE)
         row.add_child(art)
-    var caption := _ink(title_text, font_size, bold)
+    var caption := _words(title_text, font_size, bold)
     caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     row.add_child(caption)
     for text: String in [attack, endurance]:
-        var figure := _ink(text, font_size, bold or picture != null)
+        var figure := _words(text, font_size, bold or picture != null)
         figure.custom_minimum_size.x = FIGURE
         figure.autowrap_mode = TextServer.AUTOWRAP_OFF
         figure.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -106,13 +106,13 @@ func _row(picture: Texture2D, title_text: String, attack: String, endurance: Str
     rows.add_child(row)
 
 func _heading(text: String) -> void:
-    rows.add_child(HSeparator.new())
-    rows.add_child(_ink(text, 21, true))
+    rows.add_child(RealmUi.rule())
+    rows.add_child(RealmUi.section(text))
 
 func _line(text: String) -> void:
-    rows.add_child(_ink(text, 19))
+    rows.add_child(_words(text, 19))
 
-func _ink(text: String, font_size: int, bold := false) -> Label:
+func _words(text: String, font_size: int, bold := false) -> Label:
     var label := Label.new()
     label.text = text
     label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -120,7 +120,7 @@ func _ink(text: String, font_size: int, bold := false) -> Label:
     label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
     label.add_theme_font_override("font", RavenTheme.body_font(bold))
     label.add_theme_font_size_override("font_size", font_size)
-    label.add_theme_color_override("font_color", RavenTheme.INK)
+    label.add_theme_color_override("font_color", RealmUi.TEXT)
     label.add_theme_color_override("font_shadow_color", Color.TRANSPARENT)
     return label
 
