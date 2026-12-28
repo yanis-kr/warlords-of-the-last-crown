@@ -118,7 +118,7 @@ func _ready() -> void:
     cards.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     page.add_child(cards)
     histories = PanelContainer.new()
-    histories.add_theme_stylebox_override("panel", RavenTheme.page_style())
+    histories.add_theme_stylebox_override("panel", RealmUi.box(RealmUi.PLATE, RealmUi.EDGE, 1, 12.0))
     page.add_child(histories)
     var content := HBoxContainer.new()
     content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -229,7 +229,7 @@ func _dress(points: float) -> void:
     gold.add_theme_font_size_override("font_size", int(18 * points))
     income.add_theme_font_size_override("font_size", int(13 * points))
     coin.custom_minimum_size = Vector2.ONE * 20 * points
-    details.add_theme_color_override("font_color", RavenTheme.INK)
+    details.add_theme_color_override("font_color", RealmUi.TEXT)
     details.add_theme_font_size_override("font_size", int(15 * points))
     var chosen := RealmUi.box(RealmUi.GOLD_FILL, RealmUi.GOLD, 2, 4)
     var other := RealmUi.box(RealmUi.PLATE, RealmUi.EDGE, 2, 4)

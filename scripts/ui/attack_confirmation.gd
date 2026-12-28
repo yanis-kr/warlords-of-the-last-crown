@@ -37,7 +37,7 @@ func _ready() -> void:
     title_label = shell.heading
     title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     title_label.text = tr("Confirm attack")
-    RavenTheme.title_label(title_label, 40)
+    shell.use_realm_style()
     scroll = shell.content
     var content := VBoxContainer.new()
     content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -50,19 +50,19 @@ func _ready() -> void:
     army_cards = _side_panel(sides, "ArmyCards")
     enemy_cards = _side_panel(sides, "EnemyCards")
     var notes := PanelContainer.new()
-    notes.add_theme_stylebox_override("panel", RavenTheme.page_style())
+    notes.add_theme_stylebox_override("panel", RealmUi.box(RealmUi.PLATE, RealmUi.EDGE, 1, 12.0))
     notes.mouse_filter = Control.MOUSE_FILTER_PASS  # a finger drag on a page scrolls the screen
     content.add_child(notes)
-    details = _ink("", 20)
+    details = _words("", 20)
     notes.add_child(details)
     cancel_button = Button.new()
     cancel_button.text = tr("Cancel")
-    RavenTheme.apply_wood_button(cancel_button, 24)
+    RealmUi.style_button(cancel_button, false, 24)
     cancel_button.pressed.connect(func() -> void: hide(); canceled.emit())
     shell.add_action(cancel_button)
     confirm_button = Button.new()
     confirm_button.text = tr("Attack")
-    RavenTheme.apply_brass_button(confirm_button, 24)
+    RealmUi.style_button(confirm_button, true, 24)
     confirm_button.pressed.connect(func() -> void: hide(); confirmed.emit())
     shell.add_action(confirm_button)
     hide()
@@ -92,7 +92,7 @@ func _side_panel(parent: Control, panel_name: String) -> VBoxContainer:
     panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     panel.size_flags_stretch_ratio = 1.0
     panel.mouse_filter = Control.MOUSE_FILTER_PASS
-    panel.add_theme_stylebox_override("panel", RavenTheme.page_style())
+    panel.add_theme_stylebox_override("panel", RealmUi.box(RealmUi.PLATE, RealmUi.EDGE, 1, 12.0))
     parent.add_child(panel)
     var column := VBoxContainer.new()
     column.name = panel_name
@@ -100,14 +100,14 @@ func _side_panel(parent: Control, panel_name: String) -> VBoxContainer:
     panel.add_child(column)
     return column
 
-func _ink(text: String, font_size: int, bold := false) -> Label:
+func _words(text: String, font_size: int, bold := false) -> Label:
     var label := Label.new()
     label.text = text
     label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     label.add_theme_font_override("font", RavenTheme.body_font(bold))
     label.add_theme_font_size_override("font_size", font_size)
-    label.add_theme_color_override("font_color", RavenTheme.INK)
+    label.add_theme_color_override("font_color", RealmUi.TEXT)
     return label
 
 ## Call before open().
@@ -118,7 +118,7 @@ func show_power(own: Dictionary, enemy: Dictionary, walled := false) -> void:
 
 func _add_power(column: VBoxContainer, text: String) -> void:
     if not text.is_empty():
-        column.add_child(_ink(tr("Power %s") % text, 21, true))
+        column.add_child(_words(tr("Power %s") % text, 21, true))
 
 func open(attacker: Dictionary, target_name: String, prediction: Dictionary, known_rewards: Array = [],
         order_note := "", can_confirm := true, approaches := false, civilization := "Human") -> void:
@@ -155,7 +155,7 @@ func open(attacker: Dictionary, target_name: String, prediction: Dictionary, kno
 func _show_verdict(category: String) -> void:
     var box := StyleBoxFlat.new()
     box.bg_color = BattleForecast.color(category)
-    box.border_color = Color("14100a")
+    box.border_color = RealmUi.EDGE
     box.set_border_width_all(3)
     box.set_corner_radius_all(10)
     box.set_content_margin_all(8)
@@ -183,14 +183,14 @@ func _add_row(column: VBoxContainer, picture: Texture2D, title: String, amount: 
     words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
     words.add_theme_constant_override("separation", 0)
     if not amount.is_empty():
-        words.add_child(_ink(amount, 24, true))
-    words.add_child(_ink(title, 19))
+        words.add_child(_words(amount, 24, true))
+    words.add_child(_words(title, 19))
     row.add_child(words)
     column.add_child(row)
 
 func _build_army_cards(attacker: Dictionary, civilization: String) -> void:
     _clear(army_cards)
-    army_cards.add_child(_ink(tr("Your army"), 23, true))
+    army_cards.add_child(_words(tr("Your army"), 23, true))
     _add_power(army_cards, str(_own_power.total) if not _own_power.is_empty() else "")
     for hero: Dictionary in attacker.get("heroes", []):
         var picture: Texture2D = HeroPresentation.portrait(hero, civilization) if hero.has("class") else null
@@ -204,7 +204,7 @@ func _build_army_cards(attacker: Dictionary, civilization: String) -> void:
 func _build_enemy_cards(prediction: Dictionary) -> void:
     _clear(enemy_cards)
     var known: Dictionary = prediction.get("enemy", {})
-    enemy_cards.add_child(_ink(tr("Defenders"), 23, true))
+    enemy_cards.add_child(_words(tr("Defenders"), 23, true))
     _add_power(enemy_cards, ArmyPowerSheet.known_text(_enemy_power))
     for hero: Dictionary in known.get("heroes", []):
         # Scouting reveals class at most, never a personal identity.
@@ -213,10 +213,10 @@ func _build_enemy_cards(prediction: Dictionary) -> void:
         _add_row(enemy_cards, SettlementTroopSlots.portrait_for(troop, "", enemy_kingdom),
             RosterNames.troop_name(troop, "") if troop != "unknown" else tr("Unknown troops"), _range_text(known.troops[troop]))
     if known.is_empty():
-        enemy_cards.add_child(_ink(tr("Unknown"), 20))
+        enemy_cards.add_child(_words(tr("Unknown"), 20))
     else:
         var tier := clampi(int(prediction.get("tier", 0)), 0, TIER_NAMES.size() - 1)
-        enemy_cards.add_child(_ink(tr("Scouting: %s") % tr(TIER_NAMES[tier]), 17))
+        enemy_cards.add_child(_words(tr("Scouting: %s") % tr(TIER_NAMES[tier]), 17))
 
 ## Everything on screen in reading order, for assistive technology and tests.
 func visible_text() -> String:

@@ -18,6 +18,8 @@ const LUNGE_PIXELS := 16.0
 const TILE_SCALE := 1.35
 
 var reduced_motion := false
+## Smaller troops, six in a row, for a phone held sideways. Set before show_state().
+var compact := false
 var side_columns: Array[VBoxContainer] = []
 var side_titles: Array[Label] = []
 var _flash := [0.0, 0.0]
@@ -67,6 +69,9 @@ func _ready() -> void:
         side_columns.append(column)
     set_process(false)
 
+func _tile_scale() -> float:
+    return 0.85 if compact else TILE_SCALE
+
 func _flow(side: int) -> HFlowContainer:
     return side_columns[side].get_child(1)
 
@@ -77,7 +82,7 @@ func show_state(names: Array, forces: Array, initial: Array, hit_sides: Array, p
     # Read for every battle picture: Settings may have changed since this stage was built.
     reduced_motion = ReducedMotion.enabled()
     var kinds := maxi(initial[0].troops.size(), initial[1].troops.size())
-    custom_minimum_size.y = (74.0 if powers.is_empty() else 106.0) + ceilf(maxf(kinds, 1.0) / 3.0) * (StackTileScript.SIZE.y * TILE_SCALE + 4.0)
+    custom_minimum_size.y = (74.0 if powers.is_empty() else 106.0) + ceilf(maxf(kinds, 1.0) / (6.0 if compact else 3.0)) * (StackTileScript.SIZE.y * _tile_scale() + 4.0)
     for side in 2:
         side_titles[side].text = "%s\n%s" % [names[side], tr("Attacker") if side == 0 else tr("Defender")]
         if int(initial[side].get("heroes", 0)) > 0:
@@ -108,8 +113,8 @@ func show_state(names: Array, forces: Array, initial: Array, hit_sides: Array, p
             # The tile sits in a plain Control: the flow container owns its children's positions and would silently
             # undo the lunge, but it leaves the holder's own child alone.
             var holder := Control.new()
-            holder.custom_minimum_size = StackTileScript.SIZE * TILE_SCALE
-            tile.scale = Vector2.ONE * TILE_SCALE
+            holder.custom_minimum_size = StackTileScript.SIZE * _tile_scale()
+            tile.scale = Vector2.ONE * _tile_scale()
             holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
             holder.add_child(tile)
             tile.position = Vector2.ZERO

@@ -20,7 +20,7 @@ func present(sighting: Dictionary, kingdom: String) -> void:
         var compass := [tr("east"), tr("southeast"), tr("south"), tr("southwest"),
             tr("west"), tr("northwest"), tr("north"), tr("northeast")]
         line += "\n" + tr("Last seen moving %s") % compass[posmod(roundi(Vector2(direction).angle() / (PI / 4)), 8)]
-    var title := CityUi.label(heading, 17 * points, RavenTheme.BRASS_LIGHT, true)
+    var title := CityUi.label(heading, 17 * points, RealmUi.GOLD, true)
     title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     add_child(title)
     var details := CityUi.label(line, 15 * points)
@@ -31,7 +31,8 @@ func present(sighting: Dictionary, kingdom: String) -> void:
     locate.accessibility_description = heading + " · " + line
     locate.accessibility_name = tr("Show last sighting · %s · %s · %d, %d") % [heading, line, sighting.tile.x + 1, sighting.tile.y + 1]
     locate.custom_minimum_size.y = 46 * points
-    RavenTheme.apply_wood_button(locate, int(16 * points))
+    RealmUi.style_button(locate, false, int(16 * points))
+    RealmUi.focus_inside(locate)
     locate.pressed.connect(location_requested.emit.bind(sighting.tile))
     add_child(locate)
     show()
