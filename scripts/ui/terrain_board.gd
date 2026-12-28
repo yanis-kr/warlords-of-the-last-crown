@@ -80,6 +80,9 @@ var _view_center := Vector2.ZERO
 var _zoom := 1.0
 var _whole := false  # the whole map is shown, whatever the size of the screen becomes
 var _mouse_down := false
+const PowerSheet = preload("res://scripts/ui/army_power_sheet.gd")
+var _hold := Timer.new()
+var _preview := Label.new()
 var _touches: Dictionary[int, Vector2] = {}
 var _press_position := Vector2.ZERO
 var _dragging := false
@@ -93,6 +96,21 @@ var _tap_drawn := true
 func _init() -> void:
     ground.setup(self)
     add_child(ground)
+    _hold.one_shot = true
+    _hold.wait_time = 0.5
+    _hold.timeout.connect(_inspect_square)
+    add_child(_hold)
+    _preview.hide()
+    _preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    _preview.z_index = 5
+    _preview.add_theme_font_size_override("font_size", 16)
+    _preview.add_theme_color_override("font_color", Color("fff0cc"))
+    var panel := StyleBoxFlat.new()
+    panel.bg_color = Color("18212bf5")
+    panel.set_corner_radius_all(8)
+    panel.set_content_margin_all(10)
+    _preview.add_theme_stylebox_override("normal", panel)
+    add_child(_preview)
 
 func _ready() -> void:
     clip_contents = true
@@ -229,19 +247,107 @@ func _gui_input(event: InputEvent) -> void:
         _mouse_input(event)
 
 func _cancel_pointers() -> void:
+    _end_hold()
     _touches.clear()
     _mouse_down = false
     _dragging = false
+
+func _end_hold() -> void:
+    _hold.stop()
+    _preview.hide()
+
+func _inspect_square() -> void:
+    if state == null or _touches.size() != 1 or _dragging or _cell_size() <= 0:
+        return
+    var tile := Vector2i(((_press_position - _origin(_cell_size())) / _cell_size()).floor())
+    if not state.terrain.has(tile):
+        return
+    _dragging = true # Consume release even if the preview is dismissed by a pinch.
+    _tapped = NO_FOCUS
+    _preview.text = _square_text(tile)
+    _preview.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    _preview.size = Vector2(minf(310, size.x), 0)
+    _preview.size.y = _preview.get_minimum_size().y
+    _preview.position = Vector2((size.x - _preview.size.x) / 2,
+        6 if _press_position.y > size.y / 2 else maxf(0, size.y - _preview.size.y - 6))
+    _preview.show()
+
+func _square_text(tile: Vector2i) -> String:
+    var viewer: int = state.player
+    var sight: int = state.tile_visibility(viewer, tile)
+    if sight == Visibility.UNEXPLORED:
+        return "Unexplored"
+    var lines := PackedStringArray()
+    if sight == Visibility.EXPLORED:
+        lines.append("Last seen")
+    var gate: Vector2i = state._known_settlement_gate(tile)
+    var town: Dictionary = state.settlement_at(gate)
+    if not town.is_empty():
+        lines.append(state.settlement_name(town) + (" - Wall" if tile != gate else " - Gate"))
+    var kind: int = state.terrain[tile]
+    var towers: Dictionary = state.known_towers(viewer)
+    if towers.has(tile):
+        lines.append("Watchtower")
+    var army: Dictionary = state.selected_army(viewer)
+    var approaches: Dictionary = state._known_access(army)[Movement.TOWER_APPROACH]
+    var axial := approaches.has(tile) and (army.is_empty() or not Movement.can_fly(army.troops))
+    if axial:
+        kind = Terrain.ROAD
+    lines.append(Terrain.keys()[kind].capitalize())
+    # Quote terrain entry in isolation, independent of adjacent obstacles and route length.
+    var sample := {Vector2i.ZERO: kind, Vector2i.LEFT: Terrain.GRASSLAND, Vector2i(-1, -1): Terrain.GRASSLAND}
+    var costs := PackedStringArray()
+    for start: Vector2i in [Vector2i.LEFT, Vector2i(-1, -1)]:
+        var units := Movement.step_cost(sample, start, Vector2i.ZERO) if army.is_empty() else Movement.army_step_cost(sample, start, Vector2i.ZERO, army)
+        costs.append(str(float(units) / Movement.UNITS_PER_POINT))
+    if tile != gate or costs[0] == "0":
+        lines.append("Impassable")
+    elif axial:
+        lines.append("%s MP straight only" % costs[0])
+    else:
+        lines.append("%s MP straight - %s diagonal" % [costs[0], costs[1]])
+    var marker: Dictionary = state.scouted_landmarks(viewer).get(tile, {})
+    if not marker.is_empty():
+        var site: Dictionary = state.locations.get(tile, {})
+        if marker.kind == Landmark.IMPROVEMENT:
+            lines.append("%s - %s" % [site.name, site.improvement.description])
+            if _improvement_spent(tile):
+                lines.append("Already used by selected heroes")
+        elif sight == Visibility.VISIBLE:
+            lines.append(site.get("name", "Site"))
+        else:
+            lines.append(Landmark.keys()[marker.kind].capitalize() if marker.kind != Landmark.OTHER else "Site")
+    if sight == Visibility.VISIBLE:
+        var ids: Array[int] = state.army_ids_at(viewer, tile)
+        if not ids.is_empty():
+            var total := 0
+            for id: int in ids:
+                total += int(state.army_power(viewer, id).total)
+            lines.append(("Army power - %d" if ids.size() == 1 else "Combined army power - %d") % total)
+        var garrison: Dictionary = state.garrison_power(viewer, gate)
+        if garrison.get("total", 0) > 0:
+            lines.append("Garrison power - %d" % garrison.total)
+        var power := PowerSheet.known_text(state.known_army_power(viewer, tile))
+        if not power.is_empty():
+            lines.append("Defender power - " + power)
+        elif state.army_faction_seen(viewer, tile) != 0 or marker.get("guarded", false):
+            lines.append("Defender power unknown")
+    return "\n".join(lines)
 
 func _screen_touch(event: InputEventScreenTouch) -> void:
     if event.pressed:
         if _touches.is_empty():
             _mouse_down = false
             _start_pointer(event.position)
+            _hold.start()
+        else:
+            _end_hold()
         _touches[event.index] = event.position
         _dragging = _dragging or _touches.size() > 1
-    elif _touches.erase(event.index) and _touches.is_empty() and not event.canceled:
-        _finish_pointer(event.position)
+    elif _touches.erase(event.index):
+        _end_hold()
+        if _touches.is_empty() and not event.canceled:
+            _finish_pointer(event.position)
     accept_event()
 
 func _screen_drag(event: InputEventScreenDrag) -> void:
@@ -250,7 +356,12 @@ func _screen_drag(event: InputEventScreenDrag) -> void:
     var previous: Vector2 = _touches[event.index]
     _touches[event.index] = event.position
     if _touches.size() == 1:
+        if _preview.visible and event.position.distance_to(_press_position) < DRAG_THRESHOLD:
+            accept_event()
+            return
         _drag_pointer(previous, event.position)
+        if _dragging:
+            _end_hold()
     elif _touches.size() == 2:
         for other_index: int in _touches:
             if other_index == event.index:
