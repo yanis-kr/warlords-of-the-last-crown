@@ -11,10 +11,10 @@ const NAMES := {
         "Corin": "male", "Lysa": "female", "Gareth": "male", "Tessa": "female",
         "Cedric": "male", "Valerian": "male", "Edric": "male", "Alaric": "male",
         "Roderic": "male", "Godric": "male", "Roland": "male", "Tristan": "male",
-        "Elowen": "female", "Rowena": "female", "Lyanna": "female", "Aveline": "female",
+        "Elowen": "female", "Rowena": "female", "Rosamund": "female", "Aveline": "female",
         "Osric": "male", "Emrys": "male", "Gawain": "male", "Bryn": "female",
         "Maelis": "female", "Helena": "female", "Ansel": "male", "Beatrix": "female",
-        "Cerys": "female", "Leofric": "male", "Sigrid": "female", "Owyn": "male",
+        "Cerys": "female", "Lucan": "male", "Sigrid": "female", "Owyn": "male",
     },
     "Orc": {
         "Brakka": "orc", "Dorga": "orc", "Rokan": "orc", "Vesh": "orc",
@@ -25,6 +25,8 @@ const FOUNDERS := {
     "Aldric": "male", "Isolde": "female", "Berengar": "male",
     "Morwen": "female", "Hadrian": "male", "Ysolda": "female",
 }
+# Names no longer given to new heroes (#866); old saves can still hold them.
+const RETIRED := {"Leofric": "male", "Lyanna": "female"}
 
 # Old saves and historical UI records may only have a name and class.
 static func portrait_variant(hero: Dictionary, civilization: String) -> String:
@@ -36,6 +38,8 @@ static func portrait_variant(hero: Dictionary, civilization: String) -> String:
     var hero_name := str(hero.get("name", ""))
     if NAMES.Human.has(hero_name):
         return NAMES.Human[hero_name]
+    if RETIRED.has(hero_name):
+        return RETIRED[hero_name]
     var founder := hero_name.trim_suffix(" of Westmere").trim_suffix(" of Eastmere")
     if FOUNDERS.has(founder):
         return FOUNDERS[founder]

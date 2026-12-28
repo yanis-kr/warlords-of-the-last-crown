@@ -8317,6 +8317,8 @@ func _test_xs_context() -> void:
 func _test_hero_identity() -> void:
     const Presentation = preload("res://scripts/ui/hero_presentation.gd")
     var catalog := GameState.Tavern.NAMES.Human.duplicate()
+    check(not catalog.has("Leofric") and not catalog.has("Lyanna"), "new heroes are never called Leofric or Lyanna")
+    catalog.merge(GameState.Tavern.RETIRED)
     catalog.merge(GameState.Tavern.FOUNDERS)
     var compatible := true
     for hero_class: String in GameState.Heroes.CLASSES:
