@@ -131,12 +131,12 @@ func _ready() -> void:
         parent = parent.get_parent()
     drag.scroll = parent
 
-## Ink on parchment, for the exchange screen.
+## Plain words for the exchange screen.
 static func _label(text: String, font_size: int, bold := false) -> Label:
     var label := Label.new()
     label.text = text
     label.add_theme_font_size_override("font_size", font_size)
-    label.add_theme_color_override("font_color", RavenTheme.INK)
+    label.add_theme_color_override("font_color", RealmUi.TEXT)
     label.add_theme_color_override("font_shadow_color", Color.TRANSPARENT)
     if bold:
         label.add_theme_font_override("font", RavenTheme.body_font(true))
@@ -159,16 +159,16 @@ static func _item_button() -> Button:
     return button
 
 ## Crown relics shine in gold, so they are never taken for ordinary finds; `place` marks where the chosen item can go.
-static func _tile_style(filled: bool, chosen: bool, crown := false, place := false, night := false) -> StyleBox:
+static func _tile_style(filled: bool, chosen: bool, crown := false, place := false) -> StyleBox:
     var box := StyleBoxFlat.new()
-    box.bg_color = Color("4a3410") if crown else RavenTheme.NAVY_DEEP if filled else RealmUi.PLATE_DOWN if night else Color(RavenTheme.PARCHMENT_DARK, 0.7)
+    box.bg_color = Color("4a3410") if crown else RavenTheme.NAVY_DEEP if filled else RealmUi.PLATE_DOWN
     box.border_color = Color("ffcf4d") if chosen else Color("ffda73") if crown else (RavenTheme.BRASS if filled else Color(RavenTheme.BRASS_DARK, 0.55))
     box.set_border_width_all(5 if chosen or place else 3)
     box.set_corner_radius_all(4)
     if place and not chosen:
-        box.border_color = RealmUi.GOOD if night else Color("2f8f4e")
+        box.border_color = RealmUi.GOOD
     if chosen:
-        box.shadow_color = Color(RavenTheme.INK, 0.7)
+        box.shadow_color = Color(0, 0, 0, 0.7)
         box.shadow_size = 3
     return box
 
@@ -340,10 +340,10 @@ func _mark_places(artifact_id: String, place: String) -> void:
         var worn: String = equipment.get(slot[0], "")
         var fits: bool = place == "backpack" and not artifact_id.is_empty() and Artifacts.ITEMS[artifact_id].slot == slot[0]
         slot_tiles[slot[0]].frame.add_theme_stylebox_override("panel", _tile_style(not worn.is_empty(),
-            _selected_slot == slot[0], not worn.is_empty() and Artifacts.ITEMS[worn].ultimate, fits, true))
+            _selected_slot == slot[0], not worn.is_empty() and Artifacts.ITEMS[worn].ultimate, fits))
     if backpack_place != null:
         (backpack_place.get_child(0) as PanelContainer).add_theme_stylebox_override("panel",
-            _tile_style(false, false, false, not artifact_id.is_empty() and place != "backpack", true))
+            _tile_style(false, false, false, not artifact_id.is_empty() and place != "backpack"))
     places_marked.emit({} if artifact_id.is_empty() else {"id": artifact_id, "place": place})
 
 func _select_backpack(artifact_id: String) -> void:
@@ -402,13 +402,13 @@ func _fill_backpack(items: Array) -> void:
         space.mouse_filter = Control.MOUSE_FILTER_IGNORE
         backpack_row.add_child(space)
     if pages > 1:
-        backpack_more = _more_button(_page, pages, RealmUi.GOLD)
+        backpack_more = _more_button(_page, pages)
         backpack_more.pressed.connect(func() -> void:
             _page = (_page + 1) % pages
             _refresh_items(), CONNECT_DEFERRED)
         backpack_row.add_child(backpack_more)
 
-static func _more_button(page: int, pages: int, color := RavenTheme.INK) -> Button:
+static func _more_button(page: int, pages: int, color := RealmUi.GOLD) -> Button:
     var button := _item_button()
     button.name = "HeroBackpackMore"
     button.accessibility_name = HeroPresentation.tr_static("More artifacts, %d of %d") % [page + 1, pages]
@@ -474,7 +474,7 @@ func _backpack_tile(artifact_id: String) -> Button:
     panel.offset_top = 2.0
     panel.offset_bottom = -2.0
     panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    panel.add_theme_stylebox_override("panel", _tile_style(not free, not free and _selected_item == artifact_id, ultimate, false, true))
+    panel.add_theme_stylebox_override("panel", _tile_style(not free, not free and _selected_item == artifact_id, ultimate, false))
     button.add_child(panel)
     if free:
         button.pressed.connect(_place_tapped, CONNECT_DEFERRED)

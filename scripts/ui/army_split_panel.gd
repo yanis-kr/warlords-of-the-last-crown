@@ -16,7 +16,8 @@ var feedback: Label
 func _ready() -> void:
     alignment = BoxContainer.ALIGNMENT_CENTER
     var frame := PanelContainer.new()
-    frame.add_theme_stylebox_override("panel", RavenTheme.panel_style("wood"))
+    frame.add_theme_stylebox_override("panel", RealmUi.window_style(16.0))
+    frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
     add_child(frame)
     var box := VBoxContainer.new()
     box.custom_minimum_size.x = 560
@@ -25,7 +26,7 @@ func _ready() -> void:
     var title := Label.new()
     title.text = tr("Split army")
     title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    RavenTheme.title_label(title, 40)
+    RealmUi.style_title(title, 40)
     box.add_child(title)
     var hero_label := Label.new()
     hero_label.text = tr("Tap the heroes who leave")
@@ -45,9 +46,9 @@ func _ready() -> void:
     box.add_child(feedback)
     var actions := HBoxContainer.new()
     box.add_child(actions)
-    RavenTheme.apply_wood_button(_button(actions, tr("Cancel"), func() -> void: canceled.emit()), 24)
+    RealmUi.style_button(_button(actions, tr("Cancel"), func() -> void: canceled.emit()), false, 24)
     split_button = _button(actions, tr("Split"), _request_split)
-    RavenTheme.apply_brass_button(split_button, 24)
+    RealmUi.style_button(split_button, true, 24)
     get_viewport().size_changed.connect(_arrange_heroes)
     _arrange_heroes()
 
@@ -65,6 +66,7 @@ func open(army: Dictionary, civilization := "Human") -> void:
     for hero: Dictionary in army.heroes:
         var button := _button(hero_rows, "", _on_hero_toggled)
         button.toggle_mode = true
+        RealmUi.style_button(button, false, 22)  # gold marks who leaves; the word says it too
         button.set_meta("hero", str(hero.get("name", hero.class)))
         button.alignment = HORIZONTAL_ALIGNMENT_LEFT
         button.icon = ArtAssets.hero_portrait(hero, civilization)
@@ -88,11 +90,6 @@ func refuse(reason: String) -> void:
 func _refresh_heroes() -> void:
     for button: Button in hero_buttons.values():
         button.text = "%s %s" % [button.get_meta("hero"), tr("leaves") if button.button_pressed else tr("stays")]
-        # Gold marks who leaves; the word says it too.
-        if button.button_pressed:
-            RavenTheme.apply_brass_button(button, 22)
-        else:
-            RavenTheme.apply_wood_button(button, 22)
     split_button.disabled = departing_hero_ids().size() in [0, hero_buttons.size()]
     presentation_changed.emit()
 
