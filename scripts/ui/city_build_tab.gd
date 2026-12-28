@@ -91,7 +91,8 @@ func show_city(state, city: Dictionary) -> void:
         card.row.add_theme_constant_override("separation", int((3 if tight else 5) * points))
         card.row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, int(6 * points))
         card.picture.texture = CityUi.building_art(building, city.civilization)
-        card.picture.custom_minimum_size = Vector2((44 if tight else 62) * points, 0)
+        # Four columns leave less room for the price and the days (#862).
+        card.picture.custom_minimum_size = Vector2((44 if tight else 50 if columns == 4 else 62) * points, 0)
         card.picture.material = CityUi.grey_material() if now.id == "locked" else null
         card.picture.self_modulate = {"built": Color.WHITE, "available": Color.WHITE, "building": Color(0.72, 0.84, 1.0)}.get(now.id, Color(0.72, 0.68, 0.62))
         card.badge.status_id = CityUi.BADGES[now.id]

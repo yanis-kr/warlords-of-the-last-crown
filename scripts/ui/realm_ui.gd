@@ -159,7 +159,10 @@ static func _style_menu(button: OptionButton) -> void:
         menu.set_meta("touch", true)
         menu.about_to_popup.connect(func() -> void:  # the size of a finger is known once the list opens
             var size := menu.get_theme_font_size("font_size")
-            menu.add_theme_constant_override("v_separation", ceili(UiStyle.touch_px(button) - menu.get_theme_font("font").get_height(size))))
+            menu.add_theme_constant_override("v_separation", ceili(UiStyle.touch_px(button) - menu.get_theme_font("font").get_height(size)))
+            # A list too long for the screen opens with the chosen row in view, once its rows have their places (#862).
+            if button.selected >= 0:
+                button.get_tree().process_frame.connect(menu.scroll_to_item.bind(button.selected), CONNECT_ONE_SHOT))
 
 ## For a blue button at the edge of a scrolling list, which would cut off a focus frame around it.
 static func focus_inside(button: Button) -> void:

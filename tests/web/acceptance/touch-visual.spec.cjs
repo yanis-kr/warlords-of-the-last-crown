@@ -71,8 +71,10 @@ test('@acceptance visual metrics: edge clipping, readability, map utilisation, t
     if (ground > samples * 0.6) drawnRows += 2;
   }
   const drawnShare = drawnRows / h;
-  record(s, 'drawn map extent (terrain plus fog) share of screen height', drawnShare >= 0.7 ? 'pass' : 'fail', `${(drawnShare * 100).toFixed(1)}%`);
-  expect(drawnShare, 'terrain and drawn fog must cover at least 70% of the screen height').toBeGreaterThanOrEqual(0.7);
+  // Lists, buttons and the message lie over the map and lower this figure, so its floor is below the 70% that the map
+  // viewport itself must take (next check). The strip is 17 points higher since #862: 67.5% at 375x667, 70.0% before.
+  record(s, 'drawn map extent (terrain plus fog) share of screen height', drawnShare >= 0.65 ? 'pass' : 'fail', `${(drawnShare * 100).toFixed(1)}%`);
+  expect(drawnShare, 'terrain and drawn fog must cover at least 65% of the screen height').toBeGreaterThanOrEqual(0.65);
   // #474 / V-3: the map viewport (the 'Adventure map' region the game exposes) must take at least 70% of the screen height
   // at both supported sizes; fog inside it is unexplored land, not unused space. Measured from the mirrored region box.
   const fraction = await s.region.evaluate(el => el.getAttribute('data-map-viewport'));

@@ -56,7 +56,7 @@ async function colorPixels(page, rect, [r, g, b], tolerance = 18) {
     s.region = s.frame.getByRole('region', { name: 'Adventure map' });
     const step = async (title, body) => { try { const out = await test.step(title, body); record(s, title, 'pass'); return out; } catch (e) { record(s, title, 'fail', String(e.message).split('\n')[0]); throw e; } };
     // The camera stays inside this fixture's map, so the hero is not at the screen centre; measured per size.
-    const heroY = { 375: 315, 390: 349, 430: 349 }[w];
+    const heroY = { 375: 367, 390: 376, 430: 400 }[w];
     const at = (dx, dy) => [size.layout.cx + dx * size.layout.tile, heroY + dy * size.layout.tile];
     const heroTile = at(0, 0);
     const names = async () => (await H.visibleControls(s)).map(c => c.name);
@@ -156,7 +156,7 @@ async function colorPixels(page, rect, [r, g, b], tolerance = 18) {
       const size = H.sizeOf(page);
       const s = { page, frame: page.frameLocator('iframe[title="Game"]'), size, testInfo, shots: [], errors: [] };
       s.region = s.frame.getByRole('region', { name: 'Adventure map' });
-      const guard = [size.layout.cx + 3 * size.layout.tile, { 375: 315, 390: 349, 430: 349 }[w] - 3 * size.layout.tile];
+      const guard = [size.layout.cx + 3 * size.layout.tile, { 375: 367, 390: 376, 430: 400 }[w] - 3 * size.layout.tile];
       await H.strictTap(s, guard, 'North Guard (first tap)');
       await H.strictTap(s, guard, 'North Guard (second tap)');
       const shown = s.region.getByRole('region', { name: 'Settlement details' });

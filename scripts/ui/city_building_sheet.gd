@@ -96,7 +96,9 @@ func refresh() -> void:
     var head := HBoxContainer.new()
     head.add_theme_constant_override("separation", int(10 * points))
     body.add_child(head)
-    var art := CityUi.picture(CityUi.building_art(building, city.civilization), 116 * points, 87 * points)
+    # A smaller picture on a narrow phone, so that no word of the title breaks (#862).
+    var art_width := (92.0 if CityUi.narrow(self) else 116.0) * points
+    var art := CityUi.picture(CityUi.building_art(building, city.civilization), art_width, art_width * 0.75)
     if now.id == "locked":
         art.material = CityUi.grey_material()
     head.add_child(art)
