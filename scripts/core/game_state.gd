@@ -3311,6 +3311,42 @@ func recruitment_quote(acting_player: int, tile: Vector2i, troop: String, into_a
     return _recruitment_capacity(troop, settlement.garrison, settlement.garrison_capacity,
         settlement.production[troop].reserve, line.price)
 
+# The same fraction of the day remains when a purchase changes the army's pace.
+func _project_recruits(force: Dictionary, additions: Dictionary, side: Dictionary) -> void:
+    var joined := force.duplicate()
+    joined.troops = force.troops.duplicate()
+    for troop: String in additions:
+        if additions[troop] > 0:
+            joined.troops[troop] = joined.troops.get(troop, 0) + additions[troop]
+    side.power_before = Battle.army_power(force).total
+    side.power_after = Battle.army_power(joined).total
+    if force.has("movement_spent"):
+        @warning_ignore("integer_division")
+        side.movement_after = Movement.army_allowance(joined) / Movement.UNITS_PER_POINT
+        side.remaining_before = Movement.army_remaining(force)
+        side.remaining_after = Movement.army_remaining(joined)
+
+func _stack_preview(troop: String, count: int) -> Dictionary:
+    return {"stack_power": Battle.army_power({"troops": {troop: count}, "heroes": []}).total,
+        "stack_leadership": Movement.TROOPS[troop].leadership * count}
+
+func preview_neutral_purchase(actor: int, tile: Vector2i, troop: String, count: int) -> Dictionary:
+    var site := neutral_recruitment_site(actor)
+    if site.is_empty() or not site.production.has(troop) or count <= 0 or count > recruitment_limit(actor, tile, troop, true):
+        return {}
+    var army := selected_army(actor)
+    if army.tile != tile:
+        return {}
+    var result := _recruit_side(army.troops, leadership(army))
+    result.merge(_stack_preview(troop, count))
+    result.capacity_after += result.stack_leadership
+    result.cost = Production.NEUTRAL_LINES[troop].price * count
+    result.gold_remaining = factions[actor].gold - result.cost
+    @warning_ignore("integer_division")
+    result.movement_before = Movement.army_allowance(army) / Movement.UNITS_PER_POINT
+    _project_recruits(army, {troop: count}, result)
+    return result
+
 func _recruitment_capacity(troop: String, pool: Dictionary, capacity: int, reserve: int, price: int) -> Dictionary:
     var used := Movement.leadership_used(pool)
     @warning_ignore("integer_division")
@@ -3416,16 +3452,25 @@ func preview_recruit_split(actor: int, tile: Vector2i, army_id: int, quantities 
             "hero": split.hero[troop], "garrison": split.garrison[troop], "price": Production.LINES[troop].price,
             "excluded": maxi(0, reserve - count),
             "exclusion": "" if exclusions.is_empty() else exclusions.front(), "exclusions": exclusions})
+        # Test one above Max with stock relaxed to expose simultaneous limits.
+        trial[troop] = maximum + 1
+        var relaxed := reserves.duplicate()
+        relaxed[troop] = maximum + 1
+        var beyond := _split_recruits(trial, relaxed, gold, hero_room, garrison.room)
+        var limits := PackedStringArray()
+        if maximum == reserves[troop]:
+            limits.append("stock")
+        if beyond.cost > gold:
+            limits.append("gold")
+        if beyond.reason == "capacity":
+            limits.append("room")
+        result.lines.back().limits = limits
+        result.lines.back().merge(_stack_preview(troop, count))
     _fill_recruit_side(garrison, split.garrison)
+    _project_recruits({"troops": settlement.garrison, "heroes": []}, split.garrison, garrison)
     if not army.is_empty():
         _fill_recruit_side(hero, split.hero)
-        var joined := army.duplicate()
-        joined.troops = army.troops.duplicate()
-        for troop: String in split.hero:
-            if split.hero[troop] > 0:
-                joined.troops[troop] = joined.troops.get(troop, 0) + split.hero[troop]
-        @warning_ignore("integer_division")
-        hero.movement_after = Movement.army_allowance(joined) / Movement.UNITS_PER_POINT
+        _project_recruits(army, split.hero, hero)
     result.merge({"available": true, "reason": "", "total_cost": split.cost, "gold_remaining": gold - split.cost,
         "state": {"settlement": settlement.duplicate(true), "army": army.duplicate(true)}}, true)
     return result

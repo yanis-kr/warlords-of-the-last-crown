@@ -8,6 +8,7 @@ const QuantityPicker = preload("res://scripts/ui/quantity_picker.gd")
 signal finished
 signal purchase_completed
 
+var _details_text := preload("res://scripts/ui/recruitment_details.gd").new()
 const Production = preload("res://scripts/core/production.gd")
 const Movement = preload("res://scripts/core/movement.gd")
 const SettlementSummary = preload("res://scripts/ui/settlement_summary.gd")
@@ -206,6 +207,22 @@ func _refresh() -> void:
     if army_quote.has("capacity"):
         rooms.append(tr("%d more fit") % army_quote.capacity)
     capacity.text = " · ".join(rooms)
+    capacity.text += "\n" + _details_text.describe(troop)
+    var limits := PackedStringArray()
+    if army_quote.get("reserve", -1) == army_limit:
+        limits.append(tr("stock"))
+    if army_quote.get("capacity", -1) == army_limit:
+        limits.append(tr("leadership"))
+    if army_quote.get("affordable", -1) == army_limit:
+        limits.append(tr("gold"))
+    if not limits.is_empty():
+        capacity.text += "\n" + tr("Max %d · Limited by %s") % [army_limit, ", ".join(limits)]
+    var order: Dictionary = state.preview_neutral_purchase(state.player, tile, troop, army_limit if maximum.button_pressed else count)
+    if not order.is_empty():
+        capacity.text += "\n" + _details_text.stack(order) + "\n" + _details_text.changes(order)
+        capacity.text += "\n" + tr("Gold %d to %d") % [gold, order.gold_remaining]
+        if order.movement_after < order.movement_before:
+            capacity.text += "\n" + tr("These troops slow the army.")
     capacity.show()
     restrictions.text = _purchase_warning(army_quote, requested)
     restrictions.visible = not restrictions.text.is_empty()
