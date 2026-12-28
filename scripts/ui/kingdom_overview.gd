@@ -516,7 +516,10 @@ func _city_card(body: VBoxContainer, city: Dictionary, points: float) -> String:
         for job: Dictionary in city.get("pending_recruits", []):
             _sign(signs, "visitor", tr("%s arrives on Day %d") % [job.hero.name, job.completes_day], points)
     if not row.visitors.is_empty():
-        _sign(signs, "visitor", tr("Visiting: %s") % ", ".join(row.visitors), points)
+        var visitors := CityUi.label(tr("Visiting: %s") % ", ".join(row.visitors), 14 * points)
+        visitors.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        visitors.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        body.add_child(visitors)
     for notice: String in state.settlement_notices(city):
         _sign(signs, "battle" if notice == "Undefended" else "built", tr(notice), points)
     signs.visible = signs.get_child_count() > 0

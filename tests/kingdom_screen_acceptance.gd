@@ -255,11 +255,17 @@ static func _shortcuts(check: Callable, tree: SceneTree) -> void:
     var home: Dictionary = game.factions[1].capital
     var away: Dictionary = game.factions[2].capital
     away.garrison.clear()
+    var guest := Game.Scenario.create_warlord_army(700, home.tile, {"spearmen": 1})
+    guest.heroes[0].name = "Alexandria of the Northern Marches"
+    game.factions[1].armies[700] = guest
     var overview = instance.kingdom_overview
     instance._open_kingdom()
     overview.tabs.current_tab = overview.Tab.SETTLEMENTS
     await _frames(tree)
     check.call(overview.attention.visible, "settlement alerts appear")
+    var names := Gains.texts(overview.cards)
+    check.call(names.contains(guest.heroes[0].name) and names.contains(game.selected_army(1).heroes[0].name)
+        and overview.cards.size.x <= instance.get_viewport_rect().size.x, "multiple visiting heroes wrap inside a narrow list")
     for key: String in ["Build", "Recruit", "Garrison"]:
         var index := -1
         for i in overview.targets.item_count:
