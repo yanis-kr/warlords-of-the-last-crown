@@ -31,6 +31,7 @@ const NewDayReport = preload("res://scripts/ui/new_day_report.gd")
 const AttackConfirmation = preload("res://scripts/ui/attack_confirmation.gd")
 const NeutralOfferConfirmation = preload("res://scripts/ui/neutral_offer_confirmation.gd")
 const RecruitmentPanel = preload("res://scripts/ui/recruitment_panel.gd")
+const WorldArmory = preload("res://scripts/ui/world_armory.gd")
 const KingdomOverview = preload("res://scripts/ui/kingdom_overview.gd")
 const ReportHistory = preload("res://scripts/ui/report_history.gd")
 const WatchtowerPanel = preload("res://scripts/ui/watchtower_panel.gd")
@@ -1673,6 +1674,8 @@ func _resize_board() -> void:
         _apply_hud_scale()
         _fit_handoff()
         campaign_introduction.fit(ui_unit)
+    if reward_panel.visible:
+        _refit_realm_menu.call_deferred()
     var portrait := size.x < size.y
     _name_seat()
     board_and_controls.vertical = portrait
@@ -4175,6 +4178,9 @@ func _run_computer_turn() -> void:
         _show_finished_campaign()
 
 func _show_handoff() -> void:
+    if reward_choices.has_node("PublicNews") and reward_choices.has_node("BackToMap"):
+        reward_panel.hide()
+        CityUi.clear(reward_choices)
     report_history.hide()
     watchtower_shell.hide()
     watchtower_panel.present({}, 0)
@@ -4452,41 +4458,45 @@ func _news_list() -> VBoxContainer:
     scroll.add_child(list)
     return list
 
-## World: every kingdom side by side, the player's own first and the fallen last. It gives counts, never places (#801).
+func _refit_realm_menu() -> void:
+    if not reward_panel.visible or handoff.visible or reward_choices.get_child_count() == 0:
+        return
+    var title := reward_choices.get_child(0)
+    if not title.has_meta("realm_size") or title.get_meta("realm_size") == Vector3(size.x, size.y, ui_unit):
+        return
+    var focus := get_viewport().gui_get_focus_owner()
+    var key := String(focus.name) if focus != null and reward_choices.is_ancestor_of(focus) else ""
+    var scroll := reward_choices.get_node_or_null("PublicNews") as ScrollContainer
+    if scroll != null:
+        var offset := scroll.scroll_vertical
+        _open_kingdoms()
+        reward_choices.get_node("PublicNews").set_deferred("scroll_vertical", offset)
+    else:
+        _open_campaign_menu(false, title.get_meta("campaign_feedback", ""))
+    if not key.is_empty():
+        var replacement := reward_choices.find_child(key, true, false) as Control
+        if replacement != null:
+            replacement.grab_focus()
+
 func _open_kingdoms() -> void:
-    const Palette = preload("res://scripts/core/faction_setup.gd")
     var kingdoms: Array = state.kingdom_status(state.player, handoff.visible)
     if kingdoms.is_empty():
         return
     var place := func(row: Dictionary) -> int: return 0 if row.faction == state.player else 200 + row.faction if row.eliminated else row.faction
     kingdoms.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return place.call(a) < place.call(b))
     _show_reward(tr("World · Day %d") % state.day)
+    reward_choices.get_child(0).set_meta("realm_size", Vector3(size.x, size.y, ui_unit))
+    reward_frame.add_theme_stylebox_override("panel", RealmUi.page_style())
     var list := _news_list()
+    list.get_parent().follow_focus = true
+    list.get_parent().focus_mode = Control.FOCUS_ALL
     list.add_child(_world_line(tr("The buried relic has been dug up.") if state.buried_relic_recovered \
         else tr("The buried relic is still in the ground. All %d obelisks together show where.") % state.fragment_total()))
     var relics: int = state.victory_progress(state.player).total_relics
     for row: Dictionary in kingdoms:
-        var card := PanelContainer.new()
-        card.name = "Kingdom%d" % row.faction
-        var color: Color = Palette.COLORS.get(row.color, RavenTheme.CREAM)
-        var frame := CityUi.box(RavenTheme.NAVY_DEEP, color, 2, 8, _u(8))
-        frame.border_width_left = int(_u(7))
-        frame.content_margin_left = _u(15)
-        card.add_theme_stylebox_override("panel", frame)
-        list.add_child(card)
-        var body := VBoxContainer.new()
-        body.add_theme_constant_override("separation", int(_u(3)))
-        card.add_child(body)
-        body.add_child(CityUi.label(tr("%s (you)") % row.name if row.faction == state.player else row.name, _font(17), RavenTheme.BRASS_LIGHT, true))
-        if row.eliminated:
-            body.add_child(CityUi.label(tr("Fallen on Day %d") % row.fallen_day if row.fallen_day else tr("Fallen"), _font(15)))
-            continue
-        body.add_child(CityUi.label("%s · %s · %s" % [tr_n("%d city", "%d cities", row.cities) % row.cities,
-            tr_n("%d hero", "%d heroes", row.heroes) % row.heroes,
-            tr_n("%d artifact", "%d artifacts", row.artifacts) % row.artifacts], _font(15)))
-        body.add_child(CityUi.label("%s · %s" % [tr("Crown Relics %d/%d") % [row.crown_relics, relics],
-            tr("Obelisks %d/%d") % [row.obelisks, state.fragment_total()]], _font(15)))
+        WorldArmory.add_row(list, row, state.player, relics, state.fragment_total(), ui_unit)
     var back := _add_reward_choice(tr("Back"), _close_reward)
+    RealmUi.style_button(back, false, _font(16))
     back.name = "BackToMap"
     back.accessibility_description = _public_news_text()
     back.grab_focus()
@@ -4531,6 +4541,9 @@ func _open_campaign_menu(startup := false, feedback := "") -> void:
     title.custom_minimum_size.x = minf(title.get_minimum_size().x, room)
     title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     if not startup:
+        title.set_meta("realm_size", Vector3(size.x, size.y, ui_unit))
+        title.set_meta("campaign_feedback", feedback)
+        title.add_theme_color_override("font_color", RealmUi.GOLD)
         _add_reward_choice(tr("Save Campaign"), _save_from_menu).name = "SaveCampaign"
         if CampaignSlots.any_exists(campaign_path):
             _add_reward_choice(tr("Resume Saved Campaign"), _open_slots.bind(false)).name = "ResumeCampaign"
@@ -4552,7 +4565,7 @@ func _open_campaign_menu(startup := false, feedback := "") -> void:
             if compact:
                 button.reparent(grid)
             button.custom_minimum_size = Vector2(_u(232) if compact else _reward_width(320), _u(48 if compact else 56))
-            RavenTheme.apply_wood_button(button, _font(16 if compact else 19))
+            WorldArmory.campaign_action(button, _font(16 if compact else 19))
         if not feedback.is_empty():
             _add_save_feedback(feedback)
         _lock_save_choices()
@@ -6430,7 +6443,10 @@ func _public_news_text() -> String:
     var list := reward_choices.get_node_or_null("PublicNews")
     for label: Label in reward_choices.find_children("*", "Label", true, false):
         if label.is_visible_in_tree() and (label.has_meta("public_fall") or label.get_parent().has_meta("score") or (list != null and list.is_ancestor_of(label))):
-            lines.append(label.text)
+            if label.has_meta("world_summary"):
+                lines.append(label.get_meta("world_summary"))
+            elif not label.has_meta("world_stat"):
+                lines.append(label.text)
     return "\n".join(lines)
 
 func _sync_web_semantics() -> void:
@@ -6520,8 +6536,9 @@ func _sync_web_semantics() -> void:
                 settlement_text.append("%s. %s" % [recruiting.rows[troop].title.text, recruiting.size_words(troop)])
                 if recruiting.rows[troop].controls.visible:
                     settlement_text.append(tr("%s · Selected %d") % [recruiting.rows[troop].title.text, recruiting.quantities.get(troop, 0)])
-    if exchange_panel.is_visible_in_tree():
-        settlement_text.append_array(exchange_panel.visible_text())
+    for screen: Control in [troop_panel, exchange_panel]:
+        if screen.is_visible_in_tree() and screen.open_question() == null:  # a question is read alone
+            settlement_text.append_array(screen.visible_text())
     for asking: Control in [troop_panel, exchange_panel]:
         if asking.open_question() != null:
             settlement_text.append_array(asking.question_text())
