@@ -5,7 +5,6 @@ extends RefCounted
 const Gains = preload("res://tests/gains_acceptance.gd")
 const HallOfFame = preload("res://scripts/core/hall_of_fame.gd")
 const Flow = preload("res://tests/realm_flow_acceptance.gd")
-const ParchmentPage = preload("res://scripts/ui/parchment_page.gd")
 const PAGES: Array[String] = ["setup", "slots", "settings", "hall", "how_to", "guide", "topic", "legend"]
 const HALL := "user://menu-look-hall.json"
 const VICTORY := {"scenario_id": "seeded_small", "tracked": true, "color": "Orange", "player": "WWWWWWWWWWWWWWWW", "difficulty": 2,
@@ -95,7 +94,7 @@ static func _see(check: Callable, tree: SceneTree, instance: Control, screen: Co
         for style_name: String in ["panel", "normal", "pressed", "hover_pressed", "disabled", "hover", "focus"]:
             if part.has_theme_stylebox(style_name):
                 var style := part.get_theme_stylebox(style_name)
-                if style is ParchmentPage or style is StyleBoxTexture and style != RealmUi.page_style():
+                if style is StyleBoxTexture and style != RealmUi.page_style():
                     old.append([part.name, style_name])
     check.call(old.is_empty(), "%s has no wood, parchment or brass at %s: %s" % [name, window, old.slice(0, 4)])
     check.call(outside.is_empty(), "%s stays inside the screen at %s: %s" % [name, window, outside.slice(0, 4)])

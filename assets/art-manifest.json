@@ -474,64 +474,6 @@
       "notes": "Delivered by A1 (PR #580/#581); provenance in assets/raven_crown/*/manifest.json. Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
     },
     {
-      "id": "ui_topbar_frame",
-      "category": "interface",
-      "path": "assets/raven_crown/interface/toolbar-phone.png",
-      "size": [
-        390,
-        53
-      ],
-      "transparent": true,
-      "footprint": [
-        1,
-        1
-      ],
-      "anchor": [
-        0.5,
-        0.5
-      ],
-      "scaling": "nine_slice",
-      "slice_margins": [
-        56,
-        56,
-        28,
-        28
-      ],
-      "purpose": "Navy and brass top toolbar frame with knotwork corners; the centre is empty so labels, gold, day and End Turn sit on top.",
-      "status": "final",
-      "filter": "linear",
-      "notes": "Delivered by A1 (PR #581 interface pack). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
-    },
-    {
-      "id": "ui_carousel_frame",
-      "category": "interface",
-      "path": "assets/raven_crown/interface/carved-wood.png",
-      "size": [
-        256,
-        384
-      ],
-      "transparent": true,
-      "footprint": [
-        1,
-        1
-      ],
-      "anchor": [
-        0.5,
-        0.5
-      ],
-      "scaling": "nine_slice",
-      "slice_margins": [
-        24,
-        24,
-        56,
-        56
-      ],
-      "purpose": "Dark wood vertical carousel panel with brass edges and a header cartouche; centre empty.",
-      "status": "final",
-      "filter": "linear",
-      "notes": "Delivered by A1 (PR #581 interface pack). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in."
-    },
-    {
       "id": "hamlet_3x3_north",
       "category": "settlement",
       "path": "assets/raven_crown/settlements/village-north.png",
@@ -4003,30 +3945,6 @@
       "filter": "linear",
       "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
       "group": "plate"
-    },
-    {
-      "id": "ui_parchment",
-      "category": "interface",
-      "path": "assets/raven_crown/interface/parchment.png",
-      "size": [
-        384,
-        256
-      ],
-      "transparent": true,
-      "footprint": [
-        1,
-        1
-      ],
-      "anchor": [
-        0.5,
-        0.5
-      ],
-      "scaling": "nine_slice",
-      "purpose": "A1 interface texture interface/parchment.png.",
-      "status": "final",
-      "filter": "linear",
-      "notes": "Delivered by A1 (PR #583). Static art only: no text, troop counts, movement indicators or faction-dependent state baked in.",
-      "group": "ui"
     },
     {
       "id": "building_barracks_human",

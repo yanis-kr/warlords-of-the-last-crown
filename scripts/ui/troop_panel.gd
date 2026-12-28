@@ -211,7 +211,7 @@ func _build_hero_card(box: VBoxContainer) -> void:
     rows.add_child(hero_card)
     var portrait_frame := PanelContainer.new()
     var portrait_style := StyleBoxFlat.new()
-    portrait_style.bg_color = RavenTheme.NAVY_DEEP
+    portrait_style.bg_color = RealmUi.PLATE_DOWN
     portrait_style.border_color = RealmUi.EDGE
     portrait_style.set_border_width_all(2)
     portrait_style.set_corner_radius_all(4)
@@ -401,9 +401,9 @@ func _build_portrait_button(portrait_frame: PanelContainer) -> void:
     band.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     band.mouse_filter = Control.MOUSE_FILTER_IGNORE
     band.add_theme_font_size_override("font_size", 17)
-    band.add_theme_color_override("font_color", RavenTheme.CREAM)
+    band.add_theme_color_override("font_color", RealmUi.TEXT)
     var shade := StyleBoxFlat.new()
-    shade.bg_color = Color(RavenTheme.NAVY_DEEP, 0.82)
+    shade.bg_color = Color(RealmUi.PLATE_DOWN, 0.82)
     band.add_theme_stylebox_override("normal", shade)
     portrait_button.add_child(band)
 

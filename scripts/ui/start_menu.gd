@@ -383,12 +383,12 @@ func _draw_kingdom(art: Control, color: Color) -> void:
         var cloth := PackedVector2Array([Vector2(x - half, top), Vector2(x + half, top), Vector2(x + half, height * 0.92),
             Vector2(x, height * 0.74), Vector2(x - half, height * 0.92)])
         art.draw_colored_polygon(cloth, deep.darkened(0.12))
-        art.draw_rect(Rect2(x - half * 0.18, top, half * 0.36, height * 0.62), RavenTheme.BRASS)
+        art.draw_rect(Rect2(x - half * 0.18, top, half * 0.36, height * 0.62), RealmUi.GOLD_FILL.darkened(0.15))
         cloth.append(cloth[0])
-        art.draw_polyline(cloth, RavenTheme.BRASS_DARK, line * 0.6, true)
-        art.draw_line(Vector2(x - half * 1.35, top), Vector2(x + half * 1.35, top), RavenTheme.BRASS_LIGHT, line * 1.5)
+        art.draw_polyline(cloth, RealmUi.GOLD_FILL.darkened(0.55), line * 0.6, true)
+        art.draw_line(Vector2(x - half * 1.35, top), Vector2(x + half * 1.35, top), RealmUi.GOLD, line * 1.5)
         for end: float in [-1.35, 1.35]:
-            art.draw_circle(Vector2(x + half * end, top), line * 1.3, RavenTheme.BRASS_LIGHT)
+            art.draw_circle(Vector2(x + half * end, top), line * 1.3, RealmUi.GOLD)
     var w := height * 0.80
     var origin := Vector2(middle - w * 0.5, 0)
     var outline := PackedVector2Array()
@@ -398,12 +398,12 @@ func _draw_kingdom(art: Control, color: Color) -> void:
     art.draw_colored_polygon(outline, deep)
     art.draw_colored_polygon(PackedVector2Array([outline[1], outline[2], outline[3], outline[4], outline[5]]), deep.darkened(0.22))
     outline.append(outline[0])
-    art.draw_polyline(outline, RavenTheme.BRASS_LIGHT, line * 1.4, true)
+    art.draw_polyline(outline, RealmUi.GOLD, line * 1.4, true)
     # A plain three-point crown as the charge.
     var c := origin + Vector2(w * 0.5, height * 0.44)
     var r := w * 0.28
     art.draw_colored_polygon(PackedVector2Array([c + Vector2(-r, r * 0.7), c + Vector2(-r, -r * 0.5), c + Vector2(-r * 0.45, r * 0.1),
-        c + Vector2(0, -r * 0.8), c + Vector2(r * 0.45, r * 0.1), c + Vector2(r, -r * 0.5), c + Vector2(r, r * 0.7)]), RavenTheme.BRASS_LIGHT)
+        c + Vector2(0, -r * 0.8), c + Vector2(r * 0.45, r * 0.1), c + Vector2(r, -r * 0.5), c + Vector2(r, r * 0.7)]), RealmUi.GOLD)
 
 # ---- settings -------------------------------------------------------------------------------------------------
 
@@ -590,7 +590,7 @@ func _header(title: String, back: Callable) -> void:
     heading.text = title
     heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    RavenTheme.title_label(heading, _font(30))
+    RealmUi.style_title(heading, _font(30))
     heading.add_theme_color_override("font_outline_color", RealmUi.PAGE)
     heading.add_theme_constant_override("outline_size", int(_u(6)))
     row.add_child(heading)

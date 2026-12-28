@@ -59,6 +59,8 @@ Style direction: original art, raven heraldry, carved oak, aged brass, parchment
 
 ## 3. Theme, typography and accessibility
 
+**Superseded for the interface (0.17.8, #837):** screens, windows and map controls are night blue and gold. The palette is in the [style bible](design/v0.13/style-bible.md) and the pieces are in `RealmUi`. The palette, the theme resource and the frames below are the original plan.
+
 **Palette (tokens in one Theme resource)**
 
 | Token | Hex | Use |
