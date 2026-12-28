@@ -185,9 +185,11 @@ static func _see(check: Callable, tree: SceneTree, main: Control, name: String, 
             pass  # a heading that is still settling is larger for a moment
         elif area.position.x < room.position.x or area.end.x > room.end.x or part is Button and not room.encloses(area) and not _scrolls(part):
             outside.append([part.name, area])
-        if part is Button:
+        if part is Button and part.mouse_filter == Control.MOUSE_FILTER_IGNORE:
+            pass  # a picture with words, not something to press
+        elif part is Button:
             # Seven places in a row are narrower than 44 points on the smallest phone, but always that tall (SlotRow).
-            if area.size.y < touch or area.size.x < touch * (0.88 if part.get_parent() is SlotRow else 1.0):
+            if area.size.y < touch or area.size.x < touch * (0.88 if part.get_parent() is SlotRow and window.x <= 320 else 1.0):
                 small.append([part.name, area.size])
             var usual := part.get_theme_stylebox("normal") as StyleBoxFlat
             golden += int(usual != null and usual.bg_color == RealmUi.GOLD_FILL)
@@ -198,8 +200,7 @@ static func _see(check: Callable, tree: SceneTree, main: Control, name: String, 
                 if _contrast(part.get_theme_color(state[1]), RealmUi.PAGE.blend(plate.bg_color)) < 4.5:
                     weak.append([part.name, part.text, state[0]])
         elif part is Label and not part.text.strip_edges().is_empty():
-            # The lightest plate a text here can stand on is the blue of a button.
-            if _contrast(part.get_theme_color("font_color"), RealmUi.PLATE) < 4.5:
+            if _contrast(part.get_theme_color("font_color"), _ground(part)) < 4.5:
                 weak.append([part.name, part.text, part.get_theme_color("font_color")])
         for style_name: String in ["panel", "normal", "pressed", "hover_pressed", "disabled", "hover", "focus"]:
             if part.has_theme_stylebox(style_name) and not part is LineEdit:
@@ -211,6 +212,17 @@ static func _see(check: Callable, tree: SceneTree, main: Control, name: String, 
     check.call(small.is_empty(), "every button of %s can be touched at %s: %s" % [name, window, small.slice(0, 4)])
     check.call(weak.is_empty(), "every text of %s can be read at %s: %s" % [name, window, weak.slice(0, 4)])
     check.call(golden <= 1, "%s has at most one gold answer at %s: %d" % [name, window, golden])
+
+## What a text stands on: the plate around it, such as a verdict's colored ribbon, or else the lightest, a button's blue.
+static func _ground(part: Control) -> Color:
+    var around: Node = part
+    while around is Control:
+        var plate := around.get_theme_stylebox("normal" if around is Label else "panel") as StyleBoxFlat
+        if around is Label or around is PanelContainer:
+            if plate != null and plate.bg_color.a == 1.0:
+                return plate.bg_color if plate.bg_color.get_luminance() > RealmUi.PLATE.get_luminance() else RealmUi.PLATE
+        around = around.get_parent()
+    return RealmUi.PLATE
 
 static func _scrolls(part: Node) -> bool:
     while part != null:

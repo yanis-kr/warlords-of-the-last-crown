@@ -12,9 +12,9 @@ const UiStyle = preload("res://scripts/ui/ui_style.gd")
 const BattleIcons = preload("res://scripts/ui/battle_icons.gd")
 const Names = preload("res://scripts/ui/settlement_summary.gd")
 const SIDES := ["attacker", "defender"]
-const GOOD := Color("1f6b2e")
-const BAD := Color("a3261c")
-const EVEN := Color("5b4a3a")
+const GOOD := RealmUi.GOOD
+const BAD := RealmUi.BAD
+const EVEN := RealmUi.QUIET
 const ROWS := [["attack", "Troop attack"], ["defense", "Troop defense"], ["luck", "Luck"], ["damage", "Damage dealt"],
     ["losses", "Troops lost"], ["left", "Troops left"]]
 
@@ -23,14 +23,13 @@ var details_open := false
 var _box := VBoxContainer.new()
 var _table := VBoxContainer.new()
 var _sources := HBoxContainer.new()
-var _foot := Control.new()
 ## The same rows as text, for screen readers and browser tests.
 var spoken := PackedStringArray()
 
 func _init() -> void:
     name = "BattleRound"
     size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    add_theme_stylebox_override("panel", RavenTheme.page_style())
+    add_theme_stylebox_override("panel", RealmUi.box(RealmUi.PLATE, RealmUi.EDGE, 1, 12.0))
     mouse_filter = Control.MOUSE_FILTER_PASS
     add_child(_box)
     _box.add_child(_table)
@@ -41,12 +40,11 @@ func _init() -> void:
         details_open = not details_open
         _show_details()
         details_toggled.emit())
-    RavenTheme.apply_wood_button(details_button, 20)
+    RealmUi.style_button(details_button)
     UiStyle.keep_touch_height(details_button, 44)
     _box.add_child(details_button)
     _sources.name = "RoundSources"
     _box.add_child(_sources)
-    _box.add_child(_foot)
 
 ## `number` counts from 1; `forces` are the survivors after that round.
 func show_round(report: Dictionary, number: int, forces: Array, names: Array, viewer_side: int) -> void:
@@ -55,12 +53,11 @@ func show_round(report: Dictionary, number: int, forces: Array, names: Array, vi
     _table.add_theme_constant_override("separation", int(3 * points))
     CityUi.clear(_table)
     CityUi.clear(_sources)
-    _foot.custom_minimum_size.y = 14 * points  # the page's corner ornaments
     spoken = PackedStringArray([tr("Round %d") % number])
     var sides := [facts(report, number, 0), facts(report, number, 1)]
-    _table.add_child(_row(CityUi.label(str(names[0]), 13 * points, RavenTheme.INK, true),
-        CityUi.label(tr("Round %d") % number, 15 * points, RavenTheme.INK, true),
-        CityUi.label(str(names[1]), 13 * points, RavenTheme.INK, true)))
+    _table.add_child(_row(CityUi.label(str(names[0]), 13 * points, RealmUi.TEXT, true),
+        CityUi.label(tr("Round %d") % number, 15 * points, RealmUi.TEXT, true),
+        CityUi.label(str(names[1]), 13 * points, RealmUi.TEXT, true)))
     var rows: Array = ROWS.duplicate()
     if number == report.rounds.size() and not report.get("saved_troops", {}).is_empty():
         rows.append(["recovered", "Recovered"])
@@ -69,7 +66,7 @@ func show_round(report: Dictionary, number: int, forces: Array, names: Array, vi
         middle.alignment = BoxContainer.ALIGNMENT_CENTER
         middle.add_theme_constant_override("separation", int(5 * points))
         middle.add_child(CityUi.picture(BattleIcons.texture("left" if row[0] == "recovered" else row[0]), 18 * points, 18 * points))
-        middle.add_child(CityUi.label(tr(row[1]), 13 * points, RavenTheme.INK))
+        middle.add_child(CityUi.label(tr(row[1]), 13 * points, RealmUi.TEXT))
         var values := []
         for side in 2:
             var shown := value(row[0], sides[side], forces[side])
@@ -81,7 +78,7 @@ func show_round(report: Dictionary, number: int, forces: Array, names: Array, vi
         _table.add_child(_row(values[0], middle, values[1]))
     _sources.add_theme_constant_override("separation", int(8 * points))
     for side in 2:
-        var text := CityUi.label("\n".join(source_lines(report, number, side, side == viewer_side)), 13 * points, RavenTheme.INK)
+        var text := CityUi.label("\n".join(source_lines(report, number, side, side == viewer_side)), 13 * points, RealmUi.TEXT)
         text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
         text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         text.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
@@ -90,7 +87,6 @@ func show_round(report: Dictionary, number: int, forces: Array, names: Array, vi
 
 func _show_details() -> void:
     _sources.visible = details_open
-    _foot.visible = details_open
     details_button.text = tr("Hide sources") if details_open else tr("Show sources")
 
 func _row(left: Label, middle: Control, right: Label) -> HBoxContainer:
@@ -135,7 +131,7 @@ static func facts(report: Dictionary, number: int, side: int) -> Dictionary:
         result.heroes_lost = loss.get("hero_ids", []).size()
     return result
 
-## What one cell says and in which color: green helps that army, red hurts it, brown is neither.
+## What one cell says and in which color: green helps that army, red hurts it, grey is neither.
 static func value(kind: String, side: Dictionary, force: Dictionary) -> Dictionary:
     var missing := {"text": translated("not recorded"), "color": EVEN}
     if kind in ["attack", "defense"] and side.has(kind) and not side.get("has_troops", true):
@@ -157,14 +153,14 @@ static func value(kind: String, side: Dictionary, force: Dictionary) -> Dictiona
         "luck":
             return _signed(side.luck) if side.has("luck") else missing
         "damage":
-            return {"text": "%d" % roundi(side.damage), "color": RavenTheme.INK} if side.has("damage") else missing
+            return {"text": "%d" % roundi(side.damage), "color": RealmUi.TEXT} if side.has("damage") else missing
         "losses":
             if not side.has("lost"):
                 return missing
             var troops := _total(side.lost)
             return {"text": _force_text(troops, side.heroes_lost), "color": BAD if troops + side.heroes_lost > 0 else EVEN}
         "left":
-            return {"text": _force_text(_total(force.get("troops", {})), int(force.get("heroes", 0))), "color": RavenTheme.INK}
+            return {"text": _force_text(_total(force.get("troops", {})), int(force.get("heroes", 0))), "color": RealmUi.TEXT}
     return missing
 
 static func percent(share: float) -> String:

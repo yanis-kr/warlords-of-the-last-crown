@@ -20,6 +20,8 @@ const PLAYBACK_SECONDS := [1.6, 0.8, 0.25]
 var below := 0.0  # room that something under this screen needs, such as the card of the Guided Tutorial
 ## Kept free for the phone's notch and home bar.
 const SAFE_MARGIN := 140.0
+## A phone held sideways is lower than this: title and outcome share a row, all buttons another, and the troops are smaller.
+const SHORT := 600.0
 const DEFAULT_PREFERENCE_PATH := "user://preferences.cfg"
 
 var heading: Label
@@ -28,6 +30,9 @@ var outcome_label: Label
 ## What was left on the battlefield, shared by both sides.
 var drops: Label
 var recovery_rows := VBoxContainer.new()
+## Side by side on a phone held sideways: title and outcome, playback and Done.
+var _title_row := BoxContainer.new()
+var _bar := BoxContainer.new()
 var columns: Array[Label]
 var battle_scroll: ScrollContainer
 var speed: OptionButton
@@ -66,8 +71,13 @@ func _ready() -> void:
     heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    RavenTheme.title_label(heading, 38)
-    box.add_child(heading)
+    RealmUi.style_title(heading, 38)
+    for row: BoxContainer in [_title_row, _bar]:
+        row.vertical = true
+        row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        row.add_theme_constant_override("separation", 12)
+    box.add_child(_title_row)
+    _title_row.add_child(heading)
     outcome_banner = PanelContainer.new()
     outcome_banner.name = "OutcomeBanner"
     outcome_banner.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -75,7 +85,7 @@ func _ready() -> void:
     outcome_label.add_theme_font_override("font", RavenTheme.body_font(true))
     outcome_label.add_theme_font_size_override("font_size", 30)
     outcome_banner.add_child(outcome_label)
-    box.add_child(outcome_banner)
+    _title_row.add_child(outcome_banner)
     stage = BattleStage.new()
     stage.name = "BattleStage"
     box.add_child(stage)
@@ -92,11 +102,11 @@ func _ready() -> void:
     written.add_theme_constant_override("separation", 8)
     battle_scroll.add_child(written)
     var drop_sheet := PanelContainer.new()
-    drop_sheet.add_theme_stylebox_override("panel", RavenTheme.page_style())
+    drop_sheet.add_theme_stylebox_override("panel", RealmUi.box(RealmUi.PLATE, RealmUi.EDGE, 1, 12.0))
     drops = Label.new()
     drops.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     drops.add_theme_font_size_override("font_size", 22)
-    drops.add_theme_color_override("font_color", RavenTheme.INK)
+    drops.add_theme_color_override("font_color", RealmUi.TEXT)
     drop_sheet.add_child(recovery_rows)
     recovery_rows.add_child(drops)
     drop_sheet.hide()
@@ -112,33 +122,37 @@ func _ready() -> void:
         label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
         label.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
         label.add_theme_font_size_override("font_size", 22)
-        label.add_theme_color_override("font_color", RavenTheme.INK)
+        label.add_theme_color_override("font_color", RealmUi.TEXT)
         var sheet := PanelContainer.new()
         sheet.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-        sheet.add_theme_stylebox_override("panel", RavenTheme.page_style())
+        sheet.add_theme_stylebox_override("panel", RealmUi.box(RealmUi.PLATE, RealmUi.EDGE, 1, 12.0))
         sheet.add_child(label)
         sides.add_child(sheet)
         columns.append(label)
     var controls := HBoxContainer.new()
     controls.name = "PlaybackControls"
     controls.add_theme_constant_override("separation", 6)
-    box.add_child(controls)
+    box.add_child(_bar)
+    controls.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    _bar.add_child(controls)
     previous_button = _playback_button(controls, "Previous", _step.bind(-1))
     previous_button.accessibility_name = "Previous round"
     next_button = _playback_button(controls, "Next", _step.bind(1))
     next_button.accessibility_name = "Next round"
     double_button = _playback_button(controls, "2x", _toggle_double)
     double_button.toggle_mode = true
+    RealmUi.style_button(double_button)  # again as a toggle: gold while it is on
     skip_button = _playback_button(controls, "Skip", _skip)
     skip_button.accessibility_name = "Skip to result"
     replay_button = _playback_button(controls, "Replay", _replay)
     var actions := HBoxContainer.new()
-    box.add_child(actions)
+    actions.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    _bar.add_child(actions)
     speed = OptionButton.new()
     speed.custom_minimum_size.y = 44
     UiStyle.keep_touch_height(speed, 44)
     speed.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    RavenTheme.apply_wood_button(speed, 20)
+    RealmUi.style_button(speed)
     for option in ["Cinematic", "Normal", "Fast", "Instant"]:
         speed.add_item(option)
     speed.select(load_playback_preference(preference_path))
@@ -149,7 +163,7 @@ func _ready() -> void:
     done.custom_minimum_size.y = 44
     UiStyle.keep_touch_height(done, 44)
     done.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    RavenTheme.apply_brass_button(done, 24)
+    RealmUi.style_button(done, true, 24)
     done.pressed.connect(_finish)
     actions.add_child(done)
     timer = Timer.new()
@@ -163,7 +177,7 @@ func _playback_button(parent: Container, label: String, handler: Callable) -> Bu
     button.custom_minimum_size.y = 44
     UiStyle.keep_touch_height(button, 44)
     button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    RavenTheme.apply_wood_button(button, 20)
+    RealmUi.style_button(button)
     button.pressed.connect(handler)
     parent.add_child(button)
     return button
@@ -322,34 +336,49 @@ func _render() -> void:
     for id: String in recovery.get("items", []):
         var item: Dictionary = Artifacts.ITEMS[id]
         var row := Button.new()
-        row.flat = true
+        for state: String in ["normal", "hover", "pressed", "disabled", "focus"]:
+            row.add_theme_stylebox_override(state, StyleBoxEmpty.new())
         row.mouse_filter = Control.MOUSE_FILTER_IGNORE
         row.icon = preload("res://scripts/ui/art_assets.gd").artifact_icon(id)
         row.expand_icon = true
         row.custom_minimum_size.y = 48
         row.add_theme_constant_override("icon_max_width", 42)
         row.text = (tr("Crown · ") if item.ultimate else tr("Recovered · ")) + tr(item.name)
-        row.add_theme_color_override("font_color", Color("85500c") if item.ultimate else RavenTheme.INK)
+        row.add_theme_color_override("font_color", RealmUi.GOLD if item.ultimate else RealmUi.TEXT)
         recovery_rows.add_child(row)
     recovery_rows.get_parent().visible = round_index == report.rounds.size() and (drops.visible or recovery_rows.get_child_count() > 1)
     _show_outcome()
     for side in range(2):
         columns[side].text = _describe_force(side)
     _show_round()
-    stage.show_state(names, forces, report.initial, _last_hit, starting_powers(report), kingdoms)
+    _show_stage()
     if not _last_hit.is_empty() and round_index < report.rounds.size():  # the last round is heard as the verdict
         Sounds.play("hit")
     _last_hit = []
     _fit_scroll.call_deferred()
     presented.emit()
 
+func _sideways() -> bool:
+    var room := UiStyle.room(self)
+    return room.y <= SHORT and room.x > room.y
+
+func _show_stage() -> void:
+    stage.compact = _sideways()
+    stage.show_state(names, forces, report.initial, _last_hit, starting_powers(report), kingdoms)
+
 ## The pages take the height the armies and the buttons leave, so a round is readable without scrolling where possible.
 func _fit_scroll() -> void:
     if not is_inside_tree() or not visible:
         return
     var room := UiStyle.room(self).y - below
-    var others: float = battle_scroll.get_parent().get_combined_minimum_size().y - battle_scroll.custom_minimum_size.y
-    battle_scroll.custom_minimum_size.y = clampf(room - others - SAFE_MARGIN, clampf(room * 0.32, 110.0, 440.0), 860.0)
+    var sideways := _sideways()
+    for row: BoxContainer in [_title_row, _bar]:
+        row.vertical = not sideways
+    if stage.compact != sideways and not report.is_empty():
+        _show_stage()  # the phone was turned
+    battle_scroll.custom_minimum_size.x = _report_width(UiStyle.room(self).x) if not sideways else size.x - 16.0
+    var others: float = _title_row.get_parent().get_combined_minimum_size().y - battle_scroll.custom_minimum_size.y
+    battle_scroll.custom_minimum_size.y = clampf(room - others - (32.0 if sideways else SAFE_MARGIN), 110.0 if sideways else clampf(room * 0.32, 110.0, 440.0), 860.0)
 
 ## The round just fought comes first while the battle runs; afterwards the result does, with the last round below it.
 func _show_round() -> void:
@@ -385,7 +414,7 @@ func _show_outcome() -> void:
         outcome_label.text = tr("Defeat")
     var ribbon := StyleBoxFlat.new()
     ribbon.bg_color = BattleForecast.color(category)
-    ribbon.border_color = RavenTheme.BRASS_LIGHT
+    ribbon.border_color = RealmUi.GOLD
     ribbon.set_border_width_all(3)
     ribbon.set_corner_radius_all(8)
     ribbon.content_margin_left = 36

@@ -37,7 +37,7 @@ func _ready() -> void:
     size_flags_horizontal = Control.SIZE_EXPAND_FILL
     size_flags_vertical = Control.SIZE_EXPAND_FILL
     report_panel = PanelContainer.new()
-    report_panel.add_theme_stylebox_override("panel", RavenTheme.panel_style("wood"))
+    report_panel.add_theme_stylebox_override("panel", RealmUi.window_style(16.0))
     add_child(report_panel)
     var box := VBoxContainer.new()
     box.add_theme_constant_override("separation", 8)
@@ -97,10 +97,10 @@ func open(receipt: Dictionary, incoming_faction_name: String, settlement_names :
     details.text = "\n".join(receipt_lines(_receipt, settlement_names))
     _build_rows()
     var points := CityUi.unit(self)
-    RavenTheme.title_label(heading, int(27 * points))
+    RealmUi.style_title(heading, int(27 * points))
     summary.add_theme_font_size_override("font_size", int(15 * points))
-    summary.add_theme_color_override("font_color", RavenTheme.CREAM)
-    RavenTheme.apply_brass_button(done, int(18 * points))
+    summary.add_theme_color_override("font_color", RealmUi.TEXT)
+    RealmUi.style_button(done, true, int(18 * points))
     # The seal is decoration: a short screen gives its height to the news.
     seal.visible = seal.texture != null and not CityUi.compact(self)
     seal.custom_minimum_size.y = 78.0 * points
@@ -187,22 +187,27 @@ static func _format_movement(units: int) -> String:
     return "%.2f" % (float(units) / Movement.UNITS_PER_POINT)
 
 func _section(title: String) -> void:
-    var label := CityUi.label(title, 17.0 * CityUi.unit(self), RavenTheme.BRASS_LIGHT, true)
+    var label := CityUi.label(title, 17.0 * CityUi.unit(self), RealmUi.GOLD, true)
     label.set_meta("section", true)
     rows.add_child(label)
 
-## One piece of news on parchment. `lines` are [badge id, text]; a `target` (city tile or hero id) makes it tappable.
+## One piece of news on its own plate. `lines` are [badge id, text]; a `target` (city tile or hero id) makes it tappable.
 func _card(title: String, lines: Array, picture: Texture2D, badge_id: String, target: Variant = null) -> void:
     var points := CityUi.unit(self)
     var card := PanelContainer.new()
     card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     card.custom_minimum_size.y = 44
     UiStyle.keep_touch_height(card, 44.0)
-    card.add_theme_stylebox_override("panel", RavenTheme.page_style())
+    card.add_theme_stylebox_override("panel", RealmUi.box(RealmUi.PLATE, RealmUi.EDGE, 1, 0.0))
     var line := HBoxContainer.new()
     line.add_theme_constant_override("separation", int(8 * points))
     line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    card.add_child(line)
+    var inset := MarginContainer.new()  # not the plate's own margin: the button covers the whole plate
+    inset.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    for side: String in ["left", "top", "right", "bottom"]:
+        inset.add_theme_constant_override("margin_" + side, 10)
+    inset.add_child(line)
+    card.add_child(inset)
     var image: Control = CityUi.picture(picture, 46 * points, 46 * points) if picture != null \
         else StatusBadge.make(badge_id, 30.0 * points)
     image.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -231,14 +236,14 @@ func _card(title: String, lines: Array, picture: Texture2D, badge_id: String, ta
         arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
         arrow.draw.connect(func() -> void:
             arrow.draw_polyline(PackedVector2Array([Vector2(0.1, 0.1) * arrow.size, Vector2(0.8, 0.5) * arrow.size,
-                Vector2(0.1, 0.9) * arrow.size]), RavenTheme.BRASS_DARK, 3.0 * points, true))
+                Vector2(0.1, 0.9) * arrow.size]), RealmUi.GOLD, 3.0 * points, true))
         line.add_child(arrow)
         # The transparent button covers the whole card, so the card keeps its natural height around wrapped text.
         var button := Button.new()
         for state: String in ["normal", "hover", "disabled"]:
             button.add_theme_stylebox_override(state, StyleBoxEmpty.new())
-        button.add_theme_stylebox_override("pressed", RavenTheme.button_style("brass", "focus"))
-        button.add_theme_stylebox_override("focus", RavenTheme.button_style("brass", "focus"))
+        button.add_theme_stylebox_override("pressed", RealmUi.box(Color(RealmUi.GOLD, 0.12), RealmUi.GOLD))
+        button.add_theme_stylebox_override("focus", RealmUi.box(Color.TRANSPARENT, Color.WHITE, 3))
         # Dragging a card scrolls the report.
         button.mouse_filter = Control.MOUSE_FILTER_PASS
         var spoken := PackedStringArray([title])
@@ -253,7 +258,7 @@ func _card(title: String, lines: Array, picture: Texture2D, badge_id: String, ta
     rows.add_child(card)
 
 func _text(content: String, font_size: float, bold := false) -> Label:
-    var label := CityUi.label(content, font_size, RavenTheme.INK, bold)
+    var label := CityUi.label(content, font_size, RealmUi.TEXT, bold)
     label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     return label

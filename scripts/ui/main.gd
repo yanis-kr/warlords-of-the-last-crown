@@ -1085,7 +1085,7 @@ func _ready() -> void:
     exchange_panel.presentation_changed.connect(_defer_web_semantics_sync)
     layout.add_child(exchange_panel)
     watchtower_shell = PanelContainer.new()
-    watchtower_shell.add_theme_stylebox_override("panel", RavenTheme.panel_style("wood"))
+    watchtower_shell.add_theme_stylebox_override("panel", RealmUi.page_style())
     watchtower_shell.size_flags_vertical = Control.SIZE_EXPAND_FILL
     watchtower_panel = WatchtowerPanel.new()
     watchtower_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
