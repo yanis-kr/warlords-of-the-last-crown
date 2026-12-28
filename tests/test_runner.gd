@@ -84,6 +84,7 @@ func _run_tests() -> void:
     preload("res://tests/exchange_limits_acceptance.gd").run(check)
     preload("res://tests/army_merge_split_acceptance.gd").run(check)
     preload("res://tests/shared_square_acceptance.gd").run(check)
+    preload("res://tests/selected_hero_acceptance.gd").run(check)
     preload("res://tests/campaign_choices_acceptance.gd").run(check)
     preload("res://tests/movement_plan_acceptance.gd").run(check)
     preload("res://tests/guardian_acceptance.gd").run(check)

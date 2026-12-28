@@ -39,6 +39,8 @@ const FOCUS_CELL := 80.0
 const CLOSE_CELL := 160.0
 const SMALLEST_MAP := 24  # Extra Small
 const FAR_MARKER := 11.0
+const SELECTION := Color("ffd84a")
+const SELECTION_INK := Color("2b1a05")
 const DOUBLE_TAP_MSEC := 450
 const DRAG_THRESHOLD := 8.0
 const WHEEL_ZOOM := 1.2
@@ -377,6 +379,7 @@ func _draw() -> void:
 
     if is_far():
         _draw_far_markers(origin, cell_size, cells_by_gate)
+    _draw_selection_pointer()
     _draw_enemy_cues(origin, cell_size)
     _draw_forecasts(origin, cell_size)
     # Draw after armies and cities so an occupied bag remains visible.
@@ -411,7 +414,7 @@ func _draw_watchtowers(origin: Vector2, cell_size: float) -> void:
             tower, colors, is_far())
 
 ## Known cities as squares and visible heroes as discs in the color of their kingdom, at one size however far the zoom.
-## The player's own have a light rim, the selected hero a gold ring.
+## The player's own have a light rim, the selected hero a gold ring and the arrow.
 func _draw_far_markers(origin: Vector2, cell_size: float, cells_by_gate: Dictionary) -> void:
     for settlement: Dictionary in state.settlements():
         if state.tile_visibility(state.player, settlement.tile) == Visibility.UNEXPLORED:
@@ -433,7 +436,8 @@ func _draw_far_markers(origin: Vector2, cell_size: float, cells_by_gate: Diction
                 continue
             var center := _tile_center(army.tile, origin, cell_size)
             if selected and army == active:
-                draw_circle(center, FAR_MARKER + 8.0, Color("f4cf62"), false, 3.0, true)
+                draw_circle(center, FAR_MARKER + 8.0, SELECTION_INK, false, 9.0, true)
+                draw_circle(center, FAR_MARKER + 8.0, SELECTION, false, 5.0, true)
             draw_circle(center, FAR_MARKER + 3.0, Color.WHITE if faction_id == state.player else Color("25313b"), true, -1, true)
             draw_circle(center, FAR_MARKER, banner_color(state.faction_color(faction_id)), true, -1, true)
 
@@ -1033,10 +1037,17 @@ func _draw_faction(faction: Dictionary, color: Color, origin: Vector2, cell_size
         # Armies on one square ride side by side, the selected one in front, with their number beside them.
         var group: Array = squares[tile]
         for index in range(group.size() - 1, -1, -1):
-            _draw_army(faction, group[index], (index - (group.size() - 1) / 2.0) * 0.3, active, color, origin, cell_size,
-                _pips_fit(group.size(), cell_size))
+            _draw_army(faction, group[index], _ride_shift(index, group.size()), active, color, origin, cell_size)
+        # After every rider, so that the ring of the selected hero covers no pip of another army.
+        if faction == state.factions[state.player] and _pips_fit(group.size(), cell_size):
+            for index in group.size():
+                _draw_hero_pips(faction, group[index], _ride_shift(index, group.size()), origin, cell_size)
         if group.size() > 1 and cell_size >= 14.0:
             _draw_army_count(_tile_center(tile, origin, cell_size) + Vector2(0.36, _army_count_y(cell_size)) * cell_size, group.size(), cell_size)
+
+## Armies on one square ride this far beside its middle, in squares; the selected one is the first.
+static func _ride_shift(index: int, armies: int) -> float:
+    return (index - (armies - 1) / 2.0) * 0.3
 
 ## Zoomed out further than this, the pips of two armies on one square would run together, so only their number shows.
 const PIPS_SHARED_CELL := 32.0
@@ -1058,19 +1069,15 @@ func _draw_army_count(center: Vector2, count: int, cell_size: float) -> void:
         HORIZONTAL_ALIGNMENT_CENTER, radius * 2.0, font_size, Color.WHITE)
 
 func _draw_army(faction: Dictionary, army: Dictionary, shift: float, active: Dictionary, color: Color,
-        origin: Vector2, cell_size: float, pips: bool) -> void:
+        origin: Vector2, cell_size: float) -> void:
     var marker := _tile_center(army.tile, origin, cell_size)
     var badge := _army_badge_center(faction, army, origin, cell_size) + Vector2(shift * cell_size, 0)
     var radius := cell_size * 0.37
     var is_gate_visitor: bool = state.footprint_cells.get(army.tile, Vector2i(-1, -1)) == army.tile
     if army.tile == faction.capital.tile and not is_gate_visitor:
         radius = cell_size * 0.26
-    # The frame goes under the rider, so its top edge does not cross the face.
     if selected and army == active:
-        var half := cell_size * 0.46
-        var frame := Rect2(badge - Vector2.ONE * half, Vector2.ONE * half * 2.0)
-        draw_rect(frame.grow(1.5), Color(0.18, 0.12, 0.02, 0.55), false, 2.0)
-        draw_rect(frame, Color("f4cf62"), false, maxf(2.0, cell_size * 0.04))
+        _draw_selection_ring(badge, _rider_span(radius, cell_size), cell_size)
     var hero_art := _hero_marker_art(faction, army)
     if hero_art:
         _draw_mounted_hero(hero_art, badge, radius, color, cell_size)
@@ -1081,12 +1088,93 @@ func _draw_army(faction: Dictionary, army: Dictionary, shift: float, active: Dic
     if faction == state.factions[state.player] and army.heroes.any(func(hero: Dictionary) -> bool:
             return not hero.get("level_options", []).is_empty()):
         _draw_notice(marker + Vector2(0.35, -0.35) * cell_size, cell_size)
-    if faction == state.factions[state.player] and army.heroes.size() > 1 and pips:
-        # A merged army is one rider with a pip per hero; armies that only share a square are separate riders.
-        var pip := _hero_pip_radius(cell_size)
-        for spot: Vector2 in _hero_pips(army.heroes.size(), shift, cell_size):
-            draw_circle(badge + spot, pip + 1.5, Color("25313b"), true, -1, true)
-            draw_circle(badge + spot, pip, Color("f4cf62"), true, -1, true)
+
+## A merged army is one rider with a pip per hero; armies that only share a square are separate riders.
+func _draw_hero_pips(faction: Dictionary, army: Dictionary, shift: float, origin: Vector2, cell_size: float) -> void:
+    if army.heroes.size() < 2:
+        return
+    var badge := _army_badge_center(faction, army, origin, cell_size) + Vector2(shift * cell_size, 0)
+    var pip := _hero_pip_radius(cell_size)
+    for spot: Vector2 in _hero_pips(army.heroes.size(), shift, cell_size):
+        draw_circle(badge + spot, pip + 1.5, Color("25313b"), true, -1, true)
+        draw_circle(badge + spot, pip, Color("f4cf62"), true, -1, true)
+
+static func _rider_span(radius: float, cell_size: float) -> float:
+    return maxf(radius * 2.5, cell_size * 0.7)
+
+## The selected hero stands in a bold gold ring on the ground, outside the ring in the kingdom's color (#833).
+func _draw_selection_ring(center: Vector2, span: float, cell_size: float) -> void:
+    var width := maxf(3.0, cell_size * 0.075)
+    draw_set_transform(center + Vector2(0, span * 0.36), 0.0, Vector2(1.0, 0.42))
+    draw_circle(Vector2.ZERO, span * 0.56, Color(SELECTION, 0.35))
+    draw_arc(Vector2.ZERO, span * 0.56, 0.0, TAU, 40, SELECTION_INK, width * 2.0, true)
+    draw_arc(Vector2.ZERO, span * 0.56, 0.0, TAU, 40, SELECTION, width * 1.3, true)
+    draw_set_transform(Vector2.ZERO)
+
+## The arrow at the selected hero: its tip, and whether it points down from above the banner or up from below. It reaches
+## into the next square, so it goes below when the view ends above or that square shows something, and is left out ({})
+## when both do, or when no hero is selected. On the whole map of a large campaign it spans several squares and takes the
+## side without markers, or above when neither is free. Drawn over every army, and under the battle forecasts.
+func selection_pointer() -> Dictionary:
+    var army: Dictionary = state.selected_army(state.player) if state != null and selected else {}
+    if army.is_empty():
+        return {}
+    var cell_size := _cell_size()
+    var far := is_far()
+    var origin := _origin(cell_size)
+    var center := _tile_center(army.tile, origin, cell_size)
+    if not far:
+        var faction: Dictionary = state.factions[state.player]
+        var sharing: int = faction.armies.values().filter(func(other: Dictionary) -> bool: return other.tile == army.tile).size()
+        center = _army_badge_center(faction, army, origin, cell_size) + Vector2(_ride_shift(0, sharing) * cell_size, 0)
+    var length := 24.0 if far else clampf(cell_size * 0.4, 16.0, 44.0)
+    var above := FAR_MARKER + 13.0 if far else cell_size * 0.74
+    var below := FAR_MARKER + 13.0 if far else cell_size * 0.62
+    var down := center.y - above - length >= 0.0
+    if far:
+        var reach := Rect2(center.x - length * 0.6, center.y - above - length, length * 1.2, length)
+        down = down and (not _covers_far_marker(reach, army, origin, cell_size)
+            or _covers_far_marker(Rect2(Vector2(reach.position.x, center.y + below), reach.size), army, origin, cell_size))
+    else:
+        down = down and not _shows_something(army.tile + Vector2i.UP)
+        if not down and _shows_something(army.tile + Vector2i.DOWN):
+            return {}
+    return {"tip": center - Vector2(0, above) if down else center + Vector2(0, below), "down": down, "length": length}
+
+## Whether this part of the whole map holds a city, another army in sight, or the planned route.
+func _covers_far_marker(area: Rect2, selected_army: Dictionary, origin: Vector2, cell_size: float) -> bool:
+    var tiles: Array = preview.get("steps", []).map(func(step: Dictionary) -> Vector2i: return step.tile) + combat_preview.get("path", [])
+    for settlement: Dictionary in state.settlements():
+        if state.tile_visibility(state.player, settlement.tile) != Visibility.UNEXPLORED:
+            tiles.append(settlement.tile)
+    for faction: Dictionary in state.factions.values():
+        for army: Dictionary in faction.armies.values():
+            if army != selected_army and army.tile != selected_army.tile and state.tile_visibility(state.player, army.tile) == Visibility.VISIBLE:
+                tiles.append(army.tile)
+    var near := area.grow(FAR_MARKER * 0.8)
+    return tiles.any(func(tile: Vector2i) -> bool: return near.has_point(_tile_center(tile, origin, cell_size)))
+
+## Whether a square shows an army, a site, a gate, loot, another mark, or a part of the planned route or battle.
+func _shows_something(tile: Vector2i) -> bool:
+    if tile in [unreachable_tile, state.revealed_burial_tile(state.player), state.known_forge_tile(state.player)] or tile in combat_preview.get("path", []) or not _forecast_at(tile).is_empty() \
+            or preview.get("steps", []).any(func(step: Dictionary) -> bool: return step.tile == tile):
+        return true
+    if state.tile_visibility(state.player, tile) != Visibility.VISIBLE:
+        return false
+    return state.locations.has(tile) or state.artifact_bags.has(tile) or not state.settlement_at(tile).is_empty() \
+        or state.fallen_heroes.values().any(func(fallen: Dictionary) -> bool: return fallen.tile == tile) \
+        or state.known_towers(state.player).has(tile) \
+        or state.factions.keys().any(func(faction: int) -> bool: return state.army_id_at(faction, tile) != 0)
+
+func _draw_selection_pointer() -> void:
+    var pointer := selection_pointer()
+    if pointer.is_empty():
+        return
+    var back := Vector2(0, -pointer.length if pointer.down else pointer.length)
+    var side := Vector2(pointer.length * 0.6, 0)
+    var arrow := PackedVector2Array([pointer.tip, pointer.tip + back - side, pointer.tip + back + side])
+    draw_polyline(arrow + PackedVector2Array([arrow[0], arrow[1]]), SELECTION_INK, maxf(4.0, pointer.length * 0.22), true)
+    draw_colored_polygon(arrow, SELECTION)
 
 func _hero_pip_radius(cell_size: float) -> float:
     return maxf(2.0, cell_size * 0.055)
@@ -1102,7 +1190,7 @@ const MOUNTED_POLE := 0.27
 ## An unframed mounted hero: contact shadow, the painted rider, and a swallow-tailed banner on a lance in the faction
 ## colour. Sized from the tile so it works at every zoom (presentation only).
 func _draw_mounted_hero(art: Texture2D, center: Vector2, radius: float, color: Color, cell_size: float) -> void:
-    var span := maxf(radius * 2.5, cell_size * 0.7)
+    var span := _rider_span(radius, cell_size)
     var cloth := banner_color(color)
     # Owner-coloured ground ring under the rider: the shared art has a painted blue cloak, so ownership must read from
     # live colour around the figure as well as from the pennant.
