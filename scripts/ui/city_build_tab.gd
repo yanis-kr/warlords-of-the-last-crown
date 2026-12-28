@@ -102,8 +102,6 @@ func show_city(state, city: Dictionary) -> void:
         card.title.add_theme_color_override("font_color", CityUi.MUTED if now.id == "locked" else RavenTheme.CREAM)
         card.line.text = now.text
         var troop := CityUi.troop_of(building)
-        if now.id == "built" and city.production.has(troop):
-            card.line.text = tr("Built · %d ready") % city.production[troop].reserve
         var small := (12.0 if tight else 13.0) * points
         card.line.add_theme_font_size_override("font_size", int(small))
         card.line.add_theme_color_override("font_color", CityUi.COLORS[now.id])
@@ -114,3 +112,7 @@ func show_city(state, city: Dictionary) -> void:
             card.footer.add_child(CityUi.label(CityUi.days_text(plan.days), small, CityUi.MUTED))
         card.accessibility_name = "%s · %s" % [building, now.text]
         card.accessibility_description = "" if now.id in ["built", "building"] else tr("%d gold, %s") % [plan.cost, CityUi.days_text(plan.days)]
+        if now.id == "built" and city.production.has(troop):
+            var stock := tr("%d ready") % city.production[troop].reserve
+            card.footer.add_child(CityUi.label(stock, small, RealmUi.TEXT))
+            card.accessibility_description = stock

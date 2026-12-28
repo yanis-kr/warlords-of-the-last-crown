@@ -5691,6 +5691,9 @@ func _test_construction_scene() -> void:
     check(cards.size() == GameState.Construction.BUILDINGS.size() and cards["Barracks"].line.text == "Built"
         and cards["Archery Range"].line.text == "Available" and cards["Stables"].line.text == "Locked",
         "building cards distinguish built, available and prerequisite-locked structures")
+    var stock := "%d ready" % capital.production.spearmen.reserve
+    check(cards["Barracks"].footer.get_child_count() == 1 and cards["Barracks"].footer.get_child(0).text == stock
+        and cards["Barracks"].accessibility_description == stock, "built Barracks shows ready stock separately from status")
     var said := func(building: String) -> String:
         city.building_sheet.open(game, capital, building)
         var lines := PackedStringArray([city.building_sheet.reason.text, city.building_sheet.action.text])
