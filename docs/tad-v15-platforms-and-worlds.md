@@ -272,7 +272,7 @@ On a phone it is nearly as wide as the screen and as tall as its content or the 
 
 **Small windows (0.17.3, #850).** Confirmations, the gain card, the unit card, level-up, rewards, capture, the end-of-turn warning, Army Power, hero ranks, the Crown and dig questions, the rival-turn banner, the hand-over and the ending are night blue with gold headings and at most one gold answer. `RealmUi.window_style()`, `raven_dialog.gd` and `confirm_dialog.gd` hold the look; `small_windows_look_acceptance.gd` checks it.
 
-**Battle and reports (0.17.5, #852).** Attack and offer questions, the battle report, the day report, the Journal, the Watchtower and the story before a campaign use the same pieces. On a phone held sideways the battle report puts title and outcome in one row, all buttons in another, and shows smaller troops, so every button is on the screen. `battle_look_acceptance.gd` checks it.
+**Battle and reports (0.17.5, #852).** Attack and offer questions, the battle report, the day report, the Journal, the Watchtower and the story before a campaign use the same pieces. On a phone held sideways the battle report puts title and outcome in one row, all buttons in another, and shows smaller troops, so every button is on the screen; in the Guided Tutorial it leaves out the battlefield there to make room for the lesson card. `battle_look_acceptance.gd` checks it.
 
 **Exchange (0.17.4, #851).** Exchange, Garrison and Split army use the same pages, plates and item tiles as the hero screen; the light tile variant is gone. A place that takes the chosen thing has a light green frame. `exchange_look_acceptance.gd` checks it.
 

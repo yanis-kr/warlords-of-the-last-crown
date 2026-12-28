@@ -362,6 +362,11 @@ func _sideways() -> bool:
     var room := UiStyle.room(self)
     return room.y <= SHORT and room.x > room.y
 
+## The room between the margins that every screen keeps. Not the report's own size: that still changes while it opens or turns.
+func _wide() -> float:
+    var room := UiStyle.room(self)
+    return room.x - 2.0 * UiStyle.panel_margin(room, 8.0).x - 16.0
+
 func _show_stage() -> void:
     stage.compact = _sideways()
     stage.show_state(names, forces, report.initial, _last_hit, starting_powers(report), kingdoms)
@@ -376,7 +381,8 @@ func _fit_scroll() -> void:
         row.vertical = not sideways
     if stage.compact != sideways and not report.is_empty():
         _show_stage()  # the phone was turned
-    battle_scroll.custom_minimum_size.x = _report_width(UiStyle.room(self).x) if not sideways else size.x - 16.0
+    battle_scroll.custom_minimum_size.x = _wide() if sideways else _report_width(UiStyle.room(self).x)
+    stage.visible = not sideways or below <= 0.0  # the lesson card needs the room; the pages tell the same
     var others: float = _title_row.get_parent().get_combined_minimum_size().y - battle_scroll.custom_minimum_size.y
     battle_scroll.custom_minimum_size.y = clampf(room - others - (32.0 if sideways else SAFE_MARGIN), 110.0 if sideways else clampf(room * 0.32, 110.0, 440.0), 860.0)
 

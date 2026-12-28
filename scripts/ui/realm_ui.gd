@@ -118,6 +118,16 @@ static func style_button(button: Button, primary := false, size := 20) -> void:
     button.add_theme_font_override("font", RavenTheme.body_font(true))
     button.add_theme_font_size_override("font_size", size)
     button.end_bulk_theme_override()
+    if button is OptionButton:
+        _style_menu(button.get_popup())
+
+## The open list of an OptionButton.
+static func _style_menu(menu: PopupMenu) -> void:
+    menu.add_theme_stylebox_override("panel", box(PLATE_DOWN, EDGE))
+    menu.add_theme_stylebox_override("hover", box(PLATE.lightened(0.08), GOLD, 1, 2.0))
+    menu.add_theme_color_override("font_color", TEXT)
+    menu.add_theme_color_override("font_hover_color", GOLD)
+    menu.add_theme_color_override("font_disabled_color", QUIET)
 
 ## For a blue button at the edge of a scrolling list, which would cut off a focus frame around it.
 static func focus_inside(button: Button) -> void:

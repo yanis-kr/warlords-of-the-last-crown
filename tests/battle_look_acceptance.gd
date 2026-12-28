@@ -8,6 +8,9 @@ const Flow = preload("res://tests/realm_flow_acceptance.gd")
 const Round = preload("res://tests/battle_round_acceptance.gd")
 const Forecast = preload("res://scripts/ui/battle_forecast.gd")
 const Artifacts = preload("res://scripts/core/artifacts.gd")
+const Guided = preload("res://tests/guided_ui_acceptance.gd")
+const UiStyle = preload("res://scripts/ui/ui_style.gd")
+const Battle = preload("res://scripts/core/battle.gd")
 const PLACE := Vector2i(4, 4)
 
 static func run(check: Callable, tree: SceneTree, shot := Callable(), sizes := Flow.SIZES) -> void:
@@ -15,10 +18,73 @@ static func run(check: Callable, tree: SceneTree, shot := Callable(), sizes := F
     var canvas := tree.root.content_scale_size
     for window: Vector2i in sizes:
         Exchange._size(tree, window)
+        await _from_the_map(check, tree, window, shot)
         await _walk(check, tree, window, shot)
+    if sizes.has(Vector2i(844, 390)):
+        await _turned(check, tree)
+        await Guided._with_game(tree, Vector2(844, 390), _guided.bind(check, tree, shot))
     tree.root.size = size
     tree.root.content_scale_size = canvas
     await tree.process_frame
+
+## As the game opens it: the map was on the screen a moment ago, so nothing has settled yet.
+static func _from_the_map(check: Callable, tree: SceneTree, window: Vector2i, shot: Callable) -> void:
+    var main = await Exchange._campaign(tree)
+    await Exchange._settle(tree, 8)
+    main.board_and_controls.hide()
+    main._open_battle_report(Round.example().duplicate(true), "Orange Kingdom")
+    main.battle_report.timer.stop()
+    await Windows._see(check, tree, main, "battle-from-map", main.battle_report, window, shot)
+    main.free()
+
+static func _turned(check: Callable, tree: SceneTree) -> void:
+    Exchange._size(tree, Vector2i(390, 844))
+    var main = await Exchange._campaign(tree)
+    var result: Dictionary = Round.example().duplicate(true)
+    for side in 2:
+        for troop: String in Battle.TROOPS:
+            if not result.initial[side].troops.has(troop):
+                result.initial[side].troops[troop] = 5
+    result.attacker_power = 1234
+    result.defender_power = 987
+    main.board_and_controls.hide()
+    main._open_battle_report(result, "Orange Kingdom")
+    main.battle_report._skip()
+    await Exchange._settle(tree, 8)
+    for window: Vector2i in [Vector2i(844, 390), Vector2i(667, 375), Vector2i(390, 844)]:
+        Exchange._size(tree, window)
+        await Exchange._settle(tree, 8)
+        await Windows._see(check, tree, main, "battle-turned", main.battle_report, window, Callable())
+        check.call(_crowded(main.battle_report.stage).is_empty(), "six kinds of troops stand side by side after turning to %s" % window)
+    main.free()
+
+## The lesson card stays on the screen under the battle report of the Guided Tutorial.
+static func _guided(main: Node, check: Callable, tree: SceneTree, shot: Callable) -> void:
+    for tap in 100:
+        await Guided._settle(main, tree)
+        if main.battle_report.visible:
+            break
+        main.guided_bar.continue_button.pressed.emit()
+    main.battle_report._skip()
+    await Guided._settle(main, tree)
+    await Exchange._settle(tree, 8)
+    if shot.is_valid():
+        await shot.call("battle-guided-844x390")
+    var room: Rect2 = main.get_viewport_rect().grow(0.5)
+    check.call(main.battle_report.visible and room.encloses(main.battle_report.done.get_global_rect()) and room.encloses(main.guided_bar.get_global_rect())
+        and main.battle_report.done.get_global_rect().end.y <= main.guided_bar.get_global_rect().position.y + 0.5,
+        "the battle report and the lesson card share a sideways phone: %s %s" % [main.battle_report.done.get_global_rect(), main.guided_bar.get_global_rect()])
+
+static func _crowded(stage: Control) -> Array:
+    var crowded := []
+    for side in 2:
+        var last := Rect2()
+        for tile: Control in stage.side_columns[side].find_children("*", "Button", true, false):
+            var area := tile.get_global_rect()
+            if last.grow(-0.5).intersects(area) or not stage.get_global_rect().grow(0.5).encloses(area):
+                crowded.append(area)
+            last = area
+    return crowded
 
 static func _walk(check: Callable, tree: SceneTree, window: Vector2i, shot: Callable) -> void:
     var main = await Exchange._campaign(tree)
@@ -57,14 +123,7 @@ static func _walk(check: Callable, tree: SceneTree, window: Vector2i, shot: Call
     battle._advance()
     battle.timer.stop()
     await see.call("battle-round", battle)
-    var crowded := []
-    for side in 2:
-        var last := -INF
-        for tile: Control in battle.stage.side_columns[side].find_children("*", "Button", true, false):
-            var area := tile.get_global_rect()
-            if area.position.x < last - 0.5 or not battle.stage.get_global_rect().grow(0.5).encloses(area):
-                crowded.append(area)
-            last = area.end.x
+    var crowded := _crowded(battle.stage)
     check.call(crowded.is_empty(), "the troops of a battle stand side by side at %s: %s" % [window, crowded])
     battle.double_button.button_pressed = true
     check.call(battle.double_button.get_theme_stylebox("pressed").bg_color == RealmUi.GOLD_FILL, "2x is gold while it is on at %s" % window)
@@ -94,6 +153,10 @@ static func _walk(check: Callable, tree: SceneTree, window: Vector2i, shot: Call
     journal.open([], 1)
     await see.call("journal-empty", journal)
     journal.hide()
+
+    main.kingdom_overview.open(main.state, 1)
+    await see.call("histories", main.kingdom_overview)
+    main.kingdom_overview.hide()
 
     main.watchtower_shell.show()
     main.watchtower_panel.present({"used": 4, "free": 33, "maximum": 37, "stationed": {"archers": 2}, "available": {"spearmen": 8, "dragons": 1},

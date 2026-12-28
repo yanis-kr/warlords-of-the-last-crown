@@ -3,6 +3,7 @@ extends RefCounted
 ## The small windows over the map and the hero screen wear the look of the management screens (#850): no wood, parchment
 ## or brass plate, everything on the screen and large enough to touch, and text that can be read on its plate.
 ## `shot` can save a picture of every window.
+const StackTile = preload("res://scripts/ui/stack_tile.gd")
 const GameState = preload("res://scripts/core/game_state.gd")
 const Gains = preload("res://tests/gains_acceptance.gd")
 const Flow = preload("res://tests/realm_flow_acceptance.gd")
@@ -186,7 +187,9 @@ static func _see(check: Callable, tree: SceneTree, main: Control, name: String, 
         elif area.position.x < room.position.x or area.end.x > room.end.x or part is Button and not room.encloses(area) and not _scrolls(part):
             outside.append([part.name, area])
         if part is Button and part.mouse_filter == Control.MOUSE_FILTER_IGNORE:
-            pass  # a picture with words, not something to press
+            # A picture with words, not something to press. A troop tile draws its own words.
+            if not part is StackTile and not part.text.is_empty() and _contrast(part.get_theme_color("font_color"), _ground(part)) < 4.5:
+                weak.append([part.name, part.text])
         elif part is Button:
             # Seven places in a row are narrower than 44 points on the smallest phone, but always that tall (SlotRow).
             if area.size.y < touch or area.size.x < touch * (0.88 if part.get_parent() is SlotRow and window.x <= 320 else 1.0):
