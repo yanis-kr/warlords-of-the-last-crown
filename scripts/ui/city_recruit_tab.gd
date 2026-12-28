@@ -51,10 +51,10 @@ class ArmyBox extends Button:
         column.name = "Column"
         column.mouse_filter = Control.MOUSE_FILTER_IGNORE
         margin.add_child(column)
-        title = CityUi.label("", 14, RavenTheme.CREAM, true)
+        title = CityUi.label("", 14, RealmUi.TEXT, true)
         title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
         title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-        place = CityUi.label("", 14, RavenTheme.CREAM, true)
+        place = CityUi.label("", 14, RealmUi.TEXT, true)
         var head := HBoxContainer.new()
         head.mouse_filter = Control.MOUSE_FILTER_IGNORE
         column.add_child(head)
@@ -130,13 +130,13 @@ func _ready() -> void:
     box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     box.alignment = BoxContainer.ALIGNMENT_CENTER
     footer_box.add_child(box)
-    note = CityUi.label("", 13, RavenTheme.BRASS_LIGHT)
+    note = CityUi.label("", 13, RealmUi.GOLD)
     note.name = "RecruitNote"
     note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     box.add_child(note)
     var sums := HBoxContainer.new()
     box.add_child(sums)
-    totals = CityUi.label("", 16, RavenTheme.CREAM, true)
+    totals = CityUi.label("", 16, RealmUi.TEXT, true)
     totals.name = "RecruitTotals"
     totals.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     sums.add_child(totals)
@@ -180,15 +180,15 @@ func _build_row(troop: String) -> Row:
     row.info.mouse_filter = Control.MOUSE_FILTER_PASS
     row.info.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     row.portrait.add_child(row.info)
-    var badge := CityUi.label(tr("Info"), 12, RavenTheme.BRASS_LIGHT, true)
+    var badge := CityUi.label(tr("Info"), 12, RealmUi.GOLD, true)
     badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    badge.add_theme_stylebox_override("normal", CityUi.box(RavenTheme.NAVY_DEEP, RavenTheme.BRASS, 1, 3, 1))
+    badge.add_theme_stylebox_override("normal", CityUi.box(RealmUi.PAGE, RealmUi.GOLD, 1, 3, 1))
     row.info.add_child(badge)
     badge.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE, Control.PRESET_MODE_MINSIZE)
-    row.details = CityUi.label("", 14, RavenTheme.PARCHMENT_DARK)
+    row.details = CityUi.label("", 14, RealmUi.TEXT)
     row.details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    row.details.add_theme_stylebox_override("normal", CityUi.box(RavenTheme.NAVY_DEEP, RavenTheme.BRASS_DARK, 1, 6, 6))
+    row.details.add_theme_stylebox_override("normal", CityUi.box(RealmUi.PAGE, RealmUi.EDGE, 1, 6, 6))
     row.details.hide()
     add_child(row.details)
     row.info.toggled.connect(func(expanded: bool) -> void:
@@ -200,7 +200,7 @@ func _build_row(troop: String) -> Row:
     column.alignment = BoxContainer.ALIGNMENT_CENTER
     column.add_theme_constant_override("separation", 1)
     head.add_child(column)
-    row.title = CityUi.label("", 15, RavenTheme.CREAM, true)
+    row.title = CityUi.label("", 15, RealmUi.TEXT, true)
     row.title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS  # a long name never widens the page
     column.add_child(row.title)
     row.cost = HBoxContainer.new()
@@ -212,17 +212,17 @@ func _build_row(troop: String) -> Row:
     column.add_child(last)
     row.size_icon = HeroIcon.make("leadership", 12)
     last.add_child(row.size_icon)
-    row.size_label = CityUi.label(str(Movement.TROOPS[troop].leadership), 12, RavenTheme.CREAM, true)
+    row.size_label = CityUi.label(str(Movement.TROOPS[troop].leadership), 12, RealmUi.TEXT, true)
     row.size_label.name = "Size_" + troop
     row.size_label.accessibility_name = size_words(troop)
     last.add_child(row.size_label)
-    row.supply = CityUi.label("", 12, CityUi.MUTED)
+    row.supply = CityUi.label("", 12, RealmUi.QUIET)
     last.add_child(row.supply)
     row.controls = HBoxContainer.new()
     row.controls.size_flags_vertical = Control.SIZE_SHRINK_CENTER
     line.add_child(row.controls)
     row.minus = _control(row.controls, "−", "Less" + troop, func() -> void: _tapped(troop, -1))
-    row.count = CityUi.label("0", 18, RavenTheme.CREAM, true)
+    row.count = CityUi.label("0", 18, RealmUi.TEXT, true)
     row.count.name = "Count_" + troop
     row.count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     row.controls.add_child(row.count)
@@ -409,8 +409,8 @@ func _show_row(row: Row, troop: String, site: Dictionary, occupied: bool, points
     var chosen := int(quantities.get(troop, 0))
     var focused := focus_troop == troop
     var tight := CityUi.compact(self)
-    row.add_theme_stylebox_override("panel", CityUi.box(Color("4a3413") if chosen > 0 else (Color("33261a") if built else Color("1c1a19")),
-        RavenTheme.BRASS_LIGHT if chosen > 0 or focused else (RavenTheme.BRASS_DARK if built else Color("4b4a4e")), int((3 if focused or chosen > 0 else 2) * points), int(8 * points), (1.5 if tight else 3.0) * points))
+    row.add_theme_stylebox_override("panel", CityUi.box(RealmUi.PLATE if chosen > 0 else (RealmUi.PLATE_DOWN if built else RealmUi.PAGE),
+        RealmUi.GOLD if chosen > 0 or focused else RealmUi.EDGE, int((3 if focused or chosen > 0 else 2) * points), int(8 * points), (1.5 if tight else 3.0) * points))
     row.custom_minimum_size.y = (47 if tight else 52) * points
     row.title.get_parent().add_theme_constant_override("separation", int(-2 * points) if tight else 1)
     var line_box: BoxContainer = row.get_child(0)
@@ -433,20 +433,20 @@ func _show_row(row: Row, troop: String, site: Dictionary, occupied: bool, points
     row.plus.accessibility_description = size_words(troop)
     row.most.accessibility_name = tr("Max %s") % row.title.text
     row.title.add_theme_font_size_override("font_size", int((14 if slim else 15) * points))
-    row.title.add_theme_color_override("font_color", RavenTheme.CREAM if built else CityUi.MUTED)
+    row.title.add_theme_color_override("font_color", RealmUi.TEXT if built else RealmUi.QUIET)
     CityUi.clear(row.cost)
     row.cost.add_theme_constant_override("separation", int(7 * points))
     row.cost.add_child(CityUi.price(made.price, 13 * points))
     if built:
-        row.cost.add_child(CityUi.label(tr("%d ready") % reserve if reserve > 0 else tr("None ready"), 13 * points, CityUi.GOOD if reserve > 0 else CityUi.SHORT, true))
+        row.cost.add_child(CityUi.label(tr("%d ready") % reserve if reserve > 0 else tr("None ready"), 13 * points, RealmUi.GOOD if reserve > 0 else RealmUi.BAD, true))
     else:
-        row.cost.add_child(CityUi.label(tr("Needs %s") % made.building, 13 * points, CityUi.MUTED))
+        row.cost.add_child(CityUi.label(tr("Needs %s") % made.building, 13 * points, RealmUi.QUIET))
     row.supply.visible = built
     row.supply.get_parent().add_theme_constant_override("separation", int(3 * points))
     row.size_icon.custom_minimum_size = Vector2(12, 12) * points
     row.size_label.add_theme_font_size_override("font_size", int(12 * points))
     row.supply.add_theme_font_size_override("font_size", int(12 * points))
-    row.supply.add_theme_color_override("font_color", RavenTheme.PARCHMENT_DARK)
+    row.supply.add_theme_color_override("font_color", RealmUi.TEXT)
     var left := int(stock.get("days_remaining", 0))
     if occupied:
         row.supply.text = tr("Paused")
@@ -460,7 +460,10 @@ func _show_row(row: Row, troop: String, site: Dictionary, occupied: bool, points
     row.count.custom_minimum_size.x = (21 if slim else 25) * points
     row.count.add_theme_font_size_override("font_size", int(18 * points))
     for button: Button in [row.minus, row.plus, row.most]:
-        RavenTheme.apply_wood_button(button, int((14 if button == row.most else 22) * points))
+        RealmUi.style_button(button, false, int((14 if button == row.most else 22) * points))
+        for style: String in ["normal", "hover", "pressed", "disabled", "focus"]:
+            button.get_theme_stylebox(style).set_content_margin_all(2 * points)
+        button.get_theme_stylebox("focus").set_expand_margin_all(2)
         button.custom_minimum_size = Vector2(44, 44) * points
     row.minus.disabled = chosen <= 0
     # The engine's limit for the whole order, so a button is live exactly when a tap would add a troop.
@@ -470,7 +473,7 @@ func _show_row(row: Row, troop: String, site: Dictionary, occupied: bool, points
     row.visit.visible = not built
     row.visit.text = tr("View")
     row.visit.accessibility_name = tr("View %s") % made.building
-    RavenTheme.apply_wood_button(row.visit, int(14 * points))
+    RealmUi.style_button(row.visit, false, int(14 * points))
     row.visit.custom_minimum_size = Vector2(64, 44) * points
 
 func _details(troop: String) -> String:
@@ -499,7 +502,7 @@ func _details(troop: String) -> String:
     return "\n".join(lines)
 
 func _show_footer(site: Dictionary, here: Array[int], occupied: bool, points: float) -> void:
-    footer.add_theme_stylebox_override("panel", CityUi.box(RavenTheme.NAVY_DEEP, RavenTheme.BRASS, 2, int(8 * points), 7 * points))
+    footer.add_theme_stylebox_override("panel", CityUi.box(RealmUi.PAGE, RealmUi.GOLD, 2, int(8 * points), 7 * points))
     footer_box.vertical = not CityUi.shallow(self)
     footer_box.add_theme_constant_override("separation", int((10 if not footer_box.vertical else (3 if CityUi.compact(self) else 5)) * points))
     sides.size_flags_stretch_ratio = 1.0 if footer_box.vertical else 1.4
@@ -532,8 +535,8 @@ func _show_footer(site: Dictionary, here: Array[int], occupied: bool, points: fl
     note.add_theme_font_size_override("font_size", int(13 * points))
     note.text = _message if not _message.is_empty() else _advice(site, occupied)
     note.visible = not note.text.is_empty()
-    RavenTheme.apply_wood_button(select_button, int(16 * points))
-    RavenTheme.apply_brass_button(recruit_button, int(17 * points))
+    RealmUi.style_button(select_button, false, int(16 * points))
+    RealmUi.style_button(recruit_button, true, int(17 * points))
     select_button.text = tr("Clear") if _all_selected() else tr("Select all")
     select_button.disabled = count == 0 and not preview.lines.any(func(line: Dictionary) -> bool: return line.maximum > 0)
     recruit_button.text = tr("Choose troops") if count == 0 else tr("Recruit %d · %d gold") % [count, int(preview.total_cost)]
@@ -542,7 +545,7 @@ func _show_footer(site: Dictionary, here: Array[int], occupied: bool, points: fl
         button.custom_minimum_size.y = 48 * points
 
 func _show_side(side: ArmyBox, title: String, place: String, room_name: String, part: Dictionary, idle: String, over: String, points: float) -> void:
-    var skin := CityUi.box(Color("1c2740"), RavenTheme.BRASS_LIGHT if part.cost > 0 else RavenTheme.BRASS_DARK, int(2 * points), int(8 * points), 0)
+    var skin := CityUi.box(RealmUi.PLATE, RealmUi.GOLD if part.cost > 0 else RealmUi.EDGE, int(2 * points), int(8 * points), 0)
     for style: String in ["normal", "hover", "pressed", "disabled"]:
         side.add_theme_stylebox_override(style, skin)
     side.get_node("Margin").custom_minimum_size.y = 44 * points
@@ -569,7 +572,7 @@ func _show_side(side: ArmyBox, title: String, place: String, room_name: String, 
     side.room.add_theme_font_size_override("font_size", int(13 * points))
     side.crown.custom_minimum_size = Vector2(13, 13) * points
     side.crown.get_parent().add_theme_constant_override("separation", int(3 * points))
-    side.room.add_theme_color_override("font_color", CityUi.SHORT if part.capacity_after > part.capacity else (RavenTheme.BRASS_LIGHT if full else RavenTheme.PARCHMENT_DARK))
+    side.room.add_theme_color_override("font_color", RealmUi.BAD if part.capacity_after > part.capacity else (RealmUi.GOLD if full else RealmUi.TEXT))
     CityUi.clear(side.troops)
     side.troops.add_theme_constant_override("h_separation", int(5 * points))
     side.troops.add_theme_constant_override("v_separation", 0)
@@ -583,11 +586,11 @@ func _show_side(side: ArmyBox, title: String, place: String, room_name: String, 
         pair.mouse_filter = Control.MOUSE_FILTER_IGNORE
         pair.add_theme_constant_override("separation", int(2 * points))
         pair.add_child(CityUi.picture(rows[troop].portrait.texture, 17 * points, 17 * points))
-        pair.add_child(CityUi.label(str(joining), 13 * points, RavenTheme.CREAM, true))
+        pair.add_child(CityUi.label(str(joining), 13 * points, RealmUi.TEXT, true))
         side.troops.add_child(pair)
     if spoken.is_empty():
         var words := over if part.capacity_after > part.capacity else (tr("Full") if full else idle)
-        side.troops.add_child(CityUi.label(words, 12 * points, CityUi.MUTED))
+        side.troops.add_child(CityUi.label(words, 12 * points, RealmUi.QUIET))
         spoken.append(words)
     side.accessibility_name = "%s. %s %s. %s" % [(title + " " + place).strip_edges(), room_name, numbers, ", ".join(spoken)]
 
