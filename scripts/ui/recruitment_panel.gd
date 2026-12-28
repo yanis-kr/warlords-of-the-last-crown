@@ -112,29 +112,25 @@ func _ready() -> void:
 ## Sizes in points, as on the city's Recruit tab.
 func _style() -> void:
     var points := CityUi.unit(self)
+    shell.use_realm_style()
     RavenTheme.title_label(shell.heading, int(25 * points))
     box.add_theme_constant_override("separation", int(8 * points))
-    card.add_theme_stylebox_override("panel", CityUi.box(RavenTheme.NAVY, RavenTheme.BRASS_DARK, 2, 8, 8 * points))
+    card.add_theme_stylebox_override("panel", CityUi.box(RealmUi.PLATE, RealmUi.EDGE, 2, 8, 8 * points))
     troop_portrait.custom_minimum_size = Vector2.ONE * (64 if CityUi.narrow(self) else 84) * points
     size_icon.custom_minimum_size = Vector2.ONE * 16 * points
     for label: Label in [summary, troop_size, capacity]:
         label.add_theme_font_size_override("font_size", int(15 * points))
-        label.add_theme_color_override("font_color", RavenTheme.CREAM)
-    for note: Array in [[restrictions, CityUi.SHORT], [feedback, CityUi.GOOD], [quantity.heading, RavenTheme.BRASS_LIGHT]]:
+        label.add_theme_color_override("font_color", RealmUi.TEXT)
+    for note: Array in [[restrictions, RealmUi.BAD], [feedback, RealmUi.GOOD], [quantity.heading, RealmUi.GOLD]]:
         note[0].add_theme_font_override("font", RavenTheme.body_font(true))
         note[0].add_theme_font_size_override("font_size", int(15 * points))
         note[0].add_theme_color_override("font_color", note[1])
     for button: Button in [quantity.minus, quantity.plus, quantity.preset_one, quantity.preset_half, quantity.preset_all, done]:
-        RavenTheme.apply_wood_button(button, int(16 * points))
+        RealmUi.style_button(button, false, int(16 * points))
     maximum.add_theme_font_size_override("font_size", int(15 * points))
-    RavenTheme.apply_brass_button(to_army, int(17 * points))
-    var chosen := CityUi.box(RavenTheme.PARCHMENT, RavenTheme.BRASS, 3, 8, 4)
+    RealmUi.style_button(to_army, true, int(17 * points))
     for choice: Button in troop_option.get_children():
-        RavenTheme.apply_wood_button(choice, int(16 * points))
-        choice.add_theme_stylebox_override("pressed", chosen)
-        choice.add_theme_stylebox_override("hover_pressed", chosen)
-        for color_name: String in ["font_pressed_color", "font_hover_pressed_color"]:
-            choice.add_theme_color_override(color_name, RavenTheme.INK)
+        RealmUi.style_button(choice, false, int(16 * points))
 
 func open(game_state, recruitment_tile: Vector2i, site_name: String) -> void:
     state = game_state
@@ -251,7 +247,7 @@ func _buy() -> void:
     if maximum.button_pressed:
         count = state.recruitment_limit(state.player, tile, troop, true)
     var hired: bool = state.recruit_troops(state.player, tile, troop, count, true)
-    feedback.add_theme_color_override("font_color", CityUi.GOOD if hired else CityUi.SHORT)
+    feedback.add_theme_color_override("font_color", RealmUi.GOOD if hired else RealmUi.BAD)
     if hired:
         feedback.text = tr("%d %s recruited.") % [count, CityUi.counted(SettlementSummary.troop_name(troop, civilization), count)]
         purchase_completed.emit()
