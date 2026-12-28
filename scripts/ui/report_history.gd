@@ -61,16 +61,16 @@ func _marker_legend() -> Control:
         row.add_child(label)
     return row
 
-## Text on its own strip of parchment.
-static func parchment(label: Label, points: float) -> void:
-    label.add_theme_stylebox_override("normal", RavenTheme.page_style())
-    label.add_theme_color_override("font_color", RavenTheme.INK)
+## Text on its own plate.
+static func _plate(label: Label, points: float) -> void:
+    label.add_theme_stylebox_override("normal", RealmUi.box(RealmUi.PLATE, RealmUi.EDGE, 1, 12.0))
+    label.add_theme_color_override("font_color", RealmUi.TEXT)
     label.add_theme_font_size_override("font_size", int(15 * points))
 
 func open(records: Array, viewer: int, settlement_names := {}, faction_names := {}) -> void:
     var points := CityUi.unit(self)
-    RavenTheme.title_label(title, int(27 * points))
-    RavenTheme.apply_brass_button(done, int(18 * points))
+    RealmUi.style_title(title, int(27 * points))
+    RealmUi.style_button(done, true, int(18 * points))
     CityUi.readable(legend, points)
     for child: Node in entries.get_children():
         entries.remove_child(child)
@@ -78,7 +78,7 @@ func open(records: Array, viewer: int, settlement_names := {}, faction_names := 
     if records.is_empty():
         var empty := Label.new()
         empty.text = "No messages yet."
-        parchment(empty, points)
+        _plate(empty, points)
         entries.add_child(empty)
     else:
         # The engine supplies oldest first; present newest first without mutating it.
@@ -88,7 +88,7 @@ func open(records: Array, viewer: int, settlement_names := {}, faction_names := 
             label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
             label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
             label.text = describe(record, viewer, settlement_names)
-            parchment(label, points)
+            _plate(label, points)
             entries.add_child(label)
             var payload: Dictionary = record.get("payload", {})
             if record.get("kind") == "daily":
@@ -103,7 +103,7 @@ func open(records: Array, viewer: int, settlement_names := {}, faction_names := 
                 details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
                 details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
                 details.text = describe_rounds(payload)
-                parchment(details, points)
+                _plate(details, points)
                 details.hide()
                 var toggle := Button.new()
                 toggle.text = "Show battle rounds"
@@ -112,7 +112,8 @@ func open(records: Array, viewer: int, settlement_names := {}, faction_names := 
                     payload.get("day", 0), payload.get("tile", Vector2i.ZERO).x + 1, payload.get("tile", Vector2i.ZERO).y + 1]
                 toggle.custom_minimum_size.y = 48
                 UiStyle.keep_touch_height(toggle, 44.0)
-                RavenTheme.apply_wood_button(toggle, int(15 * points))
+                RealmUi.style_button(toggle, false, int(15 * points))
+                RealmUi.focus_inside(toggle)
                 toggle.pressed.connect(func() -> void:
                     details.visible = not details.visible
                     toggle.text = "Hide battle rounds" if details.visible else "Show battle rounds"

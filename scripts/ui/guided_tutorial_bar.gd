@@ -6,10 +6,6 @@ signal continue_pressed
 signal restart_pressed
 signal exit_pressed
 
-const FRAME_FILL := Color("1c2b3f")
-const FRAME_EDGE := Color("8d7a4a")
-const TITLE_COLOR := Color("e9c46a")
-
 var progress_label: Label
 var prompt_label: Label
 var result_label: Label
@@ -17,21 +13,17 @@ var continue_button: Button
 var restart_button: Button
 var exit_button: Button
 var _shown := []
-var _frame := StyleBoxFlat.new()
+var _frame := RealmUi.window_style()
 
 func _init() -> void:
     name = "GuidedTutorialBar"
-    _frame.bg_color = FRAME_FILL
-    _frame.border_color = FRAME_EDGE
-    _frame.set_border_width_all(2)
-    _frame.set_corner_radius_all(10)
     var inner := VBoxContainer.new()
     inner.add_theme_constant_override("separation", 6)
     add_child(inner)
     var head := HBoxContainer.new()
     head.add_theme_constant_override("separation", 8)
     inner.add_child(head)
-    progress_label = _label("GuidedProgress", head, TITLE_COLOR)
+    progress_label = _label("GuidedProgress", head, RealmUi.GOLD)
     progress_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
     restart_button = _button(head, tr("Restart"), "GuidedRestart", restart_pressed)
     restart_button.accessibility_name = tr("Restart tutorial")
@@ -42,8 +34,8 @@ func _init() -> void:
     words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     words.alignment = BoxContainer.ALIGNMENT_CENTER
     body.add_child(words)
-    result_label = _label("GuidedResult", words, Color("a8d5a2"))
-    prompt_label = _label("GuidedPrompt", words, Color("f1ead8"))
+    result_label = _label("GuidedResult", words, RealmUi.GOOD)
+    prompt_label = _label("GuidedPrompt", words, RealmUi.TEXT)
     continue_button = _button(body, tr("Next"), "GuidedContinue", continue_pressed)
     continue_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
     exit_button = _button(body, "", "GuidedExit", exit_pressed)
@@ -51,9 +43,9 @@ func _init() -> void:
     exit_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
     exit_button.accessibility_name = tr("Exit tutorial")
     exit_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-    UiStyle.gold_button(continue_button)
-    UiStyle.steel_button(restart_button)
-    UiStyle.steel_button(exit_button)
+    RealmUi.style_button(continue_button, true)
+    RealmUi.style_button(restart_button)
+    RealmUi.style_button(exit_button)
     resized.connect(_fit)
     visibility_changed.connect(_fit)
 

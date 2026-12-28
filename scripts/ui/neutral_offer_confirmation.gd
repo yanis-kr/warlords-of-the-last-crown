@@ -25,12 +25,12 @@ func _ready() -> void:
     var shell := ResponsiveShell.new()
     add_child(shell)
     heading = shell.heading
-    RavenTheme.title_label(heading, 40)
+    shell.use_realm_style()
     scroll = shell.content
     var page := PanelContainer.new()
     page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     page.mouse_filter = Control.MOUSE_FILTER_PASS  # a finger drag on the page scrolls it
-    page.add_theme_stylebox_override("panel", RavenTheme.page_style())
+    page.add_theme_stylebox_override("panel", RealmUi.box(RealmUi.PLATE, RealmUi.EDGE, 1, 12.0))
     scroll.add_child(page)
     var column := VBoxContainer.new()
     column.add_theme_constant_override("separation", 14)
@@ -44,20 +44,20 @@ func _ready() -> void:
     details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     details.add_theme_font_size_override("font_size", 24)
-    details.add_theme_color_override("font_color", RavenTheme.INK)
+    details.add_theme_color_override("font_color", RealmUi.TEXT)
     column.add_child(details)
     cancel_button = Button.new()
     cancel_button.text = tr("Cancel")
-    RavenTheme.apply_wood_button(cancel_button, 24)
+    RealmUi.style_button(cancel_button, false, 24)
     cancel_button.pressed.connect(func() -> void: hide(); canceled.emit())
     shell.add_action(cancel_button)
     attack_button = Button.new()
     attack_button.text = tr("Attack")
-    RavenTheme.apply_wood_button(attack_button, 24)
+    RealmUi.style_button(attack_button, false, 24)
     attack_button.pressed.connect(func() -> void: hide(); attack_requested.emit())
     shell.add_action(attack_button)
     confirm_button = Button.new()
-    RavenTheme.apply_brass_button(confirm_button, 24)
+    RealmUi.style_button(confirm_button, true, 24)
     confirm_button.pressed.connect(func() -> void: hide(); confirmed.emit())
     shell.add_action(confirm_button)
     hide()

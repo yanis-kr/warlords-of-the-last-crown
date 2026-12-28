@@ -1,16 +1,16 @@
 extends RefCounted
 
 ## Drawn pictures for the rows of a battle round (#650). Shapes are filled polygons and circles in a 24-unit square,
-## rendered once at 3x so they stay sharp, in the ink and heraldic colors of the parchment pages.
+## rendered once at 3x so they stay sharp, in colors that stand out on the night-blue plates.
 
 const SIDE := 24.0
 const PIXELS := 72
-const STEEL := Color("4a5a72")
-const GRIP := Color("7a4a1c")
-const SHIELD := Color("1f3a78")
-const LEAF := Color("2f7a3a")
-const FIRE := Color("b9501c")
-const BONE := Color("5b4a3a")
+const STEEL := Color("b4c2d6")
+const GRIP := Color("c08a52")
+const SHIELD := Color("5f92d8")
+const LEAF := Color("6cc07a")
+const FIRE := Color("f08a4a")
+const BONE := Color("d3cbbb")
 
 static var _cache: Dictionary = {}
 
@@ -36,8 +36,8 @@ static func _shapes(kind: String) -> Array:
             return [[FIRE, _poly([12, 1, 14.5, 7.5, 21, 4, 17.5, 10.5, 23, 13, 17, 14.5, 19, 21, 13, 17, 9, 23, 8.5, 16.5, 1, 17, 6, 12, 2, 6, 9, 8])]]
         "losses":
             return [[BONE, Vector2(12, 10), 8.0], [BONE, _poly([7, 14, 17, 14, 16, 21, 8, 21])],
-                [RavenTheme.PARCHMENT, Vector2(8.8, 10.5), 2.2], [RavenTheme.PARCHMENT, Vector2(15.2, 10.5), 2.2],
-                [RavenTheme.PARCHMENT, _poly([12, 13, 13.2, 15.5, 10.8, 15.5])]]
+                [RealmUi.PLATE, Vector2(8.8, 10.5), 2.2], [RealmUi.PLATE, Vector2(15.2, 10.5), 2.2],
+                [RealmUi.PLATE, _poly([12, 13, 13.2, 15.5, 10.8, 15.5])]]
         "left":
             return [[BONE, Vector2(6, 9), 2.8], [BONE, Vector2(18, 9), 2.8], [BONE, _poly([1.5, 20, 3, 13, 9, 13, 10.5, 20])],
                 [BONE, _poly([13.5, 20, 15, 13, 21, 13, 22.5, 20])], [SHIELD, Vector2(12, 6), 3.4],

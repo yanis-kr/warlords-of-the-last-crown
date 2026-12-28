@@ -45,6 +45,8 @@ func _run_tests() -> void:
     await preload("res://tests/menu_look_acceptance.gd").run(check, self)
     await preload("res://tests/small_windows_look_acceptance.gd").run(check, self)
     await preload("res://tests/exchange_look_acceptance.gd").run(check, self)
+    await preload("res://tests/battle_look_acceptance.gd").run(check, self)
+    await preload("res://tests/map_look_acceptance.gd").run(check, self)
     await preload("res://tests/hero_items_acceptance.gd").run(check, self)
     await preload("res://tests/exchange_screen_acceptance.gd").run(check, self)
     await preload("res://tests/garrison_screen_acceptance.gd").run(check, self)
@@ -7716,7 +7718,7 @@ func _test_default_campaign_menu() -> void:
     check(not dialog.visible and instance.state.snapshot() == running and menu.visible, "Cancel keeps the running campaign")
     menu.find_child("StartCampaign", true, false).grab_focus()
     _press_start_menu(instance, "StartCampaign")
-    check(root.gui_get_focus_owner() == dialog.cancel_button and dialog.cancel_button.find_next_valid_focus() == dialog.confirm_button
+    check(root.gui_get_focus_owner() == dialog.confirm_button and dialog.cancel_button.find_next_valid_focus() == dialog.confirm_button
         and dialog.confirm_button.find_next_valid_focus() == dialog.cancel_button, "Tab stays inside the question")
     var escape := InputEventAction.new()
     escape.action = "ui_cancel"

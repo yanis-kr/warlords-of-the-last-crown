@@ -495,6 +495,7 @@ func _ready() -> void:
     tutorial_options.text = tr("Tutorial Options")
     tutorial_options.custom_minimum_size.y = 44
     tutorial_options.pressed.connect(_open_tutorial_options)
+    RealmUi.style_button(tutorial_options, false, 16)
     tutorial_bar.add_child(tutorial_options)
     guided_bar = GuidedTutorialBar.new()
     guided_bar.hide()
@@ -509,10 +510,12 @@ func _ready() -> void:
     status_bar.add_theme_constant_override("separation", 8)
     status_bar.add_theme_constant_override("h_separation", 5)
     status_bar.add_theme_constant_override("v_separation", 4)
-    # The compact medieval toolbar (01-map.png): menu, gold, day and End Turn inside a wood-and-brass frame.
+    # The compact toolbar (01-map.png): menu, gold, day and End Turn on one night-blue plate.
     top_bar = PanelContainer.new()
     top_bar.name = "AdventureTopBar"
-    var top_bar_style: StyleBoxTexture = RavenTheme.toolbar_style()
+    var top_bar_style := RealmUi.box(RealmUi.PAGE.lightened(0.03), RealmUi.EDGE, 1, 4.0)
+    top_bar_style.content_margin_left = 6.0
+    top_bar_style.content_margin_right = 6.0
     top_bar.add_theme_stylebox_override("panel", top_bar_style)
     layout.add_child(top_bar)
     top_bar.add_child(status_bar)
@@ -525,7 +528,7 @@ func _ready() -> void:
     gold_label = Label.new()
     status_bar.add_child(_toolbar_divider("GoldDivider"))
     status_bar.add_child(_hud_icon(HUD_GOLD_ICON, "GoldIcon"))
-    gold_label.add_theme_color_override("font_color", Color("f1d8a1"))
+    gold_label.add_theme_color_override("font_color", RealmUi.GOLD)
     gold_label.add_theme_font_size_override("font_size", _font(17))
     status_bar.add_child(gold_label)
     day_label = Label.new()
@@ -557,8 +560,8 @@ func _ready() -> void:
     status_bar.move_child(player_label, status_bar.get_child_count() - 1)
     status_bar.add_child(_toolbar_divider("EndTurnDivider"))
     status_bar.add_child(end_turn_button)
-    UiStyle.steel_button(actions_button)  # the top bar uses the mockup button language instead of flat default buttons
-    UiStyle.gold_button(end_turn_button)
+    RealmUi.style_button(actions_button)
+    RealmUi.style_button(end_turn_button, true)
     end_turn_button.add_theme_font_size_override("font_size", _font(17))
     board_and_controls = BoxContainer.new()
     board_and_controls.name = "AdventureMapShell"
@@ -598,6 +601,7 @@ func _ready() -> void:
     full_map_button.position = Vector2(8, 8)
     full_map_button.custom_minimum_size = Vector2(88, 44)
     UiStyle.keep_touch_height(full_map_button)
+    RealmUi.style_button(full_map_button, false, 16)
     full_map_button.pressed.connect(_show_full_map)
     board.add_child(full_map_button)
     _build_world_window()
@@ -730,12 +734,12 @@ func _ready() -> void:
         var direction_button := Button.new()
         direction_button.text = DIRECTION_LABELS[index]
         direction_button.accessibility_name = "Move %s" % DIRECTION_NAMES[index].replace("Northwest", "North West").replace("Northeast", "North East").replace("Southwest", "South West").replace("Southeast", "South East")
+        RealmUi.style_button(direction_button, false, 18 if direction != Vector2i.ZERO else 16)
+        direction_button.add_theme_stylebox_override("disabled", RealmUi.box(RealmUi.PLATE_DOWN, Color(RealmUi.EDGE, 0.5)))  # the map does not show through
         if direction != Vector2i.ZERO:
-            # High contrast between legal and illegal steps: a legal direction is a bright brass key with dark ink, an
-            # illegal one a dim recessed wood key, so the shape of the available moves reads at a glance.
-            RavenTheme.apply_brass_button(direction_button, 18)
-            direction_button.add_theme_stylebox_override("disabled", RavenTheme.button_style("wood", "disabled"))
-            direction_button.add_theme_color_override("font_disabled_color", Color("6f6250"))
+            # High contrast between legal and illegal steps: a legal direction has a gold edge and gold words, an illegal
+            # one is dim, so the shape of the available moves reads at a glance. Filled gold stays with End Turn.
+            direction_button.add_theme_stylebox_override("normal", RealmUi.box(RealmUi.PLATE.lightened(0.08), RealmUi.GOLD))
         direction_button.custom_minimum_size = Vector2(48, 48)
         direction_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         direction_button.pressed.connect(_step_direction.bind(direction))
@@ -770,7 +774,7 @@ func _ready() -> void:
     minimize_button.accessibility_name = tr("Minimize the Heroes and Cities lists")
     minimize_button.tooltip_text = minimize_button.accessibility_name
     minimize_button.size_flags_vertical = Control.SIZE_SHRINK_END
-    RavenTheme.apply_wood_button(minimize_button)
+    RealmUi.style_button(minimize_button)
     minimize_button.pressed.connect(_set_lists_minimized.bind(true))
     control_cluster.add_child(minimize_button)
     lists_minimized = _saved_lists_minimized()
@@ -799,14 +803,14 @@ func _ready() -> void:
     dial_toggle.focus_mode = Control.FOCUS_ALL
     dial_toggle.custom_minimum_size = Vector2(48, 48)
     dial_toggle.size_flags_horizontal = Control.SIZE_SHRINK_END
-    RavenTheme.apply_wood_button(dial_toggle)
+    RealmUi.style_button(dial_toggle)
     dial_toggle.pressed.connect(func() -> void: _on_dial_toggled(dial_user_hidden))
     # Shown only while another of the player's armies shares the selected army's square (#599).
     merge_here_button = Button.new()
     merge_here_button.name = "MergeHere"
     merge_here_button.text = "Merge"
     merge_here_button.size_flags_horizontal = Control.SIZE_SHRINK_END
-    RavenTheme.apply_wood_button(merge_here_button)
+    RealmUi.style_button(merge_here_button)
     merge_here_button.pressed.connect(_merge_here)
     merge_here_button.hide()
     # For heroes on one square, or on neighboring squares in contact (#660).
@@ -814,13 +818,13 @@ func _ready() -> void:
     meet_here_button.name = "MeetHere"
     meet_here_button.text = tr("Meet Hero")
     meet_here_button.size_flags_horizontal = Control.SIZE_SHRINK_END
-    RavenTheme.apply_wood_button(meet_here_button)
+    RealmUi.style_button(meet_here_button)
     meet_here_button.pressed.connect(_meet_here)
     meet_here_button.hide()
     loot_here = Button.new()
     loot_here.text = tr("Collect Loot")
     loot_here.custom_minimum_size.y = 44
-    RavenTheme.apply_wood_button(loot_here)
+    RealmUi.style_button(loot_here)
     loot_here.hide()
     loot_here.pressed.connect(func() -> void:
         if state.collect_loot(state.player):
@@ -828,7 +832,7 @@ func _ready() -> void:
     whole_map_button = Button.new()
     whole_map_button.name = "WholeMap"
     whole_map_button.size_flags_horizontal = Control.SIZE_SHRINK_END
-    RavenTheme.apply_wood_button(whole_map_button)
+    RealmUi.style_button(whole_map_button)
     whole_map_button.pressed.connect(_toggle_whole_map)
     whole_map_button.hide()
     var view_row := HBoxContainer.new()
@@ -850,7 +854,7 @@ func _ready() -> void:
         place_button.name = "Place" + action.to_pascal_case()
         place_button.expand_icon = true
         place_button.add_theme_constant_override("icon_max_width", 28)
-        RavenTheme.apply_wood_button(place_button)
+        RealmUi.style_button(place_button)
         place_button.pressed.connect(_use_place.bind(action))
         place_button.hide()
         place_buttons[action] = place_button
@@ -1085,7 +1089,7 @@ func _ready() -> void:
     exchange_panel.presentation_changed.connect(_defer_web_semantics_sync)
     layout.add_child(exchange_panel)
     watchtower_shell = PanelContainer.new()
-    watchtower_shell.add_theme_stylebox_override("panel", RavenTheme.panel_style("wood"))
+    watchtower_shell.add_theme_stylebox_override("panel", RealmUi.page_style())
     watchtower_shell.size_flags_vertical = Control.SIZE_EXPAND_FILL
     watchtower_panel = WatchtowerPanel.new()
     watchtower_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -1603,8 +1607,8 @@ func _apply_hud_scale() -> void:
     end_turn_button.custom_minimum_size.x = _u(98.0)
     player_label.add_theme_font_size_override("font_size", _font(12))
     for scroll: ScrollContainer in [hero_scroll, city_scroll]:
-        RavenTheme.apply_wood_button(scroll.get_meta("up"), _font(11))
-        RavenTheme.apply_wood_button(scroll.get_meta("down"), _font(11))
+        RealmUi.style_button(scroll.get_meta("up"), false, _font(11))
+        RealmUi.style_button(scroll.get_meta("down"), false, _font(11))
         scroll.get_meta("up").add_theme_constant_override("icon_max_width", int(_u(18.0)))
         scroll.get_meta("down").add_theme_constant_override("icon_max_width", int(_u(18.0)))
     if state != null and board != null and state.day > 0:
@@ -1832,9 +1836,9 @@ func _fit_world_window() -> void:
     world_window.offset_bottom = free.y - world_window.get_parent_area_size().y
     var frame: PanelContainer = world_window.frame
     var close: Button = world_window.first_focus
-    frame.add_theme_stylebox_override("panel", CityUi.box(RavenTheme.WOOD_DARK, RavenTheme.BRASS, int(_u(3.0)), int(_u(10.0)), _u(10.0)))
-    RavenTheme.title_label(frame.find_child("WorldTitle", true, false), int(_u(22.0)))
-    RavenTheme.apply_wood_button(close, int(_u(15.0)))
+    frame.add_theme_stylebox_override("panel", RealmUi.window_style(_u(10.0)))
+    RealmUi.style_title(frame.find_child("WorldTitle", true, false), int(_u(22.0)))
+    RealmUi.style_button(close, false, int(_u(15.0)))
     close.custom_minimum_size = Vector2(_u(72.0), _u(44.0))
     var around := Vector2(_u(20.0), _u(20.0 + 44.0 + 4.0))
     var side := minf(minf(free.x - _u(16.0) - around.x, free.y - _u(16.0) - around.y), _u(620.0))
@@ -2156,15 +2160,12 @@ func _refresh_adventure_carousel() -> void:
     _allow_scroll_drag_bubbling(troop_strip)
 
 func _ribbon_style() -> StyleBox:
-    var style: StyleBoxTexture = RavenTheme.panel_style("navy").duplicate()
-    style.set_content_margin_all(4.0)
-    style.content_margin_right = 9.0  # the sixth slot clears the brass frame
+    var style := RealmUi.box(RealmUi.PAGE.lightened(0.03), RealmUi.EDGE, 1, 4.0)
+    style.content_margin_right = 9.0  # as much room as the portrait has on the left
     return style
 
 func _carousel_style() -> StyleBox:
-    var style: StyleBoxTexture = RavenTheme.panel_style("wood").duplicate()
-    style.set_content_margin_all(5.0)
-    return style
+    return RealmUi.box(RealmUi.PAGE.lightened(0.03), RealmUi.EDGE, 1, 5.0)
 
 ## One vertical carousel (01-map.png): a header that doubles as the scroll-up control, up to five portrait cards in
 ## a clipped viewport, and a scroll-down control. Returns {column, up, scroll, items, down}.
@@ -2186,8 +2187,7 @@ func _make_carousel(heading: String, node_name: String) -> Dictionary:
     up.add_theme_constant_override("icon_max_width", int(_u(18.0)))
     up.accessibility_name = "%s, scroll up" % heading
     up.custom_minimum_size = Vector2(card_px + 4.0, _u(46.0))
-    RavenTheme.apply_wood_button(up, _font(11))
-    up.add_theme_color_override("font_disabled_color", RavenTheme.CREAM.darkened(0.15))
+    RealmUi.style_button(up, false, _font(11))
     box.add_child(up)
     var scroll := ScrollContainer.new()
     scroll.name = node_name + "Viewport"
@@ -2217,7 +2217,7 @@ func _make_carousel(heading: String, node_name: String) -> Dictionary:
     down.add_theme_constant_override("icon_max_width", int(_u(18.0)))
     down.accessibility_name = "%s, scroll down" % heading
     down.custom_minimum_size = Vector2(card_px + 4.0, _u(44.0))
-    RavenTheme.apply_wood_button(down, _font(11))
+    RealmUi.style_button(down, false, _font(11))
     box.add_child(down)
     up.pressed.connect(_scroll_carousel.bind(scroll, -1))
     down.pressed.connect(_scroll_carousel.bind(scroll, 1))
@@ -2246,7 +2246,7 @@ func _sync_carousel_arrows(scroll: ScrollContainer) -> void:
 func _fit_ribbons(max_height: float) -> void:
     if hero_scroll == null:
         return
-    var chrome := _u(46.0 + 44.0 + 6.0 + 10.0)  # header, footer, separations and the wood frame
+    var chrome := _u(46.0 + 44.0 + 6.0 + 10.0)  # header, footer, separations and the frame
     for entry: Array in [[hero_column, hero_scroll, hero_items, MAX_HERO_CARDS], [city_column, city_scroll, city_items, MAX_CITY_CARDS]]:
         var column: Control = entry[0]
         var scroll: ScrollContainer = entry[1]
@@ -2477,7 +2477,7 @@ func _make_carousel_chip(node_name: String, label: String, what: String) -> Butt
     _style_card(chip)
     var badge := Label.new()
     badge.name = "ChipCount"
-    badge.add_theme_color_override("font_color", RavenTheme.CREAM)
+    badge.add_theme_color_override("font_color", RealmUi.TEXT)
     badge.add_theme_font_size_override("font_size", _font(11))
     badge.add_theme_stylebox_override("normal", _count_badge_style())
     badge.custom_minimum_size = Vector2.ONE * _u(17.0)
@@ -2650,20 +2650,20 @@ func _reveal_selected_ribbon_cards() -> void:
     _sync_carousel_arrows(hero_scroll)
     _sync_carousel_arrows(city_scroll)
 
-## Skin a portrait card: a brass-bordered recess, with a bright gold border while selected.
+## Skin a portrait card: a blue-edged recess, with a bright gold border while selected.
 func _style_card(button: Button) -> void:
     for style_name: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
         var box := StyleBoxFlat.new()
-        box.bg_color = RavenTheme.NAVY_DEEP
+        box.bg_color = RealmUi.PLATE_DOWN
         box.set_corner_radius_all(3)
         var selected := style_name in ["pressed", "hover_pressed"]
-        box.border_color = Color("f4d27a") if selected else RavenTheme.BRASS_DARK
+        box.border_color = RealmUi.GOLD if selected else RealmUi.EDGE
         box.set_border_width_all(3 if selected else 2)
         box.set_content_margin_all(3.0)
         button.add_theme_stylebox_override(style_name, box)
     var focus := StyleBoxFlat.new()
     focus.draw_center = false
-    focus.border_color = RavenTheme.BRASS_LIGHT
+    focus.border_color = Color.WHITE
     focus.set_border_width_all(2)
     focus.set_corner_radius_all(3)
     button.add_theme_stylebox_override("focus", focus)
@@ -2826,7 +2826,7 @@ func _strip_cell(glyph: String, text: String, fill: Color) -> PanelContainer:
     var cell := PanelContainer.new()
     cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
     cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    var skin := CityUi.box(fill, RavenTheme.BRASS, 1, 2, 0.0)
+    var skin := CityUi.box(fill, RealmUi.EDGE, 1, 2, 0.0)
     cell.add_theme_stylebox_override("panel", skin)
     var pair := HBoxContainer.new()
     pair.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2846,16 +2846,16 @@ func _badge_text(text: String) -> Label:
     label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
     label.mouse_filter = Control.MOUSE_FILTER_IGNORE
     label.add_theme_font_size_override("font_size", _font(11))
-    label.add_theme_color_override("font_color", RavenTheme.CREAM)
-    label.add_theme_color_override("font_outline_color", RavenTheme.NAVY_DEEP)
+    label.add_theme_color_override("font_color", RealmUi.TEXT)
+    label.add_theme_color_override("font_outline_color", RealmUi.PLATE_DOWN)
     label.add_theme_constant_override("outline_size", 5)
     return label
 
-## The round brass-rimmed count shared by troop slots and city cards.
+## The round blue-rimmed count shared by troop slots and city cards.
 func _count_badge_style() -> StyleBoxFlat:
     var badge_box := StyleBoxFlat.new()
-    badge_box.bg_color = Color(RavenTheme.NAVY_DEEP, 0.92)
-    badge_box.border_color = RavenTheme.BRASS
+    badge_box.bg_color = Color(RealmUi.PLATE_DOWN, 0.92)
+    badge_box.border_color = RealmUi.EDGE
     badge_box.set_border_width_all(maxi(1, int(_u(1.0))))
     badge_box.set_corner_radius_all(int(_u(10.0)))
     badge_box.content_margin_left = _u(3.0)
@@ -2987,7 +2987,7 @@ func _refresh_contextual_troop_strip() -> void:
     title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
     title.add_theme_font_size_override("font_size", _font(18))
-    title.add_theme_color_override("font_color", RavenTheme.CREAM)
+    title.add_theme_color_override("font_color", RealmUi.TEXT)
     title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     name_parts.add_child(title)
     if not movement_army.is_empty():
@@ -3000,7 +3000,7 @@ func _refresh_contextual_troop_strip() -> void:
     movement.add_theme_font_size_override("font_size", _font(11 if settlement_selected else 16))
     movement.add_theme_constant_override("line_spacing", -int(_u(2.0)))  # two lines stay inside the fixed heading
     movement.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-    movement.add_theme_color_override("font_color", RavenTheme.BRASS_LIGHT)
+    movement.add_theme_color_override("font_color", RealmUi.GOLD)
     name_parts.add_child(movement)
     var edge_gap := Control.new()  # keeps "8 MP" off the ribbon frame
     edge_gap.custom_minimum_size.x = _u(8.0)
@@ -3048,7 +3048,7 @@ func _add_ribbon_power(parts: HBoxContainer, title: Label, movement_text: String
     label.text = tr("Power %d") % power.total
     label.accessibility_name = tr("Army Power %d") % power.total
     label.add_theme_font_size_override("font_size", _font(14))
-    label.add_theme_color_override("font_color", RavenTheme.CREAM)
+    label.add_theme_color_override("font_color", RealmUi.TEXT)
     var room := size.x - _u(RIBBON_PORTRAIT_CSS) - _u(88.0 if paged else 44.0)
     var needed := 0.0
     for part: Array in [[title.text, 18], [label.text, 14], [movement_text, 16]]:
@@ -3194,9 +3194,9 @@ func _refresh_unit_popup() -> void:
 func _portrait_box(focus: bool) -> StyleBox:
     var box := StyleBoxFlat.new()
     box.set_corner_radius_all(2)
-    box.border_color = RavenTheme.BRASS_LIGHT if focus else RavenTheme.BRASS_DARK
+    box.border_color = Color.WHITE if focus else RealmUi.EDGE
     box.set_border_width_all(2)
-    box.bg_color = RavenTheme.NAVY_DEEP
+    box.bg_color = RealmUi.PLATE_DOWN
     box.draw_center = not focus
     return box
 
@@ -3229,7 +3229,7 @@ func _troop_slot(index: int, stack: Array, civilization: String) -> Control:
         troop_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
         troop_label.clip_text = true
         slot.add_child(troop_label)
-    # Count in a round brass-rimmed badge on the lower-right corner (01-map.png), clear of the portrait's subject.
+    # Count in a round blue-rimmed badge on the lower-right corner (01-map.png), clear of the portrait's subject.
     var badge := PanelContainer.new()
     badge.name = "TroopCountBadge"
     badge.add_theme_stylebox_override("panel", _count_badge_style())
@@ -3246,7 +3246,7 @@ func _troop_slot(index: int, stack: Array, civilization: String) -> Control:
     quantity.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     quantity.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
     quantity.add_theme_font_size_override("font_size", _font(11))
-    quantity.add_theme_color_override("font_color", RavenTheme.CREAM)
+    quantity.add_theme_color_override("font_color", RealmUi.TEXT)
     quantity.mouse_filter = Control.MOUSE_FILTER_IGNORE
     badge.add_child(quantity)
     slot.add_child(badge)
@@ -3259,7 +3259,7 @@ func _troop_slot_frame() -> Panel:
     frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
     frame.show_behind_parent = true
-    frame.add_theme_stylebox_override("panel", RavenTheme.panel_style("slot"))
+    frame.add_theme_stylebox_override("panel", RealmUi.box(RealmUi.PLATE_DOWN, RealmUi.EDGE, 1))
     return frame
 
 func _shared_movement_accessible_text(army: Dictionary) -> String:
@@ -5208,11 +5208,11 @@ func _start_tutorial() -> void:
     _close_reward()
 
 ## Decorative HUD icon beside a text label; never an input surface.
-## A carved brass rule between toolbar sections (01-map.png): menu | gold | day | End Turn. Decorative only.
+## A thin rule between toolbar sections (01-map.png): menu | gold | day | End Turn. Decorative only.
 func _toolbar_divider(divider_name: String) -> ColorRect:
     var rule := ColorRect.new()
     rule.name = divider_name
-    rule.color = Color(RavenTheme.BRASS_DARK, 0.9)
+    rule.color = RealmUi.RULE
     rule.custom_minimum_size = Vector2(2, 26)
     rule.size_flags_vertical = Control.SIZE_SHRINK_CENTER
     rule.mouse_filter = Control.MOUSE_FILTER_IGNORE

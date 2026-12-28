@@ -20,7 +20,7 @@ var retrieving := false
 
 func _ready() -> void:
     var unit := CityUi.unit(self)
-    add_child(CityUi.label(tr("Watchtower"), 22 * unit, RavenTheme.BRASS_LIGHT, true))
+    add_child(CityUi.label(tr("Watchtower"), 22 * unit, RealmUi.GOLD, true))
     capacity.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     capacity.add_theme_font_size_override("font_size", int(15 * unit))
     add_child(capacity)
@@ -31,6 +31,8 @@ func _ready() -> void:
     roster.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     scroll.add_child(roster)
     add_child(picker)
+    for step: Button in picker.find_children("*", "Button", true, false):
+        RealmUi.style_button(step, false, int(16 * unit))
     picker.value_changed.connect(func(_value: float) -> void: presentation_changed.emit())
     var buttons := HBoxContainer.new()
     add_child(buttons)
@@ -38,7 +40,7 @@ func _ready() -> void:
         buttons.add_child(button)
         button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         button.custom_minimum_size.y = 46 * unit
-        RavenTheme.apply_wood_button(button, int(16 * unit))
+        RealmUi.style_button(button, button == action, int(16 * unit))
     back.text = tr("Back")
     back.pressed.connect(closed.emit)
     action.pressed.connect(_submit)
@@ -62,7 +64,7 @@ func present(view: Dictionary, defense: int) -> void:
 
 func _stacks(heading: String, counts: Dictionary, limits: Dictionary, to_army: bool) -> void:
     var unit := CityUi.unit(self)
-    roster.add_child(CityUi.label(heading, 16 * unit, RavenTheme.BRASS_LIGHT, true))
+    roster.add_child(CityUi.label(heading, 16 * unit, RealmUi.GOLD, true))
     var line := HFlowContainer.new()
     roster.add_child(line)
     for troop: String in counts:

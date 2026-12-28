@@ -5,7 +5,7 @@ extends CenterContainer
 
 signal finished
 
-const RavenTheme = preload("res://scripts/ui/raven_theme.gd")
+const UiStyle = preload("res://scripts/ui/ui_style.gd")
 
 # 55 logical units stay at least 44 pixels tall when the 480-unit canvas fills a 390-pixel landscape viewport.
 const CONTROL_MIN_HEIGHT := 55.0
@@ -32,7 +32,7 @@ func _ready() -> void:
     story.name = "IntroductionStory"
     story.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     story.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    story.add_theme_color_override("font_color", RavenTheme.INK)
+    story.add_theme_color_override("font_color", RealmUi.TEXT)
     story.add_theme_color_override("font_shadow_color", Color.TRANSPARENT)
     story.text = "\n\n".join(PARAGRAPHS.map(func(paragraph: String) -> String: return tr(paragraph)))
     layout.add_child(story)
@@ -49,13 +49,15 @@ func open(css_unit: float) -> void:
 
 ## css_unit: canvas px per CSS px. Called again when the window changes.
 func fit(css_unit: float) -> void:
-    var style: StyleBox = RavenTheme.panel_style("parchment").duplicate()
-    style.set_content_margin_all(30.0 * css_unit)
-    _panel.add_theme_stylebox_override("panel", style)
-    story.custom_minimum_size.x = 288.0 * css_unit
+    # A phone held sideways has width to spare and no height; the narrowest one has little of either.
+    var room := UiStyle.room(self)
+    var sideways := room.x > room.y and room.y < 500.0 * css_unit
+    var margin := (16.0 if sideways or room.x < 360.0 * css_unit else 30.0) * css_unit
+    _panel.add_theme_stylebox_override("panel", RealmUi.window_style(margin))
+    story.custom_minimum_size.x = minf((560.0 if sideways else 288.0) * css_unit, room.x - 2.0 * margin - 16.0 * css_unit)
     story.add_theme_font_size_override("font_size", int(18 * css_unit))
-    RavenTheme.apply_brass_button(begin_button, int(20 * css_unit))
-    RavenTheme.apply_wood_button(skip_button, int(18 * css_unit))
+    RealmUi.style_button(begin_button, true, int(20 * css_unit))
+    RealmUi.style_button(skip_button, false, int(18 * css_unit))
     for button: Button in [begin_button, skip_button]:
         button.custom_minimum_size.y = maxf(CONTROL_MIN_HEIGHT, 52.0 * css_unit)
 
