@@ -79,7 +79,7 @@ const PRIMARY_ACTIONS := ["Hire"]
 func _draw() -> void:
     # On a phone the city covers the screen's edges too; on a larger screen it is a panel over the landscape.
     var beside := get_viewport_rect().size.x > UiStyle.PANEL_SIZE.x
-    draw_rect(Rect2(Vector2.ZERO, size) if beside else Rect2(-global_position, get_viewport_rect().size), RavenTheme.WOOD_DARK)
+    draw_rect(Rect2(Vector2.ZERO, size) if beside else Rect2(-global_position, get_viewport_rect().size), RealmUi.PAGE)
 
 func _ready() -> void:
     resized.connect(queue_redraw)
@@ -273,7 +273,7 @@ func _update_info_bar(city: Dictionary) -> void:
     banner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     banner.size_flags_stretch_ratio = 1.6
     RavenTheme.title_label(shell.heading, int(23 * points))
-    RavenTheme.apply_wood_button(back_button, int(15 * points))
+    RealmUi.style_button(back_button, false, int(15 * points))
     # A phone held upright has no room for the word beside the arrows; the accessible name says it.
     var narrow := minf(UiStyle.room(self).x, UiStyle.PANEL_SIZE.x) / points < 480.0 or CityUi.shallow(self)  # its own size is not settled yet when it opens
     back_button.text = "" if narrow else _way_back
@@ -372,7 +372,7 @@ func _show_arrows() -> void:
             continue
         button.accessibility_name = entry[2] % state.settlement_name(state.settlement_at(there))
         button.tooltip_text = button.accessibility_name
-        RavenTheme.apply_wood_button(button, int(15 * points))
+        RealmUi.style_button(button, false, int(15 * points))
         button.custom_minimum_size = Vector2(44, 44) * points
 
 func _refresh() -> void:
@@ -548,9 +548,9 @@ func _show_hire_offer(on_city: bool) -> void:
     hire_offer.custom_minimum_size.y = 44 * scale_unit
     # Brass, like every other main action, only while a hero can really be hired.
     if reason.is_empty():
-        RavenTheme.apply_brass_button(hire_offer, int(16 * scale_unit))
+        RealmUi.style_button(hire_offer, true, int(16 * scale_unit))
     else:
-        RavenTheme.apply_wood_button(hire_offer, int(15 * scale_unit))
+        RealmUi.style_button(hire_offer, false, int(15 * scale_unit))
     var candidate: Dictionary = status.candidates.front()
     var chosen := tavern_view.selected_candidate_id(gate)
     for available: Dictionary in status.candidates:
@@ -625,7 +625,7 @@ func _place_dismiss(tab: int) -> void:
     if dismiss_opportunities.get_parent() != banner.extra:
         dismiss_opportunities.reparent(banner.extra, false)
     var points := CityUi.unit(self)
-    RavenTheme.apply_wood_button(dismiss_opportunities, int(14 * points))
+    RealmUi.style_button(dismiss_opportunities, false, int(14 * points))
     dismiss_opportunities.custom_minimum_size = Vector2(74, 44) * points
     var building: bool = state.settlement_at(gate).has("pending_construction")
     dismiss_opportunities.text = tr("Hide troop\nalert") if building else tr("Hide city\nalerts")

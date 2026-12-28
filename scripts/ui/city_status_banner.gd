@@ -83,7 +83,7 @@ func _describe(state, city: Dictionary, offer_choice: bool) -> void:
     detail.add_theme_font_size_override("font_size", int(13 * points))
     bar.custom_minimum_size.y = 9 * points
     var active := not pending.is_empty()
-    add_theme_stylebox_override("panel", CityUi.box(RavenTheme.NAVY if active else RavenTheme.WOOD_DARK, Color("6fa8e8") if active else RavenTheme.BRASS_DARK, 2, 8, 5 * points))
+    add_theme_stylebox_override("panel", CityUi.box(RealmUi.PLATE if active else RealmUi.PLATE_DOWN, Color("6fa8e8") if active else RavenTheme.BRASS_DARK, 2, 8, 5 * points))
     custom_minimum_size.y = 62 * points
     bar.visible = active
     badge.visible = active
@@ -113,7 +113,7 @@ func _describe(state, city: Dictionary, offer_choice: bool) -> void:
     else:
         detail.text = _nothing_to_start(state, city)
     choose.visible = offer_choice and ready > 0
-    RavenTheme.apply_brass_button(choose, int(15 * points))
+    RealmUi.style_button(choose, true, int(15 * points))
     choose.custom_minimum_size = Vector2(74, 44) * points
 
 func _nothing_to_start(state, city: Dictionary) -> String:

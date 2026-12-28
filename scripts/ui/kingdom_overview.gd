@@ -225,8 +225,8 @@ func _dress(points: float) -> void:
     coin.custom_minimum_size = Vector2.ONE * 20 * points
     details.add_theme_color_override("font_color", RavenTheme.INK)
     details.add_theme_font_size_override("font_size", int(15 * points))
-    var chosen := CityUi.box(RavenTheme.PARCHMENT, RavenTheme.BRASS, 3, 8, 4)
-    var other: StyleBox = RavenTheme.button_style("wood", "normal").duplicate()
+    var chosen := RealmUi.box(RealmUi.GOLD_FILL, RealmUi.GOLD, 2, 4)
+    var other := RealmUi.box(RealmUi.PLATE, RealmUi.EDGE, 2, 4)
     tabs.add_theme_font_override("font", RavenTheme.body_font(true))
     tabs.add_theme_font_size_override("font_size", int(16 * points))
     # The three tabs together fill the row, like City, Build and Recruit.
@@ -581,7 +581,7 @@ func _deeds(body: VBoxContainer, hero: Dictionary, points: float) -> void:
     more.text = tr("Latest deeds only") if all else tr("All %d deeds of %s") % [lines.size(), hero.name]
     more.custom_minimum_size.y = 44 * points
     more.clip_text = true
-    RavenTheme.apply_wood_button(more, int(14 * points))
+    RealmUi.style_button(more, false, int(14 * points))
     more.pressed.connect(func() -> void:
         if all:
             _histories_open.erase(hero.id)

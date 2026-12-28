@@ -1,6 +1,6 @@
 extends HBoxContainer
 
-## City | Build | Recruit. The open tab is raised, parchment and pointed at its content; the count says what waits there.
+## City | Build | Recruit. The open tab is gold and pointed at its content; the count says what waits there.
 signal tab_chosen(tab: int)
 
 const TABS := [[0, "City"], [2, "Build"], [1, "Recruit"]]
@@ -14,7 +14,7 @@ class Tab extends Button:
         if chosen:
             var middle := size.x * 0.5
             draw_colored_polygon(PackedVector2Array([Vector2(middle - 9 * points, size.y - 1), Vector2(middle + 9 * points, size.y - 1),
-                Vector2(middle, size.y + 7 * points)]), RavenTheme.PARCHMENT)
+                Vector2(middle, size.y + 7 * points)]), RealmUi.GOLD_FILL)
 
 var buttons: Dictionary = {}
 
@@ -41,11 +41,5 @@ func show_tabs(current: int, buildable: int, reserve: int) -> void:
         button.accessibility_name = tr(entry[1]) + " tab"
         button.accessibility_description = {2: tr("%d buildings can be started") % buildable, 1: tr("%d troops in reserve") % reserve}.get(entry[0], "")
         button.custom_minimum_size.y = 46 * points
-        RavenTheme.apply_wood_button(button, int(16 * points))
-        if button.chosen:
-            var raised := CityUi.box(RavenTheme.PARCHMENT, RavenTheme.BRASS, 3, 8, 4)
-            for style: String in ["normal", "hover", "pressed"]:
-                button.add_theme_stylebox_override(style, raised)
-            for color_name: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-                button.add_theme_color_override(color_name, RavenTheme.INK)
+        RealmUi.style_button(button, button.chosen, int(16 * points))
         button.queue_redraw()
