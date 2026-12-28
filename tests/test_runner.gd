@@ -5580,6 +5580,9 @@ func _test_recruitment_scene() -> void:
         and panel.troop_portrait.visible and panel.capacity.text.contains("1 more fit")
         and panel.troop_size.is_visible_in_tree() and panel.troop_size.text == "Each takes %d leadership" % size,
         "a neutral site shows its troops, their picture and the army's room")
+    var projected := game.preview_neutral_purchase(1, army.tile, "dragons", 1)
+    check(projected.stack_leadership == size and panel.capacity.text.contains("Army Power %d to %d" % [projected.power_before, projected.power_after]),
+        "the lair shows the engine's power forecast and Dragon leadership")
     panel.quantity.value = 2
     check(panel.summary.text.contains("%d gold total" % (price * 2)) and panel.to_army.disabled
         and panel.restrictions.text == "Army leadership allows 1 more.", "it explains the army's leadership")
@@ -5587,7 +5590,8 @@ func _test_recruitment_scene() -> void:
     check(game.factions[1].gold == price * 3 and not army.troops.has("dragons"), "a refused purchase changes nothing")
     panel.quantity.value = 1
     panel.to_army.pressed.emit()
-    check(army.troops.dragons == 1 and game.factions[1].gold == price * 2 and site.production.dragons.reserve == 2,
+    check(army.troops.dragons == 1 and game.factions[1].gold == price * 2 and site.production.dragons.reserve == 2
+        and GameState.Battle.army_power(army).total == projected.power_after,
         "a purchase updates army, treasury and reserve together")
     army.troops = {"dragons": 1}
     game.factions[1].gold = price - 1
