@@ -9,7 +9,6 @@ const Settlement = preload("res://scripts/core/settlement.gd")
 const CityAlert = preload("res://scripts/ui/city_alert.gd")
 const UnitStats = preload("res://scripts/core/unit_stats.gd")
 const Economy = preload("res://scripts/core/economy.gd")
-const RavenTheme = preload("res://scripts/ui/raven_theme.gd")
 
 static func run(check: Callable, tree: SceneTree) -> void:
 	var previous: Vector2i = tree.root.size
@@ -362,7 +361,7 @@ static func _double_tap_after_slow_frame(check: Callable, instance) -> void:
 		"a second tap right after a slow redraw is a double tap; one after a real pause is not")
 	instance._last_tap_key = ""
 
-## #542: WCAG contrast of the theme's text pairs. Ink on parchment is held to 10:1, every other pair to 4.5:1.
+## #542: WCAG contrast of the look's text pairs. Text on the page is held to 10:1, every other pair to 4.5:1.
 static func _text_contrast(check: Callable) -> void:
 	var luminance := func(color: Color) -> float:
 		var linear := color.srgb_to_linear()
@@ -371,12 +370,11 @@ static func _text_contrast(check: Callable) -> void:
 		var a: float = luminance.call(text) + 0.05
 		var b: float = luminance.call(ground) + 0.05
 		return maxf(a, b) / minf(a, b)
-	check.call(ratio.call(RavenTheme.INK, RavenTheme.PARCHMENT) > 10.0,
-		"ink on parchment exceeds 10:1 (%.1f)" % ratio.call(RavenTheme.INK, RavenTheme.PARCHMENT))
+	check.call(ratio.call(RealmUi.TEXT, RealmUi.PAGE) > 10.0, "text on the page exceeds 10:1 (%.1f)" % ratio.call(RealmUi.TEXT, RealmUi.PAGE))
 	var weak := PackedStringArray()
-	for pair: Array in [["ink on aged parchment", RavenTheme.INK, RavenTheme.PARCHMENT_DARK], ["cream on navy", RavenTheme.CREAM, RavenTheme.NAVY],
-			["brass on navy", RavenTheme.BRASS_LIGHT, RavenTheme.NAVY],
-			["cream on light oak", RavenTheme.CREAM, RavenTheme.WOOD_LIGHT], ["ink on brass", RavenTheme.INK, RavenTheme.BRASS]]:
+	for pair: Array in [["text on the page's top", RealmUi.TEXT, RealmUi.PAGE_TOP], ["text on a plate", RealmUi.TEXT, RealmUi.PLATE],
+			["quiet text on a plate", RealmUi.QUIET, RealmUi.PLATE], ["gold on a plate", RealmUi.GOLD, RealmUi.PLATE],
+			["dark words on gold", RealmUi.ON_GOLD, RealmUi.GOLD_FILL]]:
 		if ratio.call(pair[1], pair[2]) < 4.5:
 			weak.append("%s %.1f" % [pair[0], ratio.call(pair[1], pair[2])])
 	check.call(weak.is_empty(), "every other text pair in the theme exceeds 4.5:1: %s" % ", ".join(weak))

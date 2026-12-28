@@ -223,54 +223,6 @@
       "anchor": "center"
     },
     {
-      "path": "interface/carved-wood.png",
-      "size": [
-        256,
-        384
-      ],
-      "transparent": true,
-      "source": "exec-2006da2b-2c46-4b1d-ab4b-2e5c42fedc5f.png",
-      "source_sha256": "a736a9be827d5fe71f5140e9c87ef72b935548bead45f8258fb324b340de18c4",
-      "method": "Built-in OpenAI ImageGen. Alpha trim at 24, Lanczos resize and transparent padding.",
-      "reference": "01-map",
-      "prompt_summary": "Dark oak and brass panel with knotwork corners, empty center and no rendered text.",
-      "license": "Original AI-generated artwork recorded per TAD section 10.",
-      "anchor": "center",
-      "usage": "Dark oak and brass panel with knotwork corners"
-    },
-    {
-      "path": "interface/parchment.png",
-      "size": [
-        384,
-        256
-      ],
-      "transparent": true,
-      "source": "exec-8318d58c-f9f4-46f9-9de5-ce7bd5fe9ba7.png",
-      "source_sha256": "b931bb3de5964a203928fec657d74c2b0ca36c6eacf14deae512a428b3f1605b",
-      "method": "Built-in OpenAI ImageGen. Alpha trim at 24, Lanczos resize and transparent padding.",
-      "reference": "03-city",
-      "prompt_summary": "Aged parchment reading panel, empty center and no rendered text.",
-      "license": "Original AI-generated artwork recorded per TAD section 10.",
-      "anchor": "center",
-      "usage": "Aged parchment reading panel"
-    },
-    {
-      "path": "interface/toolbar-phone.png",
-      "size": [
-        390,
-        53
-      ],
-      "transparent": true,
-      "source": "exec-4d8e7458-4d08-46c8-8af5-d6b7d895a1f1.png",
-      "source_sha256": "34d25be91e7d043af15d2e4662c0bfb3baa73fc2ce6b333d91c46141e5b31c4c",
-      "method": "Built-in OpenAI ImageGen. Alpha trim at 24, Lanczos resize and transparent padding.",
-      "reference": "01-map and 04-theme",
-      "prompt_summary": "Phone-scale nine-slice toolbar, empty center and no rendered text.",
-      "license": "Original AI-generated artwork recorded per TAD section 10.",
-      "anchor": "center",
-      "usage": "Phone-scale nine-slice toolbar"
-    },
-    {
       "path": "mounted/ranger-east.png",
       "size": [
         128,

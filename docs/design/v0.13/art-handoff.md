@@ -68,12 +68,12 @@ Now integrated from #583: map objects (`site_*`: Eagle Nest/Roost, Dragon Lair, 
 legacy Wyvern Roost, the four improvement sites, chest, artifact rewards, map fragment, neutral guard and encounter;
 recruitment sites resolve their art from the observed site name), all 13 artifact illustrations (`artifact_*`, in Hero
 Details equipment and backpack), the city plate behind the City Details hotspots, legacy Orc troop portraits and Orc
-Warden/Ranger busts for restored saves only, and the revised east/west town gates. The interface pack now skins the
-toolbar (`toolbar-style.tres`) and the carved-oak and parchment panels. Battle, report and journal plates are in the
+Warden/Ranger busts for restored saves only, and the revised east/west town gates. The oak and parchment
+interface pack was removed in 0.17.8 (#854); `RealmUi` draws the interface. Battle, report and journal plates are in the
 manifest (`plate_*`) for Milestones B and C.
 
 Troop slots follow the tier order Spearmen, Archers, Cavalry, Giant Eagles, Ballista Squads, then Dragons, with
 round count badges; the cohort origin picks the portrait so mixed legacy cohorts keep their own art.
 
 Still procedural by design: the portrait frame, carousel chevrons and compass (`ui_portrait_frame`, `ui_chevron_*`,
-`ui_compass`), drawn by RavenTheme and HudIcons.
+`ui_compass`), drawn by HudIcons.

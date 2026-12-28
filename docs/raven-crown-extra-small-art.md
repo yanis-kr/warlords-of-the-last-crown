@@ -79,11 +79,11 @@ bonuses, tier and actions continue to come from the engine.
 
 | Existing screen | Asset gap and available art |
 | --- | --- |
-| Hero Details | Match the approved portrait-led hero reference with supplied class and faction faces, faction troop squares, and individual equipped/backpack object art. Keep the existing frame, parchment and empty-slot textures. |
+| Hero Details | Match the approved portrait-led hero reference with supplied class and faction faces, faction troop squares, and individual equipped/backpack object art. `RealmUi` draws the frame and the empty places (#837). |
 | City Details | The existing CityScene uses a legacy castle illustration behind live hotspots. `plates/city-human.png` and `plates/city-orc.png` are reusable city art for its illustrated scene area. Hotspots and building levels are live. City thumbnails remain in the first pack. |
 | Battle | BattleStage has troop tiles and draw-time visual cues. `plates/battle-field.png` can fill its backdrop, with actual troop art supplied by origin. HUD text, target indicators and troop movements stay live. |
-| Kingdom Report | The theme reference already supplies the visual language for parchment and carved trim. Reuse the existing nine-slice assets and use `plates/report-seal.png` as a report header illustration. Status and numerical changes are live. |
-| Journal | Use the same parchment frame and reusable `plates/journal-spread.png` header illustration. Entries, hero names, dates and outcomes remain live. |
+| Kingdom Report | Use the pages and plates of `RealmUi` (#837) and `plates/report-seal.png` as a report header illustration. Status and numerical changes are live. |
+| Journal | Use the same `RealmUi` page and the reusable `plates/journal-spread.png` header illustration. Entries, hero names, dates and outcomes remain live. |
 
 The approved reference set contains dedicated map, hero, city and theme images.
 Battle, report and journal use its shared material and lighting direction.

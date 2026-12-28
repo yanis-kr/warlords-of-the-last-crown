@@ -274,6 +274,8 @@ On a phone it is nearly as wide as the screen and as tall as its content or the 
 
 **Battle and reports (0.17.5, #852).** Attack and offer questions, the battle report, the day report, the Journal, the Watchtower and the story before a campaign use the same pieces. On a phone held sideways the battle report puts title and outcome in one row, all buttons in another, and shows smaller troops, so every button is on the screen; in the Guided Tutorial it leaves out the battlefield there to make room for the lesson card. `battle_look_acceptance.gd` checks it.
 
+**One look (0.17.8, #854).** `RealmUi.theme()` is the default theme, so a control that no screen styles is night blue too. The city, its building sheet and the tavern lost their last parchment and brass. The painted oak, parchment and toolbar, and the code that drew them, are gone. `city_look_acceptance.gd` checks these screens and the default theme.
+
 **Map controls (0.17.6, #853).** The top bar, the strip of the selected hero or city, the Heroes and Cities lists, the movement dial, Full Map and the place buttons, the world map window and the lesson card of the Guided Tutorial are night blue with gold words; End Turn is the one filled gold button. A direction that can be taken has a gold edge, a blocked one is dim. Sizes and places did not change. A row of an open choice list is as tall as a finger. `map_look_acceptance.gd` checks it.
 
 **Exchange (0.17.4, #851).** Exchange, Garrison and Split army use the same pages, plates and item tiles as the hero screen; the light tile variant is gone. A place that takes the chosen thing has a light green frame. `exchange_look_acceptance.gd` checks it.

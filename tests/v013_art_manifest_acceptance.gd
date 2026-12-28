@@ -8,10 +8,10 @@ const ArtAssets = preload("res://scripts/ui/art_assets.gd")
 const REQUIRED := ["id", "category", "path", "size", "transparent", "scaling", "filter", "purpose", "status"]
 const STATUSES := ["temporary", "final"]
 const FILTERS := ["linear", "nearest"]
-# The owner asked for these families explicitly (castle, hamlet, mountain, forest, river, bridge, road, hero, troop, city, interface).
+# The owner asked for these families explicitly (castle, hamlet, mountain, forest, river, bridge, road, hero, troop, city). The interface is drawn by RealmUi since #854.
 const Ground = preload("res://scripts/ui/terrain_ground.gd")
 const REQUIRED_GROUPS := ["castle_human", "hamlet", "mountain_clump", "forest_fir_cluster", "river", "bridge",
-	"road", "hero_mounted", "hero_portrait", "troop_portrait", "city_thumbnail", "ui"]
+	"road", "hero_mounted", "hero_portrait", "troop_portrait", "city_thumbnail"]
 
 static func run(check: Callable) -> void:
 	var entries: Array = ArtAssets.entries()

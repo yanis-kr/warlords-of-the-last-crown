@@ -45,11 +45,11 @@ class Plot extends Button:
         add_child(works)
         badge = StatusBadge.make("locked", 1.0)
         add_child(badge)
-        tag = CityUi.label("", 12, RavenTheme.INK, true)
+        tag = CityUi.label("", 12, RealmUi.TEXT, true)
         tag.add_theme_constant_override("shadow_offset_y", 0)
         tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
         add_child(tag)
-        note = CityUi.label("", 12, RavenTheme.CREAM, true)
+        note = CityUi.label("", 12, RealmUi.TEXT, true)
         note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
         add_child(note)
         button_down.connect(func() -> void: modulate = Color(1.3, 1.25, 1.1))
@@ -88,7 +88,7 @@ class Plot extends Button:
             for step in 33:
                 ring.append(center + Vector2(cos(step * TAU / 32.0) * area.x * 0.40, sin(step * TAU / 32.0) * area.y * 0.15))
             works.draw_colored_polygon(ring.slice(0, 32), Color(0.16, 0.11, 0.05, 0.45))
-            var gold := RavenTheme.BRASS_LIGHT if status == "available" else Color(RavenTheme.PARCHMENT_DARK, 0.55)
+            var gold := RealmUi.GOLD if status == "available" else Color(RealmUi.QUIET, 0.55)
             for step in range(0, 32, 2):
                 works.draw_line(ring[step], ring[step + 1], gold, 2.4 * points, true)
         elif status == "building":
@@ -141,10 +141,11 @@ func show_city(game_state, site: Dictionary) -> void:
         plot.badge.status_id = CityUi.BADGES[now.id]
         plot.tag.text = building
         var quiet: bool = now.id == "locked"
-        var parchment := CityUi.box(Color("b9ae96") if quiet else RavenTheme.PARCHMENT, RavenTheme.BRASS_DARK, 1, 5, 1.0)
-        parchment.content_margin_left = 8.0
-        parchment.content_margin_right = 8.0
-        plot.tag.add_theme_stylebox_override("normal", parchment)
+        var plate := CityUi.box(RealmUi.PLATE_DOWN if quiet else RealmUi.PLATE, RealmUi.EDGE, 1, 5, 1.0)
+        plate.content_margin_left = 8.0
+        plate.content_margin_right = 8.0
+        plot.tag.add_theme_stylebox_override("normal", plate)
+        plot.tag.add_theme_color_override("font_color", RealmUi.QUIET if quiet else RealmUi.TEXT)
         var troop := CityUi.troop_of(building)
         plot.note.text = ""
         var spoken := "%s, %s" % [building, now.text]
@@ -164,9 +165,9 @@ func show_city(game_state, site: Dictionary) -> void:
             spoken += ", " + tr("a hero can be hired")
         plot.note.visible = not plot.note.text.is_empty()
         var empty_reserve: bool = now.id == "built" and plot.note.text.begins_with("0 ")
-        plot.note.add_theme_color_override("font_color", RavenTheme.INK if hiring else CityUi.MUTED if empty_reserve else RavenTheme.CREAM)
-        var fill: Color = {"available": Color("5a3d0c"), "locked": Color("33353a"), "need_gold": Color("5b2a1a"), "queued": Color("3a3222")}.get(now.id, RavenTheme.BRASS_LIGHT if hiring else RavenTheme.NAVY)
-        var pill := CityUi.box(fill, RavenTheme.BRASS_DARK if empty_reserve or now.id in ["locked", "queued"] else RavenTheme.BRASS, 2, 9, 1.0)
+        plot.note.add_theme_color_override("font_color", RealmUi.ON_GOLD if hiring else CityUi.MUTED if empty_reserve else RealmUi.GOLD if now.id == "available" else RealmUi.TEXT)
+        var fill: Color = {"locked": RealmUi.PLATE_DOWN, "need_gold": Color("4a2430"), "queued": RealmUi.PLATE_DOWN}.get(now.id, RealmUi.GOLD_FILL if hiring else RealmUi.PLATE)
+        var pill := CityUi.box(fill, RealmUi.EDGE if empty_reserve or now.id in ["locked", "queued"] else RealmUi.GOLD, 2, 9, 1.0)
         pill.content_margin_left = 8.0
         pill.content_margin_right = 8.0
         plot.note.add_theme_stylebox_override("normal", pill)
@@ -233,7 +234,7 @@ func _backdrop_rect() -> Rect2:
     return Rect2(stage.get_center().x - high / ratio * 0.5, -minf(high - size.y, high * 0.09), high / ratio, high)
 
 func _draw() -> void:
-    draw_rect(Rect2(Vector2.ZERO, size), RavenTheme.WOOD_DARK)
+    draw_rect(Rect2(Vector2.ZERO, size), RealmUi.PAGE)
     var texture := ArtAssets.texture("city_backdrop_human")
     if texture != null:
         draw_texture_rect(texture, _backdrop_rect(), false)

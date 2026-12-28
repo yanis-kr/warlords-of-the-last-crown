@@ -12,13 +12,13 @@ const UiStyle = preload("res://scripts/ui/ui_style.gd")
 const GOOD := Color("8fd694")
 const BLUE := Color("8ec1ff")
 const SHORT := Color("ff9d7a")
-const MUTED := Color("b9ab90")
+const MUTED := Color("b9c4d2")
 const COIN = preload("res://assets/ui/hud-gold.svg")
 
 ## The StatusBadge shown for each state; every state has its own shape, so colour is never the only signal.
 const BADGES := {"built": "built", "available": "plus", "queued": "queued", "building": "building",
     "locked": "locked", "need_gold": "need_gold", "occupied": "occupied"}
-const COLORS := {"built": GOOD, "available": RavenTheme.BRASS_LIGHT, "queued": RavenTheme.PARCHMENT_DARK, "building": BLUE,
+const COLORS := {"built": GOOD, "available": RealmUi.GOLD, "queued": RealmUi.QUIET, "building": BLUE,
     "locked": MUTED, "need_gold": SHORT, "occupied": MUTED}
 
 static var _grey: ShaderMaterial
@@ -123,7 +123,7 @@ static func counted(plural: String, count: int) -> String:
         return plural.trim_suffix("es") + "s"
     return plural.trim_suffix("men") + "man" if plural.ends_with("men") else plural.trim_suffix("s")
 
-static func label(text: String, size: float, color := RavenTheme.CREAM, bold := false) -> Label:
+static func label(text: String, size: float, color := RealmUi.TEXT, bold := false) -> Label:
     var made := Label.new()
     made.text = text
     made.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -147,7 +147,7 @@ static func price(amount: int, size: float, affordable := true) -> HBoxContainer
     row.mouse_filter = Control.MOUSE_FILTER_IGNORE
     row.add_theme_constant_override("separation", int(size * 0.25))
     row.add_child(picture(COIN, size * 1.15, size * 1.15))
-    row.add_child(label(str(amount), size, RavenTheme.BRASS_LIGHT if affordable else SHORT, true))
+    row.add_child(label(str(amount), size, RealmUi.GOLD if affordable else SHORT, true))
     return row
 
 static func box(fill: Color, border: Color, width: int, radius: int, margin: float) -> StyleBoxFlat:

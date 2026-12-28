@@ -9,9 +9,7 @@ stage. Current ownership comes from the live badge.
 
 | Element | Resource |
 | --- | --- |
-| Top toolbar | interface/toolbar-style.tres at 390 × 53. |
-| Carved oak | interface/carved-wood.png, stretched by scripts/ui/raven_theme.gd. |
-| Parchment | interface/parchment.png, drawn by scripts/ui/parchment_page.gd. |
+| Pages, windows, plates and buttons | Drawn by scripts/ui/realm_ui.gd without pictures. The oak, parchment and toolbar pictures were removed in 0.17.8 (#854). |
 | Main menu title | Drawn from the game's fonts by scripts/ui/menu_title.gd (#787). interface/title-crest.png is the former crest; the game no longer uses it and it is left out of the game pack. The iOS launch picture is the approved launch@2x.png, see assets/backgrounds/README.md. |
 | Main menu actions | Live text and assets/ui/menu-sword.svg (#787). |
 | Gold, day and combat icons | Reuse assets/ui/hud-gold.svg, assets/ui/hud-day.svg and assets/map-markers/crossed-swords.png. |
@@ -19,5 +17,4 @@ stage. Current ownership comes from the live badge.
 
 Rebuild from the preserved original illustration files with Python and Pillow:
 
-    python tools/raven_crown/build_interface.py <source-png-directory> <output-directory>
     python tools/raven_crown/build_portraits.py <source-png-directory> <source-inventory-json> <staging-directory>

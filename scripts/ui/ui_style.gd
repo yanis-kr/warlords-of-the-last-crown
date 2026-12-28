@@ -1,64 +1,7 @@
 class_name UiStyle
 extends RefCounted
 
-const RavenTheme = preload("res://scripts/ui/raven_theme.gd")
-
-## Shared button looks from the approved mockups (#471/#472): gold primary action, steel secondary action.
-
-static func _box(fill: Color, border: Color, radius: int = 12) -> StyleBoxFlat:
-    var box := StyleBoxFlat.new()
-    box.bg_color = fill
-    box.border_color = border
-    box.set_border_width_all(2)
-    box.set_corner_radius_all(radius)
-    box.set_content_margin_all(8)
-    return box
-
-## One framed card look for new v0.12 panels (unit stats, report rows): dark slate fill, steel border.
-static func card_style(accent := Color("3f5876")) -> StyleBoxFlat:
-    var style := _box(Color("22160d"), RavenTheme.BRASS_DARK, 6)
-    style.set_border_width_all(2)
-    style.set_content_margin_all(8)
-    return style
-
-static func gold_button(button: Button) -> void:
-    RavenTheme.apply_brass_button(button)
-    return
-    button.add_theme_stylebox_override("normal", _box(Color("d9a93c"), Color("f4d27a")))
-    button.add_theme_stylebox_override("hover", _box(Color("e6b94d"), Color("f4d27a")))
-    button.add_theme_stylebox_override("pressed", _box(Color("b98a2a"), Color("f4d27a")))
-    button.add_theme_stylebox_override("disabled", _box(Color("6b5a30"), Color("8a7a4a")))
-    for color_name: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-        button.add_theme_color_override(color_name, Color("1b1405"))
-    button.add_theme_color_override("font_disabled_color", Color("2a2210"))
-    button.add_theme_font_size_override("font_size", 20)
-
-## Give every plain button under a panel the approved mockup look: gold for the listed primary actions, steel for the
-## rest. Tile buttons draw themselves and are left alone.
-static func skin_buttons(root: Node, primary_prefixes: PackedStringArray) -> void:
-    for node: Node in root.find_children("*", "Button", true, false):
-        var button := node as Button
-        if button is StackTile or button is CheckButton or button.flat:
-            continue
-        var primary := false
-        for prefix: String in primary_prefixes:
-            if button.text.begins_with(prefix):
-                primary = true
-        if primary:
-            gold_button(button)
-        else:
-            steel_button(button)
-        button.add_theme_font_size_override("font_size", 18)
-
-static func steel_button(button: Button) -> void:
-    RavenTheme.apply_wood_button(button)
-    return
-    button.add_theme_stylebox_override("normal", _box(Color("2c4262"), Color("6e87a8")))
-    button.add_theme_stylebox_override("hover", _box(Color("35507a"), Color("8aa3c4")))
-    button.add_theme_stylebox_override("pressed", _box(Color("22344e"), Color("8aa3c4")))
-    button.add_theme_stylebox_override("disabled", _box(Color("1a2536"), Color("3a4a62")))
-    button.add_theme_color_override("font_color", Color("f2f6fb"))
-    button.add_theme_font_size_override("font_size", 18)
+## Header glyphs, and the sizes of the canvas, the panels and a finger.
 
 ## Drawn header glyphs ("back" arrow and "close" cross) so no font has to supply them on the web build.
 static var _glyphs: Dictionary = {}

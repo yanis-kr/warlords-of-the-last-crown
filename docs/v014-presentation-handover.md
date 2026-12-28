@@ -23,7 +23,7 @@ Working notes for whoever continues the player-facing work. Mechanics, army mana
 - `game_guide.gd` states real rules. A change to movement, combat, building, recruitment, Merge and Split, heroes or victory must update it.
 - Browser tests open menus by control name through `tests/web/helpers/menu.cjs`. Do not add coordinates.
 - The map draws `board.forecasts` (`[{tile, category}]`) and a landmark's `leader` troop. Without them it shows no badge and the generic marker. `board.hint_area` keeps badges off the hint; `tools/hud_snapshot.gd … new neutrals` renders every figure.
-- `RavenTheme.page_style()` is the parchment with margins clear of its corner ornaments; use it for text.
+- `RealmUi.page_style()` is the page and `RealmUi.box()` a plate on it (#837).
 - `tools/report_snapshot.gd` and `tools/battle_snapshot.gd` render these screens without a browser. Their text is smaller than on a phone; judge sizes in browser pictures.
 - `building_*` and `city_backdrop_*` artwork is still marked `temporary` in the manifest: cut from existing pictures, not final art (#598).
 - The practice map ("Start Tutorial") has no player-facing entry any more; its code and tests remain.

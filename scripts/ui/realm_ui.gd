@@ -32,6 +32,31 @@ const BODY := 21
 const CAPTION := 17
 
 static var _page: StyleBoxTexture
+static var _theme: Theme
+
+## The default look of every control that no screen styles itself.
+static func theme() -> Theme:
+    if _theme != null:
+        return _theme
+    _theme = Theme.new()
+    _theme.default_font = RavenTheme.body_font(false)
+    _theme.default_font_size = 18
+    _theme.set_color("font_color", "Label", TEXT)
+    _theme.set_color("font_shadow_color", "Label", Color(0, 0, 0, 0.55))
+    _theme.set_constant("shadow_offset_x", "Label", 0)
+    _theme.set_constant("shadow_offset_y", "Label", 1)
+    for kind: String in ["PanelContainer", "Panel"]:
+        _theme.set_stylebox("panel", kind, box(PAGE.lightened(0.03), EDGE, 1, 16.0))
+    var plain := Button.new()
+    style_button(plain, false, 16)
+    for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
+        _theme.set_stylebox(state, "Button", plain.get_theme_stylebox(state))
+    for color_name: String in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color", "font_disabled_color"]:
+        _theme.set_color(color_name, "Button", plain.get_theme_color(color_name))
+    _theme.set_font("font", "Button", RavenTheme.body_font(true))
+    _theme.set_font_size("font_size", "Button", 16)
+    plain.free()
+    return _theme
 
 ## The page behind a whole screen. It is shared: duplicate it before changing a margin.
 static func page_style() -> StyleBox:
