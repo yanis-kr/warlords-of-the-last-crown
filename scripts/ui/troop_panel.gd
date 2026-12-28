@@ -71,6 +71,9 @@ var card_movement: ProgressBar
 var card_movement_value: Label
 var hero_card_frame: PanelContainer
 var card_title: Label
+var pace_rows: VBoxContainer
+var shared_command := false
+var pace_summary: Label
 var card_stats: Label
 ## Abilities and whole-army bonuses, opened from the portrait.
 var portrait_button: Button
@@ -305,6 +308,11 @@ func _build_hero_card(box: VBoxContainer) -> void:
         values.add_theme_constant_override(side, 12)
     rows.add_child(values)
     hero_sheet.stats_row.reparent(values)
+    pace_summary = _ink_label(18)
+    pace_summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    pace_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    pace_rows = rows
+    rows.add_child(pace_summary)
     hero_facts = VBoxContainer.new()
     hero_facts.name = "HeroFacts"
     var facts_area := MarginContainer.new()
@@ -335,6 +343,12 @@ func _fit_hero_card() -> void:
     if card_movement_value == null:
         return
     var short := CityUi.compact(self)
+    # A second commander adds a row of hero tabs. Keep the equipment and selected item
+    # in view by grouping the breakdown with commander bonuses on compact screens.
+    var pace_home: Node = hero_facts if shared_command and short else pace_rows
+    if pace_summary.get_parent() != pace_home:
+        pace_summary.reparent(pace_home, false)
+        pace_home.move_child(pace_summary, 0 if pace_home == hero_facts else hero_facts.get_parent().get_index())
     _fit_hero_name()
     level_inset.visible = not level_up_button.visible  # with that button the level stands away from the corner
     card_title.get_parent().get_parent().add_theme_constant_override("separation", 1 if short else 3)
@@ -427,6 +441,23 @@ func _bar_text(label: Label) -> void:
     label.add_theme_color_override("font_outline_color", RavenTheme.INK)
     label.add_theme_constant_override("outline_size", 6)
 
+static func movement_summary(hero: Dictionary, army: Dictionary) -> String:
+    var solo := Movement.INDEPENDENT_HERO_POINTS
+    var personal := Heroes.highest([hero], "movement_bonus")
+    var base := Movement.allowance(army.troops)
+    var total := Movement.army_allowance(army)
+    var names := PackedStringArray()
+    for troop in army.troops:
+        if army.troops[troop] > 0 and Movement.TROOPS[troop].points * Movement.UNITS_PER_POINT == base:
+            names.append(SettlementSummary.troop_name(troop, ""))
+    var summary := TranslationServer.translate("Solo %d + %d = %d") % [solo, personal, solo + personal]
+    if not names.is_empty() or army.heroes.size() > 1:
+        summary += "   ·   " + TranslationServer.translate("Army %s + %s = %s") % [
+            MovementFormat.from_units(base), MovementFormat.from_units(total - base), MovementFormat.from_units(total)]
+    if not names.is_empty():
+        summary += "\n" + TranslationServer.translate("Slowest: %s") % ", ".join(names)
+    return summary
+
 func _refresh_hero_card(army: Dictionary, troops_in_army: Dictionary) -> void:
     var hero: Dictionary = {}
     for candidate: Dictionary in army.heroes:
@@ -441,6 +472,7 @@ func _refresh_hero_card(army: Dictionary, troops_in_army: Dictionary) -> void:
     _rank_hero = hero
     if level_up_button.visible and not HeroPresentation.Heroes.unlocked_milestones(hero).is_empty():
         card_class.text = tr(HeroPresentation.title(hero))  # Level Up takes the room of the class
+    shared_command = army.heroes.size() > 1
     rank_button.visible = not hero.is_empty()
     _fit_hero_card()
     if not hero.is_empty():
@@ -456,6 +488,9 @@ func _refresh_hero_card(army: Dictionary, troops_in_army: Dictionary) -> void:
     army_stacks.power_button.visible = not power.is_empty()
     if not power.is_empty():
         army_stacks.show_power(power.total)
+    pace_summary.visible = not hero.is_empty()
+    if pace_summary.visible:
+        pace_summary.text = movement_summary(hero, army)
     var movement := MovementRing.describe(army)
     var allowance_units: int = maxi(int(movement.allowance_units), 1)
     card_movement.value = float(movement.remaining_numerator) / float(allowance_units * int(movement.denominator))

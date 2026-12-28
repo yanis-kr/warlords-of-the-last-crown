@@ -7,6 +7,7 @@ extends VBoxContainer
 signal stack_selected(troop: String)
 signal power_pressed
 
+const Movement = preload("res://scripts/core/movement.gd")
 const StackTile = preload("res://scripts/ui/stack_tile.gd")
 const ArtAssets = preload("res://scripts/ui/art_assets.gd")
 const SlotRow = preload("res://scripts/ui/slot_row.gd")
@@ -68,7 +69,8 @@ func show_army(troops: Dictionary, origins: Dictionary) -> void:
         child.queue_free()
     if not troops.has(selected_troop):
         selected_troop = ""
-    var keys := ArtAssets.ranked(troops.keys())
+    var base_units := Movement.allowance(troops)
+    var keys := ArtAssets.ranked(troops.keys().filter(func(key): return troops[key] > 0))
     for troop: String in keys:
         var cohort: Dictionary = origins.get(troop, {})
         var single_origin: String = cohort.keys().front() if cohort.size() == 1 else ""
@@ -80,6 +82,11 @@ func show_army(troops: Dictionary, origins: Dictionary) -> void:
         var tile := StackTile.new().setup(display_name.replace("Orc ", "").replace("Human ", ""), troops[troop],
             SettlementTroopSlots.portrait_for(troop, single_origin if not single_origin.is_empty() else SettlementTroopSlots.dominant_origin(cohort)),
             "%s · %d (%s)" % [display_name, troops[troop], ", ".join(parts)])
+        var pace: int = Movement.TROOPS[troop].points
+        tile.pace_limit = pace * Movement.UNITS_PER_POINT == base_units
+        tile.pace_label = tr("Slowest · %d") % pace if tile.pace_limit else tr("Move %d") % pace
+        tile.accessibility_name += " · " + tile.pace_label
+        tile.tooltip_text = tile.accessibility_name
         tile.caption_lines = 2
         tile.caption_size = 17
         tile.caption_color = RavenTheme.INK
