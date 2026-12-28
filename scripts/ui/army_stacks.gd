@@ -7,6 +7,8 @@ extends VBoxContainer
 signal stack_selected(troop: String)
 signal power_pressed
 
+const Movement = preload("res://scripts/core/movement.gd")
+const ArmyPace = preload("res://scripts/ui/army_pace.gd")
 const StackTile = preload("res://scripts/ui/stack_tile.gd")
 const ArtAssets = preload("res://scripts/ui/art_assets.gd")
 const SlotRow = preload("res://scripts/ui/slot_row.gd")
@@ -14,7 +16,6 @@ const SettlementTroopSlots = preload("res://scripts/ui/settlement_troop_slots.gd
 const SettlementSummary = preload("res://scripts/ui/settlement_summary.gd")
 const TroopRoster = preload("res://scripts/core/troop_roster.gd")
 const UiStyle = preload("res://scripts/ui/ui_style.gd")
-const RavenTheme = preload("res://scripts/ui/raven_theme.gd")
 ## Every troop kind has a place, Dragons included (#556).
 const SLOTS_PER_ROW := 6
 
@@ -27,10 +28,9 @@ var power_button: Button
 func _init() -> void:
     name = "ArmyStacks"
     add_theme_constant_override("separation", 2)
-    heading = RavenTheme.ribbon(tr("Army"), 25)
+    heading = RealmUi.section(tr("Army"))
     heading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
     heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    heading.get_theme_stylebox("normal").content_margin_bottom = 8.0
     heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     heading.size_flags_vertical = Control.SIZE_FILL
     var top := HBoxContainer.new()
@@ -39,23 +39,14 @@ func _init() -> void:
     top.add_child(heading)
     power_button = Button.new()
     power_button.name = "ArmyPower"
-    RavenTheme.apply_brass_button(power_button, 30)
+    RealmUi.style_button(power_button, false, 28)
     power_button.custom_minimum_size.x = 210.0
     power_button.pressed.connect(power_pressed.emit)
     top.add_child(power_button)
-    var panel := PanelContainer.new()
-    # Six places need the width; the ornaments stay clear of the pictures.
-    var frame: StyleBox = RavenTheme.page_style().duplicate()
-    frame.content_margin_left = 16.0
-    frame.content_margin_right = 16.0
-    frame.content_margin_top = 10.0
-    frame.content_margin_bottom = 6.0
-    panel.add_theme_stylebox_override("panel", frame)
-    add_child(panel)
     tiles = SlotRow.new()
     tiles.tile_size = Vector2(88, 88)
-    tiles.caption_height = 44.0
-    panel.add_child(tiles)
+    tiles.caption_height = 44.0 + StackTile.PACE_HEIGHT
+    add_child(tiles)
 
 func show_power(total: int) -> void:
     power_button.text = tr("Power %d") % total
@@ -66,9 +57,15 @@ func show_army(troops: Dictionary, origins: Dictionary) -> void:
     for child: Node in tiles.get_children():
         tiles.remove_child(child)
         child.queue_free()
-    if not troops.has(selected_troop):
+    if troops.get(selected_troop, 0) <= 0:
         selected_troop = ""
-    var keys := ArtAssets.ranked(troops.keys())
+    var slowest: Array = ArmyPace.describe({"troops": troops}).slowest
+    var total := 0
+    for count: int in troops.values():
+        total += count
+    heading.text = tr("Army · %d troops") % total if total != 1 else tr("Army · 1 troop")
+    var keys := ArtAssets.ranked(troops.keys().filter(func(key: String) -> bool: return troops[key] > 0))
+    var long_names := false
     for troop: String in keys:
         var cohort: Dictionary = origins.get(troop, {})
         var single_origin: String = cohort.keys().front() if cohort.size() == 1 else ""
@@ -80,13 +77,21 @@ func show_army(troops: Dictionary, origins: Dictionary) -> void:
         var tile := StackTile.new().setup(display_name.replace("Orc ", "").replace("Human ", ""), troops[troop],
             SettlementTroopSlots.portrait_for(troop, single_origin if not single_origin.is_empty() else SettlementTroopSlots.dominant_origin(cohort)),
             "%s · %d (%s)" % [display_name, troops[troop], ", ".join(parts)])
+        long_names = long_names or " " in tile.caption
+        var pace: int = Movement.TROOPS[troop].points
+        tile.pace_limit = slowest.has(troop)
+        tile.pace_label = tr("Slowest %d") % pace if tile.pace_limit else tr("Move %d") % pace
+        tile.accessibility_description = tile.pace_label
+        tile.tooltip_text = "%s · %s" % [tile.accessibility_name, tile.pace_label]
         tile.caption_lines = 2
         tile.caption_size = 17
-        tile.caption_color = RavenTheme.INK
+        tile.caption_color = RealmUi.TEXT
         tile.set_meta("troop", troop)
         tile.selected = troop == selected_troop
         tile.pressed.connect(_choose.bind(troop))
         tiles.add_child(tile)
+    # One line for the names unless one of them needs two, such as "Giant Eagles".
+    tiles.caption_height = StackTile.PACE_HEIGHT + (44.0 if long_names else 24.0)
     var shown := tiles.get_child_count()
     for _i in range(maxi(SLOTS_PER_ROW - shown, 1 if shown < ArtAssets.TROOP_ORDER.size() else 0)):
         tiles.add_child(StackTile.placeholder())

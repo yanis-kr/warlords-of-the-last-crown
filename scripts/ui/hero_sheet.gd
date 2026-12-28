@@ -1,7 +1,7 @@
 class_name HeroSheet
 extends VBoxContainer
 
-## Hero characteristics, equipment and backpack for the Hero and Army panel (#471, #556, #659) on Raven Crown parchment.
+## Hero characteristics, equipment and backpack for the Hero and Army panel (#471, #556, #659, #839) on the night-blue page.
 ## A tap on an item only selects it: the line below says what it does, and the places that take it are marked. A tap on
 ## a marked place, or dragging the item there, moves it. Presentation only; every change goes through the panel signals.
 const Heroes = preload("res://scripts/core/heroes.gd")
@@ -16,7 +16,7 @@ const HeroPresentation = preload("res://scripts/ui/hero_presentation.gd")
 
 const SLOTS := [["helmet", "Helm"], ["weapon", "Weapon"], ["armor", "Armor"], ["shield", "Shield"],
     ["ring", "Ring"], ["amulet", "Amulet"], ["boots", "Boots"]]
-const CAPTION := 18
+const CAPTION := 17
 const BODY := 21
 ## Backpack places in the row, as many as there are equipment slots, so both rows line up.
 const PLACES := 7
@@ -33,13 +33,14 @@ signal give_pressed(artifact_id: String, from_place: String, hero_id: int)
 
 var tiles: Dictionary = {}
 var slot_tiles: Dictionary = {}
+var equipment_label: Label
 var backpack_label: Label
 var backpack_row: SlotRow
 ## Shows the next artifacts when the row cannot hold them all.
 var backpack_more: Button
 ## What the selected slot or backpack item is and does.
 var detail: VBoxContainer
-## Holds the line about the chosen thing, clear of the ornaments in the lower corners.
+## Holds the line about the chosen thing.
 var detail_area: MarginContainer
 var item_name: Label
 var item_effect: Label
@@ -68,23 +69,16 @@ func _init() -> void:
     stats_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     stats_row.add_theme_constant_override("separation", 6)
     add_child(stats_row)
-    for entry: Array in [["attack", "Attack"], ["defense", "Defense"], ["leadership", "Leadership"], ["scouting", "Scouting"], ["movement", "Movement"]]:
+    for entry: Array in [["attack", "Attack"], ["defense", "Defense"], ["leadership", "Leadership"], ["scouting", "Scouting"], ["movement", "Move bonus"]]:
         if not tiles.is_empty():
             stats_row.add_child(_divider())
         tiles[entry[0]] = _stat_tile(entry[0], tr(entry[1]))
-    var panel := PanelContainer.new()
-    panel.name = "HeroArtifactPanel"
-    # Seven slots in a row need the full width to stay 44 points wide.
-    var frame: StyleBox = RavenTheme.page_style().duplicate()
-    frame.content_margin_left = 16.0
-    frame.content_margin_right = 16.0
-    frame.content_margin_top = 18.0
-    frame.content_margin_bottom = 26.0
-    panel.add_theme_stylebox_override("panel", frame)
-    add_child(panel)
-    var column := VBoxContainer.new()
+    var column := VBoxContainer.new()  # seven slots in a row need the full width to stay 44 points wide
+    column.name = "HeroArtifacts"
     column.add_theme_constant_override("separation", 4)
-    panel.add_child(column)
+    add_child(column)
+    equipment_label = RealmUi.section(tr("Equipment"))
+    column.add_child(equipment_label)
     _slots = SlotRow.new()
     _slots.gap = 0.0  # the tiles touch, so seven of them stay 44 pt wide on the smallest phone; the pictures keep a gap
     _slots.name = "HeroArtifactSlots"
@@ -98,7 +92,7 @@ func _init() -> void:
     _backpack_area.name = "HeroBackpackArea"
     _backpack_area.add_theme_constant_override("separation", 0)
     column.add_child(_backpack_area)
-    backpack_label = _label("", CAPTION, true)
+    backpack_label = RealmUi.section("")
     backpack_label.name = "HeroBackpack"
     _backpack_area.add_child(backpack_label)
     backpack_row = SlotRow.new()
@@ -112,14 +106,12 @@ func _init() -> void:
     detail.custom_minimum_size.y = 58  # name and one line, so choosing does not move the screen
     detail.add_theme_constant_override("separation", 0)
     detail_area = MarginContainer.new()
-    detail_area.add_theme_constant_override("margin_left", 22)
-    detail_area.add_theme_constant_override("margin_right", 8)
     column.add_child(detail_area)
     detail_area.add_child(detail)
-    item_name = _label("", BODY, true)
+    item_name = RealmUi.label("", BODY, RealmUi.GOLD, true)
     item_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     detail.add_child(item_name)
-    item_effect = _label("", 20)
+    item_effect = RealmUi.label("", 20)
     item_effect.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     detail.add_child(item_effect)
     drag = ItemDrag.new()
@@ -139,6 +131,7 @@ func _ready() -> void:
         parent = parent.get_parent()
     drag.scroll = parent
 
+## Ink on parchment, for the exchange screen.
 static func _label(text: String, font_size: int, bold := false) -> Label:
     var label := Label.new()
     label.text = text
@@ -151,7 +144,7 @@ static func _label(text: String, font_size: int, bold := false) -> Label:
 
 func _divider() -> Control:
     var line := ColorRect.new()
-    line.color = Color(RavenTheme.BRASS_DARK, 0.45)
+    line.color = RealmUi.RULE
     line.custom_minimum_size = Vector2(2, 0)
     line.mouse_filter = Control.MOUSE_FILTER_IGNORE
     return line
@@ -166,38 +159,32 @@ static func _item_button() -> Button:
     return button
 
 ## Crown relics shine in gold, so they are never taken for ordinary finds; `place` marks where the chosen item can go.
-static func _tile_style(filled: bool, chosen: bool, crown := false, place := false) -> StyleBox:
+static func _tile_style(filled: bool, chosen: bool, crown := false, place := false, night := false) -> StyleBox:
     var box := StyleBoxFlat.new()
-    box.bg_color = Color("4a3410") if crown else RavenTheme.NAVY_DEEP if filled else Color(RavenTheme.PARCHMENT_DARK, 0.7)
+    box.bg_color = Color("4a3410") if crown else RavenTheme.NAVY_DEEP if filled else RealmUi.PLATE_DOWN if night else Color(RavenTheme.PARCHMENT_DARK, 0.7)
     box.border_color = Color("ffcf4d") if chosen else Color("ffda73") if crown else (RavenTheme.BRASS if filled else Color(RavenTheme.BRASS_DARK, 0.55))
     box.set_border_width_all(5 if chosen or place else 3)
     box.set_corner_radius_all(4)
     if place and not chosen:
-        box.border_color = Color("2f8f4e")
+        box.border_color = RealmUi.GOOD if night else Color("2f8f4e")
     if chosen:
         box.shadow_color = Color(RavenTheme.INK, 0.7)
         box.shadow_size = 3
     return box
 
 func _stat_tile(key: String, caption: String) -> Dictionary:
-    var tile := VBoxContainer.new()  # the caption stands under the icon and the value, so that five fit a phone
+    var tile := VBoxContainer.new()  # the caption stands under the value, so that five fit a phone
     tile.add_theme_constant_override("separation", -4)
     tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     tile.size_flags_stretch_ratio = 1.4 if key == "leadership" else 1.0  # "124 / 148" needs the most room
-    var figures := HBoxContainer.new()
-    figures.alignment = BoxContainer.ALIGNMENT_CENTER
-    figures.add_theme_constant_override("separation", 4)
-    tile.add_child(figures)
-    var icon := HeroIcon.make(key, 32.0)
-    icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-    figures.add_child(icon)
-    var value := _label("", 25, true)
-    figures.add_child(value)
-    var name_label := _label(caption, 16)
+    var value := RealmUi.label("", 27, RealmUi.GOLD, true)
+    value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    tile.add_child(value)
+    var name_label := RealmUi.label(caption, CAPTION, RealmUi.QUIET)
     name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     tile.add_child(name_label)
     stats_row.add_child(tile)
-    return {"panel": tile, "value": value, "icon": icon}
+    return {"panel": tile, "value": value}
 
 func _slot_tile(slot: String, caption: String) -> Dictionary:
     var button := _item_button()
@@ -219,7 +206,7 @@ func _slot_tile(slot: String, caption: String) -> Dictionary:
     var item := Label.new()
     item.visible = false
     tile.add_child(item)
-    var label := _label(caption, 17)
+    var label := RealmUi.label(caption, CAPTION, RealmUi.QUIET)
     label.custom_minimum_size.y = 24
     label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -353,10 +340,10 @@ func _mark_places(artifact_id: String, place: String) -> void:
         var worn: String = equipment.get(slot[0], "")
         var fits: bool = place == "backpack" and not artifact_id.is_empty() and Artifacts.ITEMS[artifact_id].slot == slot[0]
         slot_tiles[slot[0]].frame.add_theme_stylebox_override("panel", _tile_style(not worn.is_empty(),
-            _selected_slot == slot[0], not worn.is_empty() and Artifacts.ITEMS[worn].ultimate, fits))
+            _selected_slot == slot[0], not worn.is_empty() and Artifacts.ITEMS[worn].ultimate, fits, true))
     if backpack_place != null:
         (backpack_place.get_child(0) as PanelContainer).add_theme_stylebox_override("panel",
-            _tile_style(false, false, false, not artifact_id.is_empty() and place != "backpack"))
+            _tile_style(false, false, false, not artifact_id.is_empty() and place != "backpack", true))
     places_marked.emit({} if artifact_id.is_empty() else {"id": artifact_id, "place": place})
 
 func _select_backpack(artifact_id: String) -> void:
@@ -386,7 +373,7 @@ func _refresh_items() -> void:
         tile.panel.set_meta("chosen", _selected_slot == slot[0])
         tile.item.text = Artifacts.ITEMS[artifact_id].name if filled else "—"
         tile.panel.accessibility_name = "%s: %s" % [tile.caption, _item_label(artifact_id) if filled else tr("empty")]
-        tile.icon.tint = Color.WHITE if filled else Color(RavenTheme.INK, 0.45)
+        tile.icon.tint = Color.WHITE if filled else Color(1, 1, 1, 0.4)
         tile.icon.art = ArtAssets.artifact_icon(artifact_id) if filled else null
     for child: Node in backpack_row.get_children():
         backpack_row.remove_child(child)
@@ -415,13 +402,13 @@ func _fill_backpack(items: Array) -> void:
         space.mouse_filter = Control.MOUSE_FILTER_IGNORE
         backpack_row.add_child(space)
     if pages > 1:
-        backpack_more = _more_button(_page, pages)
+        backpack_more = _more_button(_page, pages, RealmUi.GOLD)
         backpack_more.pressed.connect(func() -> void:
             _page = (_page + 1) % pages
             _refresh_items(), CONNECT_DEFERRED)
         backpack_row.add_child(backpack_more)
 
-static func _more_button(page: int, pages: int) -> Button:
+static func _more_button(page: int, pages: int, color := RavenTheme.INK) -> Button:
     var button := _item_button()
     button.name = "HeroBackpackMore"
     button.accessibility_name = HeroPresentation.tr_static("More artifacts, %d of %d") % [page + 1, pages]
@@ -434,11 +421,12 @@ static func _more_button(page: int, pages: int) -> Button:
     var arrow := TextureRect.new()
     arrow.texture = UiStyle.glyph("back")
     arrow.flip_h = true
-    arrow.modulate = RavenTheme.INK
+    arrow.modulate = color
     arrow.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
     arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
     words.add_child(arrow)
-    var place := _label("%d / %d" % [page + 1, pages], CAPTION, true)
+    var place := _label("%d / %d" % [page + 1, pages], 18, true)
+    place.add_theme_color_override("font_color", color)
     place.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     place.mouse_filter = Control.MOUSE_FILTER_IGNORE
     words.add_child(place)
@@ -486,7 +474,7 @@ func _backpack_tile(artifact_id: String) -> Button:
     panel.offset_top = 2.0
     panel.offset_bottom = -2.0
     panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    panel.add_theme_stylebox_override("panel", _tile_style(not free, not free and _selected_item == artifact_id, ultimate))
+    panel.add_theme_stylebox_override("panel", _tile_style(not free, not free and _selected_item == artifact_id, ultimate, false, true))
     button.add_child(panel)
     if free:
         button.pressed.connect(_place_tapped, CONNECT_DEFERRED)
