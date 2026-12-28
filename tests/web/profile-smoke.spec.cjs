@@ -1,8 +1,12 @@
 const { test, expect } = require('@playwright/test');
 const fs = require('node:fs/promises');
-const { controlBox, tapControl } = require('./helpers/menu.cjs');
+const { controlBox, controlNames, tapControl } = require('./helpers/menu.cjs');
 
 const remote = Boolean(process.env.WARLORDS_WEB_URL);
+// Of 6400 pixels: above what a page may differ from itself (500). How much more depends on the painting behind the
+// panels, so the controls say which page is open.
+const OTHER_PAGE = 800;
+const howToPlayIsOpen = async frame => (await controlNames(frame)).includes('Guided Tutorial');
 
 // Count hard brightness steps (lettering and button rims) in the centered menu region of the Godot canvas. A uniform
 // gray or blank canvas cannot satisfy this signature. The lettering is cream or brass, so brightness decides, not white.
@@ -97,16 +101,19 @@ test('@fast @startup @mobile starts an exact build without browser errors or lay
     const mouse = !testInfo.project.use.hasTouch;
     await tapControl(page, frame, 'How to Play', { mouse });
     await expect.poll(async () => changedPixels(page, menu, await asData()), { timeout: 40000 }).toBeGreaterThan(40);
+    await expect.poll(() => howToPlayIsOpen(frame), { timeout: 40000 }).toBe(true);
     const howTo = await asData();
     await tapControl(page, frame, 'The Legend', { mouse });
-    await expect.poll(async () => changedPixels(page, howTo, await asData()), { timeout: 40000 }).toBeGreaterThan(1500);
+    await expect.poll(() => howToPlayIsOpen(frame), { timeout: 40000 }).toBe(false);
+    await expect.poll(async () => changedPixels(page, howTo, await asData()), { timeout: 40000 }).toBeGreaterThan(OTHER_PAGE);
     const legend = await asData();
     expect((await controlBox(page, frame, 'Back')).h).toBeGreaterThanOrEqual(43.5);
     const legendPath = testInfo.outputPath('legend.png');
     await page.screenshot({ path: legendPath, fullPage: true });
     await testInfo.attach('legend', { path: legendPath, contentType: 'image/png' });
     await tapControl(page, frame, 'Back', { mouse });
-    await expect.poll(async () => changedPixels(page, legend, await asData()), { timeout: 40000 }).toBeGreaterThan(1500);
+    await expect.poll(async () => changedPixels(page, legend, await asData()), { timeout: 40000 }).toBeGreaterThan(OTHER_PAGE);
+    await expect.poll(() => howToPlayIsOpen(frame), { timeout: 40000 }).toBe(true);
     await expect.poll(async () => changedPixels(page, howTo, await asData()), { timeout: 40000 }).toBeLessThan(500);
     await tapControl(page, frame, 'Back', { mouse });
     await expect.poll(async () => changedPixels(page, menu, await asData()), { timeout: 40000 }).toBeLessThan(500);
@@ -178,9 +185,11 @@ test('@fast @mobile Legend respects simulated phone safe insets', async ({ page,
   const menu = await asData();
   await tapControl(page, frame, 'How to Play');
   await expect.poll(async () => changedPixels(page, menu, await asData()), { timeout: 40000 }).toBeGreaterThan(40);
+  await expect.poll(() => howToPlayIsOpen(frame), { timeout: 40000 }).toBe(true);
   const howTo = await asData();
   await tapControl(page, frame, 'The Legend');
-  await expect.poll(async () => changedPixels(page, howTo, await asData()), { timeout: 40000 }).toBeGreaterThan(1500);
+  await expect.poll(() => howToPlayIsOpen(frame), { timeout: 40000 }).toBe(false);
+  await expect.poll(async () => changedPixels(page, howTo, await asData()), { timeout: 40000 }).toBeGreaterThan(OTHER_PAGE);
   const back = await controlBox(page, frame, 'Back');
   expect(back.h).toBeGreaterThanOrEqual(43.5);
   expect(back.y, 'Back stays clear of the top inset').toBeGreaterThanOrEqual(rect.y);
@@ -189,6 +198,7 @@ test('@fast @mobile Legend respects simulated phone safe insets', async ({ page,
   await page.screenshot({ path: screenshot });
   await testInfo.attach('legend-safe-insets', { path: screenshot, contentType: 'image/png' });
   await tapControl(page, frame, 'Back');
+  await expect.poll(() => howToPlayIsOpen(frame), { timeout: 40000 }).toBe(true);
   await expect.poll(async () => changedPixels(page, howTo, await asData()), { timeout: 40000 }).toBeLessThan(500);
   await tapControl(page, frame, 'Back');
   await expect.poll(async () => changedPixels(page, menu, await asData()), { timeout: 40000 }).toBeLessThan(500);
