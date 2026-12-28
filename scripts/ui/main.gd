@@ -47,6 +47,7 @@ const Motion = preload("res://scripts/ui/motion.gd")
 const ATTACK_ICON = preload("res://assets/ui/attack-icon.svg")
 const HUD_GOLD_ICON = preload("res://assets/ui/hud-gold.svg")
 const HUD_DAY_ICON = preload("res://assets/ui/hud-day.svg")
+const MapDock = preload("res://scripts/ui/map_dock.gd")
 const HUD_CROWN_ICON = preload("res://assets/ui/hud-crown.png")
 const DIRECTIONS := [
     Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1),
@@ -86,6 +87,8 @@ const TROOP_SLOTS := 6
 # HUD sizes are authored in CSS px (what a finger sees) and converted with ui_unit, the logical px per CSS px.
 const RIBBON_PORTRAIT_CSS := 58.0
 const RIBBON_WIDTH_CSS := 420.0
+const LOW_SCREEN_CSS := 480.0
+const DETAILS_WIDTH_CSS := 64.0
 const CARD_CSS := 48.0
 const CARD_GAP_CSS := 4.0
 const MAX_HERO_CARDS := 5
@@ -195,7 +198,7 @@ var command_box: VBoxContainer
 var dial: GridContainer
 var dial_toggle: Button
 var whole_map_button: Button
-var dial_dock: VBoxContainer
+var dial_dock: MapDock
 var ui_unit := 1.64
 ## Developer snapshots only (tools/hud_snapshot.gd): treat the window as this many CSS px, like a retina browser.
 var css_window_override := Vector2.ZERO
@@ -783,11 +786,10 @@ func _ready() -> void:
     board.resized.connect(_sync_dial_dock)
     _build_unit_popup()
     # The movement dial is optional (tap movement is primary): a compass toggle in the bottom-right corner reveals it.
-    dial_dock = VBoxContainer.new()
+    dial_dock = MapDock.new()
     dial_dock.name = "MovementDialDock"
     dial_dock.z_index = 12
     dial_dock.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    dial_dock.add_theme_constant_override("separation", 6)
     dial_dock.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
     dial_dock.grow_horizontal = Control.GROW_DIRECTION_BEGIN
     dial_dock.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -844,7 +846,6 @@ func _ready() -> void:
     view_row.add_child(dial_toggle)
     place_box = GridContainer.new()
     place_box.name = "PlaceActions"
-    place_box.size_flags_horizontal = Control.SIZE_SHRINK_END
     place_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
     place_box.add_theme_constant_override("h_separation", 6)
     place_box.add_theme_constant_override("v_separation", 6)
@@ -865,6 +866,9 @@ func _ready() -> void:
     for here: Button in place_box.get_children():
         here.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     dial_dock.add_child(dial)
+    dial_dock.view_row = view_row
+    dial_dock.place_box = place_box
+    dial_dock.dial = dial
     dial.name = "PermanentDirectionDial"
     dial.size_flags_horizontal = Control.SIZE_SHRINK_END  # two columns of place buttons do not stretch it over the lists (#712)
     _sync_adventure_message()
@@ -1747,6 +1751,8 @@ func _resize_board() -> void:
             arrow.custom_minimum_size = Vector2(card_px + 4.0, maxf(touch_height, _u(46.0 if arrow == scroll.get_meta("up") else 44.0)))
     # The optional dial sits in the bottom-right corner and never takes more than a third of the map width.
     var dial_button := clampf(floorf((map_shell.size.x * 0.4 - 8.0) / 3.0), touch_height, ceilf(DIAL_BUTTON_CSS_PX * touch_height / 44.0))
+    if size.y < _u(LOW_SCREEN_CSS):
+        dial_button = touch_height  # leaves room beside the dial for the place buttons (#862)
     for direction: Vector2i in direction_buttons:
         direction_buttons[direction].custom_minimum_size = Vector2(dial_button, dial_button)
     var dial_extent := dial_button * 3.0 + 6.0
@@ -2257,7 +2263,9 @@ func _fit_ribbons(max_height: float) -> void:
         var count := items.get_child_count()
         column.set_meta("has_cards", count > 0)
         var fit := int(floor((max_height - chrome + card_gap) / (card_px + card_gap)))
-        var shown := clampi(mini(count, cap), 1, maxi(fit, 2))
+        # Two at least, but only one where the second would push the list over the strip above the map (#862).
+        var least := 2 if chrome + 2.0 * card_px + card_gap <= map_shell.size.y else 1
+        var shown := clampi(mini(count, cap), 1, maxi(fit, least))
         scroll.custom_minimum_size = Vector2(card_px + 4.0, shown * (card_px + card_gap) - card_gap)
         _sync_carousel_arrows.call_deferred(scroll)
     # Both columns share one height (the taller list), so their headers and chevrons align; the shorter list keeps its
@@ -2379,17 +2387,33 @@ func _sync_dial_dock() -> void:
     var corner := Vector2(-8.0, -8.0)
     var dock_size := Vector2.ZERO
     # The first place that keeps the hero's square free: the corner, the corner with one column fewer or more, above the
-    # square, beside it. On a very low screen with the dial open and four or more buttons there is none: then the corner.
+    # square, beside it.
     var columns: int = 2 if shown > 3 else 1
     var places := [[columns, 0], [3 - columns, 0], [columns, 1], [3 - columns, 1], [3 - columns, 2], [columns, 2]]
-    # A place that also keeps the Heroes and Cities lists free comes first (#712).
+    var map := map_shell.get_global_rect()
+    # On a map too low for the dial with everything above it, the rest stands to the left of the dial (#862).
+    dial_dock.arrange(2, false)
+    var low := dial_dock.get_combined_minimum_size().y > map.size.y - 16.0
+    # A place that also keeps the Heroes and Cities lists free comes first (#712). Each entry: columns, place, whether it
+    # must keep the lists free, whether it must keep the hero's square free.
+    var attempts: Array = []
+    if low:
+        for free: Array in [[true, true], [true, false], [false, true], [false, false]]:
+            for count: int in [2, 3, 1]:
+                for place: int in ([0, 2] if free[1] else [0]):
+                    attempts.append([count, place] + free)
+        attempts.append([2, 0, false, false])
+    else:
+        for free: bool in [true, false]:
+            for place: Array in places:
+                attempts.append(place + [free, true])
+        attempts.append([columns, 0, false, true])
     var lists := _open_lists_rect()
-    for attempt: Array in places.map(func(place: Array) -> Array: return place + [true]) + places.map(func(place: Array) -> Array: return place + [false]) + [[columns, 0, false]]:
-        place_box.columns = attempt[0]
+    for attempt: Array in attempts:
+        dial_dock.arrange(attempt[0], low)
         dock_size = dial_dock.get_combined_minimum_size()
         corner = Vector2(-8.0, -8.0)
-        var map := map_shell.get_global_rect()
-        if not tile.has_area() and not attempt[2]:
+        if not low and not tile.has_area() and not attempt[2]:
             break
         if attempt[1] != 0 and not tile.has_area():
             continue
@@ -2398,7 +2422,7 @@ func _sync_dial_dock() -> void:
         elif attempt[1] == 2:
             corner.x = tile.position.x - map.end.x - 8.0
         var place := Rect2(map.end + corner - dock_size, dock_size)
-        if map.encloses(place) and not place.intersects(tile) and not (attempt[2] and place.intersects(lists)):
+        if map.encloses(place) and not (attempt[3] and place.intersects(tile)) and not (attempt[2] and place.intersects(lists)):
             break
     dial_dock.offset_left = corner.x - dock_size.x
     dial_dock.offset_top = corner.y - dock_size.y
@@ -3038,6 +3062,16 @@ func _refresh_contextual_troop_strip() -> void:
     for index in TROOP_SLOTS:
         var place := troop_page * TROOP_SLOTS + index
         slots.add_child(_troop_slot(index, stacks[place] if place < stacks.size() else [], civilization))
+    if group > 1 and _ribbon_has_details_button():
+        var details := Button.new()
+        details.name = "HeroDetails"
+        details.text = tr("Details")
+        details.accessibility_name = details_name
+        details.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+        RealmUi.style_button(details, false, _font(14))
+        details.custom_minimum_size = Vector2(_u(DETAILS_WIDTH_CSS), _u(44.0))
+        details.pressed.connect(_open_selected_details)
+        troop_strip_items.add_child(details)
     _refresh_unit_popup()
 
 ## The army's power beside the hero's name, left out where the name needs the room (#651).
@@ -3077,8 +3111,13 @@ func _troop_page_button(pages: int) -> Button:
     button.pressed.connect(_show_next_troop_page)
     return button
 
+## On a phone held upright the name row is a full touch target: it opens the details of a merged army, where the portrait
+## steps through the heroes. Wider screens have a Details button for that and keep the row low (#862).
 func _ribbon_heading_height() -> float:
-    return _u(27.0)
+    return _u(27.0 if _ribbon_has_details_button() else 44.0)
+
+func _ribbon_has_details_button() -> bool:
+    return size.x > _u(RIBBON_WIDTH_CSS + 40.0)
 
 ## Troop slots are full 44 CSS px touch targets; on a screen too narrow for six they share what there is.
 func _troop_slot_size() -> Vector2:
@@ -6632,7 +6671,9 @@ func _semantic_entries() -> Array[Dictionary]:
     if figure != null:
         strip_controls.append(figure)
     # For a lone hero or a city the portrait already does what the name row does; only a merged army needs both.
-    var name_row: Button = troop_strip_items.find_child("RibbonDetails", true, false)
+    var name_row: Button = troop_strip_items.find_child("HeroDetails", true, false)
+    if name_row == null:
+        name_row = troop_strip_items.find_child("RibbonDetails", true, false)
     if name_row != null and figure != null and name_row.accessibility_name != figure.accessibility_name and not name_row.disabled:
         strip_controls.append(name_row)
     var page_button: Button = troop_strip_items.find_child("TroopPage", true, false)

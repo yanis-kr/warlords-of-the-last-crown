@@ -304,7 +304,7 @@ What a hero can do where it stands is offered by buttons beside the movement dia
 - **All that apply are shown**, in the order of the table, not only the first.
 - They are right at once after a move, a selection, a purchase, digging, a battle and a new turn. A button that no longer applies is gone, and pressing it in the last moment does nothing.
 - **They do not depend on the dial.** The dial is closed at first; the buttons are there whether it is open or closed.
-- They stand above the dial in the lower right corner, within reach of the thumb: one column, two when there are more than three. They cover neither a direction of the dial nor the selected hero's square; the group steps aside as the dial does today. One exception: where Safari's controls leave only about 550 points, the dial is open and there are four or more buttons, no such place exists; the group then stays in the corner.
+- They stand above the dial in the lower right corner, within reach of the thumb: one column, two when there are more than three. They cover neither a direction of the dial nor the selected hero's square; the group steps aside as the dial does today. On a map too low for that (#862), such as a phone held sideways, the place buttons, Map and the compass stand to the left of the dial instead; there they keep the lists, the strip and End Turn free, and cover the hero's square only where nothing else is possible. `low_screen_acceptance.gd` checks it at 844x390, 667x375 and 568x320.
 - **The menu loses only true duplicates.** A command leaves it when a place button does the same in every case. Digging is possible on other squares than the known burial place, so Excavate stays in the menu for those. Visit, Collect and Resurrect stay in the menu unless they get a place button too.
 - The question at the dig site and the offer to recruit after a battle, both from #682, are part of this.
 
@@ -323,7 +323,7 @@ What a hero can do where it stands is offered by buttons beside the movement dia
 | **Double tap on the gate; another hero selected that can walk there** | **Moves that hero**; at another hero the exchange opens (§5) |
 | Double tap on the map on the selected hero outside a city | Hero screen |
 | Portrait in the ribbon, one hero; double tap in the Heroes carousel | Hero screen |
-| Portrait in the ribbon, merged army | Next hero of the army; the name row opens the hero screen |
+| Portrait in the ribbon, merged army | Next hero of the army; the name row, 44 points high on a phone held upright, or the Details button on a wider screen opens the hero screen (#862) |
 | Menu: "Manage" with a city's name | City Management, City tab |
 | Menu: the same button for an army in the field | Hero screen |
 | Double tap in the Cities carousel; Enter City | City Management, City tab |
