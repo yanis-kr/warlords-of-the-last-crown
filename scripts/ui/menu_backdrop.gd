@@ -26,8 +26,11 @@ func _draw() -> void:
     # Short browser viewports need the full stretch of land between castle and forge.
     if portrait:
         seen.y = maxf(seen.y, art.y * 0.81)
-    var crop := Vector2((art.x - seen.x) * 0.5, (art.y - seen.y) * (0.79 if portrait else 0.35))
-    draw_texture_rect_region(LANDSCAPE, Rect2(Vector2.ZERO, size), Rect2(crop, seen))
+    var crop := (art - seen) * Vector2(0.5, 0.35)
+    if portrait:  # the foot of the forge stands just above the fade; below the painting there is only navy
+        crop.y = maxf(art.y * 0.60 - seen.y * 0.555, 0.0)
+    var shown := minf(seen.y, art.y - crop.y)
+    draw_texture_rect_region(LANDSCAPE, Rect2(0, 0, size.x, size.y * shown / seen.y), Rect2(crop, Vector2(seen.x, shown)))
     var navy := Color("061122")
     # The sky stays dark down to the line under the title, which needs a contrast of 4.5 (#787), and is clear at the castle.
     var sky := Color(navy, 0.62 if not portrait else 0.55)

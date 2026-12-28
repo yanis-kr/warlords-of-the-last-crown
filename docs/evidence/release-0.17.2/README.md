@@ -9,9 +9,10 @@ Contrast of the words against the painting behind them, darkest or brightest 1% 
 
 | Window | Title | Line under the title | Lowest of the actions |
 |---|---|---|---|
-| 320x568 | 8.8 | 6.5 | over 11 |
-| 390x664 | 9.1 | 7.6 | over 11 |
-| 390x844 | 10.5 | 10.2 | over 11 |
+| 320x568 | 8.6 | 6.5 | over 11 |
+| 390x553 | 8.4 | 6.1 | over 11 |
+| 390x664 | 9.1 | 7.5 | over 11 |
+| 390x844 | 10.1 | 9.3 | over 11 |
 | 844x390 | 7.4 | over 11 | 7.9 |
 | 820x1180 | 9.4 | 8.5 | over 11 |
 | 1280x720 | 8.3 | 7.6 | over 11 |
