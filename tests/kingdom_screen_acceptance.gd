@@ -69,7 +69,14 @@ static func _world(check: Callable, tree: SceneTree, window: Vector2i) -> void:
     var back: Button = instance.reward_choices.get_node("BackToMap")
     check.call(screen.encloses(instance.reward_frame.get_global_rect()) and screen.encloses(back.get_global_rect())
         and list.get_child(0).size.x <= list.size.x + 0.5, "%s: World fits the screen" % window)
-    back.pressed.emit()
+    if window == Vector2i(390, 844):
+        tree.root.size = Vector2i(844, 390)
+        await _frames(tree, 8)
+        var rotated := instance.reward_choices.find_child("BackToMap", true, false) as Button
+        check.call(instance.get_viewport_rect().grow(0.5).encloses(rotated.get_global_rect()), "Back remains visible after rotation")
+        tree.root.size = window
+        await _frames(tree, 8)
+    instance.reward_choices.get_node("BackToMap").pressed.emit()
     check.call(instance.board_and_controls.visible and not instance.reward_panel.visible and game.snapshot() == before, "%s: Back leads to the map and changes nothing" % window)
     instance._open_kingdoms()
     await _frames(tree)
@@ -91,6 +98,13 @@ static func _world(check: Callable, tree: SceneTree, window: Vector2i) -> void:
     for key in ["BackToMap", "SaveCampaign", "NewCampaign", "MainMenu"]:
         var action := instance.reward_choices.find_child(key, true, false) as Button
         check.call(action != null and action.is_visible_in_tree() and screen.encloses(action.get_global_rect()), "%s: %s fits" % [window, key])
+    if window == Vector2i(390, 844):
+        tree.root.size = Vector2i(844, 390)
+        await _frames(tree, 8)
+        var rotated := instance.reward_choices.find_child("BackToMap", true, false) as Button
+        check.call(instance.get_viewport_rect().grow(0.5).encloses(rotated.get_global_rect()), "Back remains visible after rotation")
+        tree.root.size = window
+        await _frames(tree, 8)
     instance.reward_choices.find_child("BackToMap", true, false).pressed.emit()
     check.call(instance.board_and_controls.visible, "Campaign returns to map")
     instance.queue_free()

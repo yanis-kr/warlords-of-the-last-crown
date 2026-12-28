@@ -1673,6 +1673,8 @@ func _resize_board() -> void:
         _apply_hud_scale()
         _fit_handoff()
         campaign_introduction.fit(ui_unit)
+    if reward_panel.visible:
+        _refit_realm_menu.call_deferred()
     var portrait := size.x < size.y
     _name_seat()
     board_and_controls.vertical = portrait
@@ -4171,7 +4173,7 @@ func _run_computer_turn() -> void:
         _show_finished_campaign()
 
 func _show_handoff() -> void:
-    if reward_choices.has_node("PublicNews"):
+    if reward_choices.has_node("PublicNews") and reward_choices.has_node("BackToMap"):
         reward_panel.hide()
         CityUi.clear(reward_choices)
     report_history.hide()
@@ -4451,7 +4453,26 @@ func _news_list() -> VBoxContainer:
     scroll.add_child(list)
     return list
 
-## World: every kingdom side by side, the player's own first and the fallen last. It gives counts, never places (#801).
+func _refit_realm_menu() -> void:
+    if not reward_panel.visible or handoff.visible or reward_choices.get_child_count() == 0:
+        return
+    var title := reward_choices.get_child(0)
+    if not title.has_meta("realm_size") or title.get_meta("realm_size") == Vector3(size.x, size.y, ui_unit):
+        return
+    var focus := get_viewport().gui_get_focus_owner()
+    var key := String(focus.name) if focus != null and reward_choices.is_ancestor_of(focus) else ""
+    var scroll := reward_choices.get_node_or_null("PublicNews") as ScrollContainer
+    if scroll != null:
+        var offset := scroll.scroll_vertical
+        _open_kingdoms()
+        reward_choices.get_node("PublicNews").set_deferred("scroll_vertical", offset)
+    else:
+        _open_campaign_menu(false, title.get_meta("campaign_feedback", ""))
+    if not key.is_empty():
+        var replacement := reward_choices.find_child(key, true, false) as Control
+        if replacement != null:
+            replacement.grab_focus()
+
 func _open_kingdoms() -> void:
     var kingdoms: Array = state.kingdom_status(state.player, handoff.visible)
     if kingdoms.is_empty():
@@ -4459,6 +4480,7 @@ func _open_kingdoms() -> void:
     var place := func(row: Dictionary) -> int: return 0 if row.faction == state.player else 200 + row.faction if row.eliminated else row.faction
     kingdoms.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return place.call(a) < place.call(b))
     _show_reward(tr("World · Day %d") % state.day)
+    reward_choices.get_child(0).set_meta("realm_size", Vector3(size.x, size.y, ui_unit))
     reward_frame.add_theme_stylebox_override("panel", RealmUi.page_style())
     var list := _news_list()
     list.get_parent().follow_focus = true
@@ -4514,6 +4536,8 @@ func _open_campaign_menu(startup := false, feedback := "") -> void:
     title.custom_minimum_size.x = minf(title.get_minimum_size().x, room)
     title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     if not startup:
+        title.set_meta("realm_size", Vector3(size.x, size.y, ui_unit))
+        title.set_meta("campaign_feedback", feedback)
         title.add_theme_color_override("font_color", RealmUi.GOLD)
         _add_reward_choice(tr("Save Campaign"), _save_from_menu).name = "SaveCampaign"
         if CampaignSlots.any_exists(campaign_path):
