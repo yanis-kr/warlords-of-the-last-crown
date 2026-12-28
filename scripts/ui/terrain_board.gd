@@ -288,19 +288,22 @@ func _square_text(tile: Vector2i) -> String:
     var towers: Dictionary = state.known_towers(viewer)
     if towers.has(tile):
         lines.append("Watchtower")
-    for tower: Dictionary in towers.values():
-        if tile in tower.bridge_tiles or tile in tower.spur_tiles:
-            kind = Terrain.ROAD
+    var army: Dictionary = state.selected_army(viewer)
+    var approaches: Dictionary = state._known_access(army)[Movement.TOWER_APPROACH]
+    var axial := approaches.has(tile) and (army.is_empty() or not Movement.can_fly(army.troops))
+    if axial:
+        kind = Terrain.ROAD
     lines.append(Terrain.keys()[kind].capitalize())
     # Quote terrain entry in isolation, independent of adjacent obstacles and route length.
     var sample := {Vector2i.ZERO: kind, Vector2i.LEFT: Terrain.GRASSLAND, Vector2i(-1, -1): Terrain.GRASSLAND}
-    var army: Dictionary = state.selected_army(viewer)
     var costs := PackedStringArray()
     for start: Vector2i in [Vector2i.LEFT, Vector2i(-1, -1)]:
         var units := Movement.step_cost(sample, start, Vector2i.ZERO) if army.is_empty() else Movement.army_step_cost(sample, start, Vector2i.ZERO, army)
         costs.append(str(float(units) / Movement.UNITS_PER_POINT))
     if tile != gate or costs[0] == "0":
         lines.append("Impassable")
+    elif axial:
+        lines.append("%s MP straight only" % costs[0])
     else:
         lines.append("%s MP straight - %s diagonal" % [costs[0], costs[1]])
     var marker: Dictionary = state.scouted_landmarks(viewer).get(tile, {})

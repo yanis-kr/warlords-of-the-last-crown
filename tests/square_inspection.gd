@@ -48,6 +48,11 @@ func run() -> void:
     assert(board._hold.is_stopped())
     board._cancel_pointers()
     var guard := tile + Vector2i(2, 0)
+    var approaches: Dictionary = game._wall_access[Board.Movement.TOWER_APPROACH]
+    approaches[guard] = Vector2i.RIGHT
+    assert("0.5 MP straight only" in board._square_text(guard))
+    assert("diagonal" not in board._square_text(guard))
+    approaches.erase(guard)
     game.locations[guard] = {"name": "East Guard", "guarded": true,
         "guardians": {"dragons": 40}, "neutral_encounter": true}
     game._update_scouting(game.player)
