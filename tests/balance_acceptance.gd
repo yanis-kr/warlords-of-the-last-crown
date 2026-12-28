@@ -111,7 +111,7 @@ static func _recovery(check: Callable) -> void:
     _advance_to_day(game, 6)
     check.call(game.recruit_troops(1, capital.tile, "spearmen", 16, true) and army.troops.spearmen == 17,
         "Day 6 replenishment supplies the normal sixteen-Spearman recovery batch")
-    var nest_tile := Vector2i(17, 6)
+    var nest_tile := Vector2i(14, 8)
     game.locations[nest_tile].guarded = false
     army.tile = nest_tile
     army.troops.clear()

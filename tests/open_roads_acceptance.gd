@@ -13,6 +13,21 @@ static func run(check: Callable) -> void:
     for scenario: String in SEEDS:
         for map_seed in range(1, SEEDS[scenario] + 1):
             _map(check, Game.new(1, map_seed, scenario), "%s map %d" % [scenario, map_seed], scenario)
+    _fair(check)
+
+## Both kingdoms of a generated Small map have equally long ways to their own places. The seeds are those that once differed most (#864).
+static func _fair(check: Callable) -> void:
+    for map_seed: int in [5, 42, 164, 183, 301, 412, 477]:
+        var game := Game.new(1, map_seed, Game.SEEDED_SMALL)
+        var last := game.map_size - Vector2i.ONE
+        var far := game.terrain.size() * Movement.MAX_STEP_COST
+        var first := Movement.reachable(game.terrain, game.factions[1].capital.tile, far, game._wall_access)
+        var second := Movement.reachable(game.terrain, game.factions[2].capital.tile, far, game._wall_access)
+        var uneven := []
+        for tile: Vector2i in game.locations.keys() + game.hamlets.keys():
+            if first.get(tile, 0) != second.get(last - tile, 0):
+                uneven.append([tile, first.get(tile, 0), second.get(last - tile, 0)])
+        check.call(uneven.is_empty(), "seeded_small map %d: both kingdoms have equally long ways: %s" % [map_seed, uneven])
 
 static func _map(check: Callable, game: Game, map: String, scenario: String) -> void:
     var reach := {}
@@ -38,6 +53,7 @@ static func _map(check: Callable, game: Game, map: String, scenario: String) -> 
     if scenario in [Game.EXTRA_SMALL, Game.SEEDED_SMALL]:  # elsewhere a side road ends at the guarded site itself
         var beside := joined.keys().filter(func(tile: Vector2i) -> bool: return reach.has(tile))
         check.call(beside.is_empty(), "%s: no guard reaches a road: %s" % [map, beside])
+    check.call(not reach.has(game.burial_tile), "%s: no guard reaches the burial square" % map)
     var approaches := Watch.approaches(game._towers)
     for tile: Vector2i in approaches:
         check.call(not reach.has(tile), "%s: no guard reaches the tower road at %s" % [map, tile])

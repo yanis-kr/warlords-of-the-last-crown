@@ -251,6 +251,7 @@ static func run(check: Callable) -> void:
         "different factions may independently use the same number")
 
     var mobility := GameState.new()
+    mobility.locations.erase(Vector2i(11, 10))  # a band beside the square used here
     var mobile := mobility.selected_army(1)
     var mobile_id: int = mobility.army_roster(1, 1)[0]
     check.call(mobility.visiting_army_id(mobility.factions[1].capital.tile) == mobile_id

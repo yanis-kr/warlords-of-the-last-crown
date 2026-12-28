@@ -499,7 +499,7 @@ func _write_verified(game: Game, path: String) -> bool:
 func _write_dragon_visit(directory: String) -> bool:
 	var game := Game.new(1, 42)
 	var army := game.selected_army(1)
-	var lair := Vector2i(6, 17)
+	var lair := Vector2i(9, 15)
 	army.heroes[0].leadership = 80
 	army.tile = lair + Vector2i.LEFT
 	game.terrain[army.tile] = Game.Movement.Terrain.GRASSLAND

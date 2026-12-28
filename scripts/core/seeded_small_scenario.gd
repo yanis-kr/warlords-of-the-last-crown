@@ -38,7 +38,7 @@ static func create_map(seed: int) -> Dictionary:
     sites.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.y < b.y if a.y != b.y else a.x < b.x)
     _shuffle(sites, rng)
     var burial: Vector2i = sites.pop_back()
-    var locations := _locations(sites, home, terrain, cells)
+    var locations := _locations(sites, home, terrain, cells, burial)
     return {
         "terrain": terrain, "locations": locations, "burial_tile": burial,
         "factions": {1: Opening.create_faction("Human", home, 1),
@@ -119,10 +119,12 @@ static func _shuffle(tiles: Array[Vector2i], rng: RandomNumberGenerator) -> void
         tiles[index] = tiles[other]
         tiles[other] = tile
 
-static func _locations(tiles: Array[Vector2i], home: Vector2i, terrain: Dictionary, cells: Dictionary) -> Dictionary:
+static func _locations(tiles: Array[Vector2i], home: Vector2i, terrain: Dictionary, cells: Dictionary,
+        burial: Vector2i) -> Dictionary:
     var sites := {}
     # Guards first: they need room, and every other site keeps out of their reach.
-    var quiet: Array[Vector2i] = tiles.filter(func(tile: Vector2i) -> bool: return _quiet(tile, terrain, cells))
+    var quiet: Array[Vector2i] = tiles.filter(func(tile: Vector2i) -> bool: 
+        return _quiet(tile, terrain, cells) and mini(_apart(tile, burial), _apart(_opposite(tile), burial)) > 1)
     var dragons := _take_guarded(tiles, quiet, _foothills(quiet, home, terrain))
     var sword := _take_guarded(tiles, quiet, quiet)
     var eagles := _take_guarded(tiles, quiet, quiet)

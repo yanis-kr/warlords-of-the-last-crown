@@ -154,9 +154,9 @@ static func _recovery(check: Callable) -> void:
 
 static func _lair(check: Callable) -> void:
     var game := GameState.new(RIVAL)
-    var tile := Vector2i(6, 17)
+    var tile := Vector2i(9, 15)
     var army := game.selected_army(RIVAL)
-    army.tile = tile + Vector2i.LEFT
+    army.tile = tile + Vector2i.RIGHT
     army.troops = {"cavalry": 50}
     army.troop_origins = GameState.TroopRoster.from_counts(army.troops, "Human")
     army.heroes[0].leadership = 400
@@ -217,11 +217,19 @@ static func _opening(check: Callable) -> void:
         check.call(not ComputerOpponent._mobilize(game),
             "a visible raider on the approach preempts the quiet opening")
 
+## These cases need guards beside the roads, where they stood before 0.17.9 (#864).
+static func _guards_by_the_road(game: GameState) -> void:
+    for move: Array in [[Vector2i(14, 8), Vector2i(17, 6)], [Vector2i(9, 15), Vector2i(6, 17)], [Vector2i(11, 10), Vector2i(7, 9)],
+            [Vector2i(12, 13), Vector2i(16, 14)], [Vector2i(14, 6), Vector2i(14, 5)], [Vector2i(9, 17), Vector2i(9, 18)]]:
+        game.locations[move[1]] = game.locations[move[0]]
+        game.locations.erase(move[0])
+
 static func _route_budget(check: Callable) -> void:
     # Both shortcuts cross a guard zone. The preferred approach costs
     # 18 or 6 on its first step, with only 10 or 4 remaining.
     for i in 2:
         var game := GameState.new(2, [1, 4242][i])
+        _guards_by_the_road(game)
         game.ai_difficulties[2] = GameState.AiDifficulty.HARD
         game.day = [9, 3][i]
         var army := game.selected_army(2)
@@ -247,6 +255,7 @@ static func _route_budget(check: Callable) -> void:
 static func _split_defense(check: Callable) -> void:
     for distance in [3, 4]:
         var game := GameState.new(1, 1)
+        _guards_by_the_road(game)
         game.ai_difficulties = {2: GameState.AiDifficulty.EASY}
         var guard := game.selected_army(2)
         var carrier := game.selected_army(1)

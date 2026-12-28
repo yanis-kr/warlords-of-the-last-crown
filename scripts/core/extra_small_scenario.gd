@@ -104,7 +104,7 @@ static func create_locations() -> Dictionary:
         sites[tile] = {"name": "Map Fragment Site", "guarded": false, "fragment": true}
     var neutral_forces := {
         Vector2i(11, 3): {"spearmen": 8},
-        Vector2i(8, 9): {"spearmen": 6, "archers": 3},
+        Vector2i(11, 10): {"spearmen": 6, "archers": 3},
         Vector2i(1, 6): {"archers": 7},
         Vector2i(14, 6): {"spearmen": 6, "cavalry": 2},
         Vector2i(20, 5): {"spearmen": 4, "archers": 5},
