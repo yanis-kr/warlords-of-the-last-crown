@@ -58,7 +58,15 @@ static func _walk(check: Callable, tree: SceneTree, window: Vector2i, shot: Call
     main._offer_dig_stop(game.burial_tile)
     check.call(main._open_dialog() != null and main._open_dialog().get_ok_button().has_focus(), "Stop Here is ready in the dig question at %s" % window)
     await _dialog(see, main, "dig")
+    army.movement_spent = Vector2i(0, 1)
+    main._open_excavation()
+    check.call(main.excavation_panel.visible, "the dig itself opens at %s" % window)
+    await see.call("dig-start", main.excavation_panel)
+    main._close_excavation()
     army.tile = home
+    main._show_enemy_banner("Orange Kingdom is moving")
+    await see.call("rival", main.enemy_overlay)
+    main._hide_enemy_banner()
 
     hero.level = 4
     hero.level_options = ["leadership", "movement_bonus", "scouting"]
@@ -77,6 +85,12 @@ static func _walk(check: Callable, tree: SceneTree, window: Vector2i, shot: Call
     main._add_reward_choice("Take 500 gold", Callable(main, "_close_reward"))
     main._add_reward_choice("Later", Callable(main, "_close_reward"))
     await see.call("reward", main.reward_frame)
+    main._show_reward("Fallen kingdoms")
+    var notice := CityUi.label("Day 9 · The Orange Kingdom has fallen.", main._font(17))
+    notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    main._news_list().add_child(notice)
+    main._add_reward_choice("Continue", Callable(main, "_close_reward"))
+    await see.call("fallen-kingdoms", main.reward_frame)
     main._show_all_fallen()
     await see.call("fallen", main.reward_frame)
     main._close_reward()
@@ -136,7 +150,8 @@ static func _see(check: Callable, tree: SceneTree, main: Control, name: String, 
     if screen is Window:
         origin = Vector2(screen.position)
         for style_name: String in ["panel", "embedded_border", "embedded_unfocused_border"]:
-            if not screen.get_theme_stylebox(style_name) is StyleBoxFlat:
+            var side := screen.get_theme_stylebox(style_name) as StyleBoxFlat
+            if side == null or not side.bg_color in [RealmUi.PAGE_TOP, RealmUi.PAGE.lightened(0.03)]:
                 old.append([screen.name, style_name])
         check.call(room.encloses(Rect2(origin - Vector2(0, screen.get_theme_constant("title_height")), Vector2(screen.size) + Vector2(0, screen.get_theme_constant("title_height")))),
             "%s and its title stay on the screen at %s: %s %s" % [name, window, origin, screen.size])
@@ -166,11 +181,13 @@ static func _see(check: Callable, tree: SceneTree, main: Control, name: String, 
         if part is Button:
             if area.size.y < touch or area.size.x < touch:
                 small.append([part.name, area.size])
-            var plate := part.get_theme_stylebox("normal") as StyleBoxFlat
-            if plate != null:
-                golden += int(plate.bg_color == RealmUi.GOLD_FILL)
-                if _contrast(part.get_theme_color("font_color"), plate.bg_color) < 4.5:
-                    weak.append([part.name, part.text])
+            for state: Array in [["normal", "font_color"], ["hover", "font_hover_color"], ["pressed", "font_pressed_color"], ["disabled", "font_disabled_color"]]:
+                var plate := part.get_theme_stylebox(state[0]) as StyleBoxFlat
+                if plate == null:
+                    continue
+                golden += int(state[0] == "normal" and plate.bg_color == RealmUi.GOLD_FILL)
+                if _contrast(part.get_theme_color(state[1]), RealmUi.PAGE.blend(plate.bg_color)) < 4.5:
+                    weak.append([part.name, part.text, state[0]])
         elif part is Label and not part.text.strip_edges().is_empty():
             # The lightest plate a text here can stand on is the blue of a button.
             if _contrast(part.get_theme_color("font_color"), RealmUi.PLATE) < 4.5:

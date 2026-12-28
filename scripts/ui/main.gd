@@ -243,6 +243,7 @@ var join_button: Button
 var excavate_button: Button
 var excavator: OptionButton
 var excavation_panel: CenterContainer
+var fit_excavation := Callable()  # sizes the dig question for the screen it opens on
 var chest_button: Button
 var visit_button: Button
 var neutral_recruit_button: Button
@@ -1205,25 +1206,35 @@ func _add_excavation(layout: VBoxContainer) -> void:
     excavation_panel = CenterContainer.new()
     excavation_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
     layout.add_child(excavation_panel)
+    var frame := PanelContainer.new()
+    excavation_panel.add_child(frame)
     var choices := VBoxContainer.new()
     choices.add_theme_constant_override("separation", 8)
-    excavation_panel.add_child(choices)
+    frame.add_child(choices)
     var instructions := Label.new()
+    instructions.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    instructions.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     instructions.text = "Excavation uses all army movement.\nIt completes on your next turn."
     choices.add_child(instructions)
     excavator = OptionButton.new()
-    excavator.custom_minimum_size.y = 44
     choices.add_child(excavator)
     var start := Button.new()
     start.text = "Start Excavation"
-    start.custom_minimum_size.y = 44
     start.pressed.connect(_start_excavation)
     choices.add_child(start)
     var cancel := Button.new()
     cancel.text = "Cancel"
-    cancel.custom_minimum_size.y = 44
     cancel.pressed.connect(_close_excavation)
     choices.add_child(cancel)
+    fit_excavation = func() -> void:
+        frame.add_theme_stylebox_override("panel", RealmUi.window_style(14.0))
+        instructions.add_theme_font_size_override("font_size", _font(17))
+        instructions.add_theme_color_override("font_color", RealmUi.TEXT)
+        instructions.custom_minimum_size.x = _reward_width(300)
+        for button: Button in [excavator, start, cancel]:
+            RealmUi.style_button(button, button == start, _font(16))
+            button.custom_minimum_size.y = _u(48)
+    fit_excavation.call()
     excavation_panel.hide()
 
 func _open_excavation() -> void:
@@ -1233,6 +1244,7 @@ func _open_excavation() -> void:
     var army: Dictionary = state.selected_army(state.player)
     for hero: Dictionary in army.heroes:
         excavator.add_item(hero.name, hero.id)
+    fit_excavation.call()
     board_and_controls.hide()
     excavation_panel.show()
 
@@ -4087,12 +4099,12 @@ func _show_enemy_banner(text: String) -> void:
         var panel := PanelContainer.new()
         panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 12)
         panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-        panel.add_theme_stylebox_override("panel", UiStyle.card_style(Color("2b1f17")))
+        panel.add_theme_stylebox_override("panel", RealmUi.window_style(10.0))
         enemy_banner = Label.new()
         enemy_banner.name = "EnemyTurnBanner"
         enemy_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
         enemy_banner.add_theme_font_size_override("font_size", 18)
-        enemy_banner.add_theme_color_override("font_color", Color("f6e7c1"))
+        enemy_banner.add_theme_color_override("font_color", RealmUi.GOLD)
         enemy_banner.accessibility_live = AccessibilityServer.LIVE_POLITE
         panel.add_child(enemy_banner)
         enemy_overlay.frame = panel
