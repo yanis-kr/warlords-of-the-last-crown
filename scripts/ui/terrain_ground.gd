@@ -29,11 +29,10 @@ const FOG_FEATHER := 0.38
 const REMEMBERED_SHADE := Color(0.04, 0.07, 0.11, 0.45)
 const GROUND_SHADES := {
     Terrain.FOREST: Color(0.10, 0.22, 0.05, 0.30), Terrain.MOUNTAINS: Color(0.45, 0.44, 0.40, 0.45),
-    Terrain.HILLS: Color(0.45, 0.36, 0.18, 0.25),
 }
 
 ## Open land changes its character over some twelve squares: green and damp, plain, or sunny (#750). The tint stays off the
-## brown of hills, and no detail looks like a site: it must never be read as a rule. Each entry: picture, share, size in squares.
+## ochre of hills, and no detail looks like a site: it must never be read as a rule. Each entry: picture, share, size in squares.
 const LAND_SPAN := 9.0
 const GROUP_SPAN := 3.5
 const LUSH_TINT := Color(0.05, 0.27, 0.09, 0.34)
@@ -41,7 +40,6 @@ const SUNNY_TINT := Color(0.86, 0.66, 0.08, 0.17)
 const LUSH_DETAILS := [["fern_a", 0.30, 0.92], ["lush_grass_a", 0.22, 0.85], ["bush_a", 0.26, 0.84], ["bush_b", 0.22, 0.74]]
 const PLAIN_DETAILS := [["flowers_a", 0.32, 0.95], ["bush_a", 0.26, 0.76], ["lush_grass_a", 0.22, 0.80], ["rock_a", 0.20, 0.72]]
 const SUNNY_DETAILS := [["tall_grass_a", 0.38, 0.92], ["gorse_a", 0.28, 0.78], ["flowers_a", 0.18, 0.95], ["rock_a", 0.16, 0.70]]
-const HILL_DETAILS := [["rock_a", 0.55, 0.86], ["tall_grass_a", 0.30, 0.84], ["gorse_a", 0.15, 0.70]]
 const EDGE_DETAILS := [["fern_a", 0.38, 0.86], ["stump_a", 0.24, 0.66], ["log_a", 0.20, 0.76], ["bush_b", 0.18, 0.74]]
 const REEDS := [["reeds_a", 1.0, 0.92]]
 
@@ -311,7 +309,7 @@ func draw_land(block: Block) -> void:
             scenery.append(["forest_leaf_grove" if leafy else "forest_fir_cluster", tile, cell, 0.12])
         elif kind == Terrain.MOUNTAINS:
             scenery.append(["mountain_clump", tile, cell, 0.22])
-        elif kind != Terrain.GRASSLAND and kind != Terrain.HILLS:
+        elif kind != Terrain.GRASSLAND:  # hills too: what looks like meadow costs one movement point (#859)
             others.append([cell, kind])
             meadow = false
         if meadow:
@@ -319,8 +317,8 @@ func draw_land(block: Block) -> void:
             var id: String = ids[int(TerrainDecals.hash01(tile, 41) * float(ids.size())) % ids.size()]
             meadows.get_or_add(id, []).append(cell)
             _add_tint(tints, tile, cell)
-            if kind == Terrain.GRASSLAND or kind == Terrain.HILLS:
-                _add_details(tile, cell, kind, details)
+            if kind == Terrain.GRASSLAND:
+                _add_details(tile, cell, details)
         if GROUND_SHADES.has(kind):
             shades.append([cell, GROUND_SHADES[kind]])
         if kind in board.SOFT_TERRAIN:
@@ -387,19 +385,17 @@ func _add_tint(tints: Dictionary, tile: Vector2i, cell: Rect2) -> void:
 
 ## Small things on open land, in loose groups with empty ground between them. They keep to the sides of a square, clear of
 ## whoever stands in its middle.
-func _add_details(tile: Vector2i, cell: Rect2, kind: int, details: Dictionary) -> void:
+func _add_details(tile: Vector2i, cell: Rect2, details: Dictionary) -> void:
     var many := smoothstep(0.42, 0.72, _field(Vector2(tile), GROUP_SPAN, 62))
     var shore := _known_beside(tile, Terrain.WATER)
     var wood := _known_beside(tile, Terrain.FOREST)
-    var likely := maxf(lerpf(0.16, 0.80, many), 0.45 if shore or wood or kind == Terrain.HILLS else 0.0)
+    var likely := maxf(lerpf(0.16, 0.80, many), 0.45 if shore or wood else 0.0)
     for index in 2:
         if TerrainDecals.hash01(tile, 42 + index * 10) >= (likely if index == 0 else 0.45 * many):
             continue
         var land := _field(Vector2(tile), LAND_SPAN, 61)
         var choice := LUSH_DETAILS if land < 0.40 else (SUNNY_DETAILS if land > 0.60 else PLAIN_DETAILS)
-        if kind == Terrain.HILLS:
-            choice = HILL_DETAILS
-        elif index == 0 and shore:
+        if index == 0 and shore:
             choice = REEDS
         elif index == 0 and wood:
             choice = EDGE_DETAILS

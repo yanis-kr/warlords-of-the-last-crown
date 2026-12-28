@@ -47,7 +47,7 @@ func _run() -> void:
 	if source == "new":
 		instance._start_default_campaign()
 	else:
-		instance._resume_campaign(true)
+		instance._resume_campaign(true, instance.campaign_path)
 	for step in 6:
 		await process_frame
 	if instance.start_menu.visible or instance.reward_panel.visible:
