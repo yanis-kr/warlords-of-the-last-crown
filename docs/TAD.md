@@ -2,6 +2,8 @@
 
 Current amendments: [TAD v0.15 — Platforms and Worlds](tad-v15-platforms-and-worlds.md) takes precedence for platforms, map sizes, battle presentation, the hero screen, moving troops and artifacts, city navigation, the menu and other blocking windows, place buttons at the movement dial, and browser tests; [TAD v0.14 — Rival Human Kingdoms](tad-v14-rival-human-kingdoms.md) for kingdom and roster rules.
 
+> **Superseded by [v0.14](tad-v14-rival-human-kingdoms.md#compatibility-and-delivery) and #869.** All Orc references below, including setup, settlements, alternative troop names, encounters, art and test requirements, are historical. Rival human kingdoms use different banner colors. Campaigns containing retired factions, heroes, settlements or troop origins cannot be loaded.
+
 ## TAD v0.9 — Proposed consolidated Game Design Document
 
 - **Status:** Proposed new design baseline; awaiting owner approval. Until approval, v0.8 remains the approved baseline.

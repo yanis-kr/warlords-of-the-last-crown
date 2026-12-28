@@ -9,7 +9,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[2] / "assets" / "raven_crown"
 GATES = {"north": [1, 0], "east": [2, 1], "south": [1, 2], "west": [0, 1]}
 IMPORT_BUDGET = {"settlements": 3_000_000, "terrain": 1_500_000, "portraits": 2_000_000, "interface": 500_000}
-SETTLEMENTS = ("human-castle", "orc-fortress", "village", "town")
+SETTLEMENTS = ("human-castle", "village", "town")
 
 
 def validate_asset(asset):
@@ -35,7 +35,7 @@ def validate_asset(asset):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--settlements", action="store_true", help="Require all 16 settlement variants")
+    parser.add_argument("--settlements", action="store_true", help="Require all 12 settlement variants")
     parser.add_argument("--imports", action="store_true", help="Check imported texture sizes after Godot import")
     args = parser.parse_args()
     entries = json.loads((ROOT / "manifest.json").read_text(encoding="utf-8"))["assets"]

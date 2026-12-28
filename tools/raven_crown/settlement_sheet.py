@@ -11,7 +11,7 @@ from PIL import Image, ImageDraw
 TILE = 128
 SIZE = 3 * TILE
 GATES = {"north": (1, 0), "east": (2, 1), "south": (1, 2), "west": (0, 1)}
-KINDS = ("human-castle", "orc-fortress", "village", "town")
+KINDS = ("human-castle", "village", "town")
 
 
 def normalize(source: Path, facing: str) -> Image.Image:

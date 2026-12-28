@@ -947,7 +947,7 @@ func _draw_castle(gate: Vector2i, cells: Array, origin: Vector2, cell_size: floa
             draw_rect(target, Color("8c8472") * part.tint)
             draw_rect(target.grow(-cell_size * 0.08), Color("a39b86") * part.tint, false, maxf(1.0, cell_size * 0.02))
             continue
-        var sprite: Texture2D = _castle_sprite_for_facing(part.facing, _castle_civilization(gate))
+        var sprite: Texture2D = _castle_sprite_for_facing(part.facing)
         draw_texture_rect_region(sprite, target, part.source, part.tint)
 
 func _castle_art_plan(gate: Vector2i, known_cells: Array) -> Array:
@@ -962,7 +962,7 @@ func _castle_art_plan(gate: Vector2i, known_cells: Array) -> Array:
     var all_known := cells.size() == CASTLE_FOOTPRINT * CASTLE_FOOTPRINT
     # Keep partial art orientation-neutral to avoid exposing unseen footprint cells.
     var facing: Vector2i = state.settlement_gate_facing(gate) if all_known else Vector2i.ZERO
-    var cell_px: Vector2 = _castle_sprite_for_facing(facing, _castle_civilization(gate)).get_size() / float(CASTLE_FOOTPRINT)
+    var cell_px: Vector2 = _castle_sprite_for_facing(facing).get_size() / float(CASTLE_FOOTPRINT)
     var parts := []
     for tile: Vector2i in cells:
         var visibility: int = state.tile_visibility(state.player, tile)
@@ -978,14 +978,9 @@ func _castle_art_plan(gate: Vector2i, known_cells: Array) -> Array:
         parts.append({"tile": tile, "source": source, "tint": tint, "facing": facing})
     return parts
 
-## The scouted owner's civilization (fog-safe), so an Orc stronghold can use its own palisade art once delivered.
-func _castle_civilization(gate: Vector2i) -> String:
-    var owner: int = state.scouted_settlement_owner(state.player, state.settlement_at(gate))
-    return String(state.factions[owner].civilization) if owner >= 1 and state.factions.has(owner) else "Human"
-
-func _castle_sprite_for_facing(facing: Vector2i, civilization := "Human") -> Texture2D:
+func _castle_sprite_for_facing(facing: Vector2i) -> Texture2D:
     var direction: String = CASTLE_FACINGS.get(facing, "south")
-    return ArtAssets.texture(("fort_orc_" if civilization == "Orc" else "castle_human_") + direction)
+    return ArtAssets.texture("castle_human_" + direction)
 
 ## Marker taxonomy (TAD v0.12 3.5): green tick = completed construction, gold pennant = troops ready,
 ## red slashed shield = undefended. Colour is never the only signal; each has its own shape.
@@ -1232,5 +1227,5 @@ func _hero_marker_art(faction: Dictionary, army: Dictionary) -> Texture2D:
     if faction != state.factions[state.player]:
         return ArtAssets.hero_sprite(faction.civilization)
     match faction.civilization:
-        "Human", "Orc": return ArtAssets.hero_sprite(faction.civilization, String(army.heroes[0].get("class", "Warlord")), army.heroes[0])
+        "Human": return ArtAssets.hero_sprite(faction.civilization, String(army.heroes[0].get("class", "Warlord")), army.heroes[0])
     return null

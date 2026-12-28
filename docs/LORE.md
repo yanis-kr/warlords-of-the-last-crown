@@ -22,8 +22,7 @@ See the [Victory of the Crown rules](TAD.md#22-victory-of-the-crown-ultimate-art
 
 ## World principles
 
-- No civilization is inherently good or evil; loyalty belongs to a kingdom and its banner rather than a race.
-- Humans, orcs and other future civilizations can serve together.
+- Rival human kingdoms are distinguished by the colors of their banners.
 - Neutral settlements are independent communities that survived the collapse of the First Kingdom.
 - Lesser artifacts are remnants of ancient magical craftsmanship.
 - Resurrection is possible through ancient magical rituals.

@@ -5,18 +5,18 @@ const Production = preload("res://scripts/core/production.gd")
 const TroopRoster = preload("res://scripts/core/troop_roster.gd")
 
 const TROOP_NAMES := {
-    "spearmen": ["Spearmen", "Orc Spearmen"],
-    "archers": ["Archers", "Goblin Archers"],
-    "cavalry": ["Cavalry", "Wolf Riders"],
-    "giant_eagles": ["Giant Eagles", "Wyverns"],
-    "heavy_shooters": ["Ballista Squads", "Cyclopes"],
-    "dragons": ["Dragons", "Dragons"],
+    "spearmen": "Spearmen",
+    "archers": "Archers",
+    "cavalry": "Cavalry",
+    "giant_eagles": "Giant Eagles",
+    "heavy_shooters": "Ballista Squads",
+    "dragons": "Dragons",
 }
 
-static func troop_name(troop: String, civilization: String) -> String:
+static func troop_name(troop: String, _civilization: String) -> String:
     if not TROOP_NAMES.has(troop):
         return troop.capitalize()
-    return TROOP_NAMES[troop][1 if civilization == "Orc" else 0]
+    return TROOP_NAMES[troop]
 
 static func cohort_name(troop: String, origin: String) -> String:
     if origin == TroopRoster.UNKNOWN:

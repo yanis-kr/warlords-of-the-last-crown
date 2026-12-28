@@ -43,8 +43,8 @@ static func run(check: Callable) -> void:
     tree.root.add_child(report)
     var acknowledgments := [0]
     report.finished.connect(func() -> void: acknowledgments[0] += 1)
-    report.open(receipt, "Orc Realm", {gate_a: "Orc Capital"})
-    var correct_date := report.heading.text == "Day 11 · Orc Realm" \
+    report.open(receipt, "Rival Realm", {gate_a: "Rival Capital"})
+    var correct_date := report.heading.text == "Day 11 · Rival Realm" \
         and report.summary.text == "Week 3 · Day 1 of 5"
     var modal_blocks_map := report.visible and report.mouse_filter == Control.MOUSE_FILTER_STOP \
         and report.done.visible and report.done.custom_minimum_size.y >= 44
@@ -52,7 +52,7 @@ static func run(check: Callable) -> void:
     report.done.pressed.emit()
     check.call(correct_date and modal_blocks_map and not report.visible and acknowledgments[0] == 1,
         "daily report identifies incoming faction and accepts one mandatory acknowledgment")
-    report.open(receipt, "Orc Realm")
+    report.open(receipt, "Rival Realm")
     report.done.pressed.emit()
     check.call(acknowledgments[0] == 2,
         "a new daily receipt opens a fresh single acknowledgment lifecycle")

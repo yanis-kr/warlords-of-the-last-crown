@@ -155,7 +155,30 @@ func snapshot() -> Dictionary:
     data.campaign_id = campaign_id
     return data.duplicate(true)
 
+## Check before migrations or roster normalization can erase incompatible identities.
+## Reports, taverns and fallen heroes can contain nested copies. Ignore free text and names.
+static func contains_orcs(value: Variant, in_origins := false) -> bool:
+    if value is Array:
+        for item: Variant in value:
+            if contains_orcs(item, in_origins):
+                return true
+    elif value is Dictionary:
+        for key: Variant in value:
+            var child: Variant = value[key]
+            var origins := in_origins
+            if key is String:
+                if in_origins and key.to_lower() == "orc":
+                    return true
+                origins = in_origins or key == "origins" or key.ends_with("_origins")
+                if key in ["civilization", "portrait_variant", "origin"] and child is String and child.to_lower() == "orc":
+                    return true
+            if (child is Dictionary or child is Array) and contains_orcs(child, origins):
+                return true
+    return false
+
 func restore_snapshot(data: Dictionary, migrate_army_numbers := true, migrate_footprints := false) -> bool:
+    if contains_orcs(data):
+        return false
     data = data.duplicate(true)
     var version: Variant = data.get("generator_version", 0)
     if not version is int or version < 0:
@@ -281,7 +304,7 @@ func restore_snapshot(data: Dictionary, migrate_army_numbers := true, migrate_fo
                 or not data._visible.has(faction_id) or not data._explored.has(faction_id):
             return false
         var faction: Variant = data.factions[faction_id]
-        if not faction is Dictionary or faction.get("civilization") not in FactionSetup.SAVE_CIVILIZATIONS:
+        if not faction is Dictionary or faction.get("civilization") not in FactionSetup.CIVILIZATIONS:
             return false
         var color: Variant = faction.get("color", FactionSetup.COLORS.keys()[faction_id - 1])
         if not color is String or not FactionSetup.COLORS.has(color) or used_colors.has(color):

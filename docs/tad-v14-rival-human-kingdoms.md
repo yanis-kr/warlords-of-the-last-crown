@@ -36,8 +36,8 @@ Every value comes from the engine's daily receipt or directly from the campaign 
 
 ## Compatibility and delivery
 
-Keep save v12 and earlier migrations. Grandfather historical Orc factions, names, settlements, taverns and mixed origin cohorts on restore without rewriting history or redistributing casualties. Reject unknown civilizations. Legacy Random setup resolves to Human. Origin is provenance only.
+Keep save v12 and earlier migrations. Owner decision #869 supersedes grandfathering and the asset retention decision in #822. Refuse campaigns containing Orc factions, heroes, settlements or troop origins without modifying the save or active game. Remove the dedicated artwork. Reject unknown civilizations. Legacy Random setup resolves to Human. Origin is provenance only.
 
-Agent 2 owns deterministic rules, scenarios and headless tests. Agent 1 retains Raven Crown art, shared atlas coordinates, provenance and gate fixes in #583. Agent 3 should adapt #584 showcase, manifest lookups and labels to Human visuals and faction banners. Dedicated new Orc portraits in #582 are obsolete for fresh campaigns. Retain legacy assets. No new mechanics, balancing, multiplayer, store release or art redesign.
+Agent 2 owns deterministic rules, scenarios and headless tests. Agent 1 retains Raven Crown art, shared atlas coordinates, provenance and gate fixes in #583. Agent 3 should adapt #584 showcase, manifest lookups and labels to Human visuals and faction banners. No new mechanics, balancing, multiplayer, store release or art redesign.
 
 Require deterministic coverage of all sizes, duplicate colors, controller rotation, same-civilization battle and capture, recruitment, legacy saves, production and both victories. Preserve #541 iPhone portrait-first 390×844 Extra Small automation and separate physical acceptance. Browser and visual acceptance remain presentation work.

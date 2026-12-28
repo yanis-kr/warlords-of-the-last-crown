@@ -55,7 +55,7 @@ for (const [width, height] of [[390, 844], [375, 667]]) {
       await shot('hero-items');
     });
     await test.step('a stack offers Disband, and the question can be answered by touch', async () => {
-      const stack = (await names()).find(n => /^.+ · \d+ \(.*(Human|Orc|Unknown).*\)$/.test(n || ''));
+      const stack = (await names()).find(n => /^.+ · \d+ \(.*(Human|Neutral|Unknown).*\)$/.test(n || ''));
       expect(stack, 'the army row is on the screen').toBeTruthy();
       const exactly = new RegExp(`^${stack.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
       await tap(exactly, 'choose a stack');

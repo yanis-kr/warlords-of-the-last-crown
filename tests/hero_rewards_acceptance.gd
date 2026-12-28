@@ -123,7 +123,7 @@ static func _old_save(check: Callable) -> void:
 	data.factions[1].color = "Blue"
 	data.factions[1].capital.name = "Blue Human Capital"
 	data.factions[2].color = "Rose"
-	data.factions[2].capital.name = "Rose Orc Capital"
+	data.factions[2].capital.name = "Rose Human Capital"
 	check.call(game.restore_snapshot(data) and game.settlement_name(game.factions[1].capital) == "Blue Capital"
 		and game.settlement_name(game.factions[2].capital) == "Rose Capital" and game.faction_label(2) == "Rose Kingdom",
 		"a saved campaign shows the plain capital names")

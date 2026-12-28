@@ -20,12 +20,11 @@ static func _portraits(check: Callable) -> void:
                 missing.append("%s/%s" % [troop, origin])
     check.call(missing.is_empty(), "v0.12 troops: every troop renders for every origin, mixed or unknown (missing %s)" % str(missing))
     check.call(Slots.portrait_for("no_such_troop", "") != null, "v0.12 troops: an unrecognised troop shows the neutral cell")
-    check.call(Slots.dominant_origin({"Human": 2, "Orc": 5}) == "Orc" and Slots.dominant_origin({"Human": 3, "Orc": 3}) == "Human"
-        and Slots.dominant_origin({"Neutral": 4}) == "", "v0.12 troops: a mixed stack takes the majority origin, ties go Human")
+    check.call(Slots.dominant_origin({"Human": 2, "Neutral": 5}) == "Human"
+        and Slots.dominant_origin({"Neutral": 4}) == "", "mixed and neutral stacks use shared portraits")
     var human: Texture2D = Slots.portrait_for("spearmen", "Human")
-    var orc: Texture2D = Slots.portrait_for("spearmen", "Orc")
-    check.call(human != null and orc != null and human != orc and human.resource_path.contains("raven_crown"),
-        "v0.12 troops: Human spearmen use the Raven Crown portrait and Orc spearmen keep their own art")
+    check.call(human != null and human == Slots.portrait_for("spearmen", "Neutral") and human.resource_path.contains("raven_crown"),
+        "spearmen share the Raven Crown portrait")
 
 const UnitStats = preload("res://scripts/core/unit_stats.gd")
 const Movement = preload("res://scripts/core/movement.gd")

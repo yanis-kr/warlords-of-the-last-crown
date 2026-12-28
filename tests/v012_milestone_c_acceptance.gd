@@ -158,16 +158,16 @@ const CampaignSummaryScript = preload("res://scripts/ui/campaign_summary.gd")
 
 static func _timeline(check: Callable) -> void:
     var records := [
-        {"kind": "battle", "payload": {"day": 3, "tile": Vector2i(4, 5), "outcome": 0, "attacker_faction": 1, "defender_faction": 2, "captured": true, "capture_target": "Orc Capital"}},
+        {"kind": "battle", "payload": {"day": 3, "tile": Vector2i(4, 5), "outcome": 0, "attacker_faction": 1, "defender_faction": 2, "captured": true, "capture_target": "Rival Capital"}},
         {"kind": "battle", "payload": {"day": 2, "tile": Vector2i(1, 1), "outcome": 1, "attacker_faction": 1, "defender_faction": 0}},
         {"kind": "daily", "payload": {"turn": Vector2i(1, 2), "settlements": {Vector2i(2, 2): {"building": "barracks"}}}},
     ]
     var days: Array[Dictionary] = CampaignSummaryScript.timeline(records, 1)
     check.call(days.size() == 2 and days[0].day == 2 and days[1].day == 3, "v0.12 journal: the timeline is grouped by day in order")
-    check.call(str(days[1].lines[0]).begins_with("Captured Orc Capital") and str(days[0].lines).contains("Lost battle")
+    check.call(str(days[1].lines[0]).begins_with("Captured Rival Capital") and str(days[0].lines).contains("Lost battle")
         and str(days[0].lines).contains("Barracks completed"), "v0.12 journal: timeline lines name captures, lost battles and completed buildings")
     var other: Array[Dictionary] = CampaignSummaryScript.timeline(records, 2)
-    check.call(str(other[1].lines[0]).begins_with("Lost Orc Capital"), "v0.12 journal: the same history reads as a loss from the other seat")
+    check.call(str(other[1].lines[0]).begins_with("Lost Rival Capital"), "v0.12 journal: the same history reads as a loss from the other seat")
 
 ## Regression for a real attack through the engine (not a hand-built report): the journal totals must move.
 static func _live_stats(check: Callable) -> void:

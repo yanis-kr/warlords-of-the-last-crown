@@ -16,22 +16,6 @@
     ]
   },
   {
-    "path": "portraits/city-orc-fortress.png",
-    "size": [
-      160,
-      160
-    ],
-    "transparent": false,
-    "source": "ImageGen original exec-5b4f6238-2a94-4d68-9ba2-ed64e3446950.png, reference settlements/orc-fortress-south.png",
-    "method": "Generated lower three-quarter scene; center crop to square; Lanczos resize; optimize RGB PNG",
-    "license": "Original AI-generated project artwork; project settlement reference",
-    "usage": "orc-fortress settlement thumbnail without dynamic overlays",
-    "anchor": [
-      80,
-      80
-    ]
-  },
-  {
     "path": "portraits/city-village.png",
     "size": [
       160,

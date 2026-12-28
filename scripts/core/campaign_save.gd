@@ -68,6 +68,8 @@ static func read(path := PATH) -> Dictionary:
     if not data is Dictionary or not data.get("campaign") is Dictionary \
             or not data.get("awaiting_handoff") is bool:
         return {"error": ERR_FILE_CORRUPT}
+    if GameState.contains_orcs(data.campaign):
+        return {"error": ERR_UNAVAILABLE, "incompatible_campaign": true}
     if version < SCENARIO_VERSION:
         data.campaign.scenario_id = GameState.EXTRA_SMALL
     if version <= SINGLE_AI_VERSION:
