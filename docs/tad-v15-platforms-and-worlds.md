@@ -110,6 +110,8 @@ Owner decision of 2026-12-23. Moving things between heroes works as it does in H
 
 **Movement in parts (#839).** The hero alone (12 plus the personal bonus), the slowest troops, the army (their pace plus the best hero bonus, with the hero who gives it; equal bonuses are named together and count once), and what can still be spent today. Every slowest troop is marked in the army row with amber and the word "Slowest". On a short screen with several heroes, the next rank and the hero's solo pace open from the portrait.
 
+**Actions (#839).** Merge, Split army, Open City and Done stand together in the bottom row, as far as they apply. The row does not scroll.
+
 Artifacts are worn, taken off and handed to another hero of the same army on this screen, by the rules above; the other heroes of the army are portraits that accept a drop. The separate Artifacts screen, the Artifacts button and the "Give to" buttons are removed. "Forge the Lost Crown" moves here and appears only when the hero can forge it. It still asks for confirmation, because it ends the campaign. The help texts that say "Open Artifacts" point to the hero screen instead.
 
 Tapping a stack shows its values and Disband. Disband asks how many with the same slider and still needs a confirmation, because it is permanent. The quantity, To Ally, Meet / Exchange, To Army and To Garrison controls are removed. In a city the hero screen shows only the hero's army; the garrison, recruits, buildings and Tavern are on the city screen, which one button, Open City, opens; the city's header then says Hero and leads back. Merge stays one button.
