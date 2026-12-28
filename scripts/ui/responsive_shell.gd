@@ -48,7 +48,7 @@ func use_mockup_header(leave: Callable) -> void:
     heading.reparent(row)
     heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     heading.clip_text = true
-    heading.add_theme_color_override("font_color", Color("e9c46a"))
+    heading.add_theme_color_override("font_color", RealmUi.GOLD)
     close_button = _header_button("close", "Close", leave)
     row.add_child(close_button)
 
@@ -60,7 +60,7 @@ func _header_button(kind: String, accessible: String, action: Callable) -> Butto
     button.tooltip_text = accessible
     button.custom_minimum_size = Vector2(56, 44)
     UiStyle.keep_touch_height(button, 44.0, true)
-    UiStyle.steel_button(button)
+    RealmUi.style_button(button, false, 16)
     button.pressed.connect(action)
     track_action(button)
     return button
@@ -69,7 +69,7 @@ func _header_button(kind: String, accessible: String, action: Callable) -> Butto
 ## use_mockup_header; the screen styles its own content with RealmUi.
 func use_realm_style() -> void:
     page.add_theme_stylebox_override("panel", RealmUi.page_style())
-    RavenTheme.title_label(heading, 40)
+    RealmUi.style_title(heading, 40)
     heading.add_theme_color_override("font_color", RealmUi.GOLD)
     for button: Button in [back_button, close_button]:
         if button != null:

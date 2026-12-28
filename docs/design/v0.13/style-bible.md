@@ -14,7 +14,7 @@ One page for anyone adding art to v0.13 or later (TAD section 10, #567). Read it
 
 ![Meadow, human castle, spearman, sword, oak panel, dragon lair](anchor-board.png)
 
-These six shipped files are the reference for later generations. Supply the nearest one as the reference image and compare the result with it side by side.
+These five shipped files are the reference (the oak panel on the board was removed in 0.17.7, #854) for later generations. Supply the nearest one as the reference image and compare the result with it side by side.
 
 | Slot | File under `assets/raven_crown/` | Sets the standard for |
 | --- | --- | --- |
@@ -22,24 +22,23 @@ These six shipped files are the reference for later generations. Supply the near
 | Settlement | `settlements/human-castle-east.png` | View, stone, footprint, gate and road stub |
 | Portrait | `portraits/troop-spearmen.png` | Crop, face detail, sky backdrop |
 | Icon | `artifacts/sword_of_dominion.png` | Single object on dark ground, metal and gems |
-| Panel | `interface/carved-wood.png` | Oak, brass edge, empty centre |
 | Creature | `objects/dragon_lair.png` | Creature colour, silhouette on transparency |
 
 ## Palette and type
 
-The interface palette is defined in `scripts/ui/raven_theme.gd`, which wins if the two ever differ.
+The interface is night blue and gold (#837). `scripts/ui/realm_ui.gd` defines its palette and pieces and wins if the two ever differ. One filled gold button is the main action; a chosen tab or option turns gold.
 
 | Name | Hex | Name | Hex |
 | --- | --- | --- | --- |
-| Dark oak | `1d130c` | Parchment | `e8d9b0` |
-| Oak | `3a2616` | Shaded parchment | `cdb88a` |
-| Light oak | `5a3b22` | Ink | `2b1d12` |
-| Brass | `c9973a` | Navy | `14244a` |
-| Bright brass | `f1d08a` | Deep navy | `0c1630` |
-| Dark brass | `6b4a16` | Cream text | `f6e7c1` |
-| Danger | `b3412f` | | |
+| Page | `081427` | Text | `f4efe2` |
+| Top of the page | `17304d` | Quiet text | `b9c4d2` |
+| Plate | `152b43` | Gold words | `f8d78e` |
+| Pressed or empty plate | `0d1d30` | Gold fill | `f0c87b` |
+| Edge | `50677f` | Words on gold | `1b1a26` |
+| Good | `84d9ab` | Bad | `ff9d7a` |
+| Needs the eye | `ffc360` | | |
 
-Text uses Gelasio; Pirata One is for display titles only. Ink on parchment keeps a contrast of 10:1, every other enabled text pair 4.5:1 (disabled buttons are lower). The test suite checks the main pairs listed in `tests/v013_hud_acceptance.gd`; add a new pair there when you introduce one.
+Text uses Gelasio; Pirata One is for display titles only. Text on the page keeps a contrast of 10:1, every other enabled text pair 4.5:1 (disabled buttons are lower). The test suite checks the main pairs listed in `tests/v013_hud_acceptance.gd`; add a new pair there when you introduce one.
 
 ## Prompt templates
 

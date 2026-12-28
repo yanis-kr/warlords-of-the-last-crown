@@ -30,7 +30,7 @@ func _ready() -> void:
     heading = Label.new()
     heading.text = tr("Visiting heroes")
     heading.add_theme_font_size_override("font_size", 12)
-    heading.add_theme_color_override("font_color", Color("9fb0c4"))
+    heading.add_theme_color_override("font_color", RealmUi.QUIET)
     add_child(heading)
     tabs = HFlowContainer.new()
     tabs.add_theme_constant_override("h_separation", 8)
@@ -39,8 +39,8 @@ func _ready() -> void:
     card = PanelContainer.new()
     card.name = "VisitingHeroCard"
     var box := StyleBoxFlat.new()
-    box.bg_color = Color("101b2b")
-    box.border_color = Color("a68b3f")
+    box.bg_color = RealmUi.PLATE_DOWN
+    box.border_color = RealmUi.EDGE
     box.set_border_width_all(2)
     box.set_corner_radius_all(12)
     box.set_content_margin_all(8)
@@ -65,14 +65,14 @@ func _ready() -> void:
     column.add_child(card_title)
     card_troops = Label.new()
     card_troops.add_theme_font_size_override("font_size", 12)
-    card_troops.add_theme_color_override("font_color", Color("9fb0c4"))
+    card_troops.add_theme_color_override("font_color", RealmUi.QUIET)
     card_troops.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     column.add_child(card_troops)
     transfer_button = Button.new()
     transfer_button.name = "TransferTroops"
     transfer_button.text = tr("Transfer troops")
     transfer_button.custom_minimum_size = Vector2(176, 56)
-    UiStyle.gold_button(transfer_button)
+    RealmUi.style_button(transfer_button, true)
     transfer_button.add_theme_font_size_override("font_size", 18)
     transfer_button.pressed.connect(func() -> void: transfer_pressed.emit())
     row.add_child(transfer_button)

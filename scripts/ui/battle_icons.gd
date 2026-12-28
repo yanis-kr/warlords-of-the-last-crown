@@ -26,9 +26,9 @@ static func _shapes(kind: String) -> Array:
             return [[STEEL, _poly([20, 2, 22, 4, 10, 17, 7, 14])], [GRIP, _poly([4, 12, 6, 10, 14, 18, 12, 20])],
                 [GRIP, _poly([7, 15, 9, 17, 4, 22, 2, 20])]]
         "defense":
-            return [[RavenTheme.BRASS_DARK, _poly([12, 1, 21, 4, 21, 12, 17, 19, 12, 23, 7, 19, 3, 12, 3, 4])],
+            return [[RealmUi.GOLD_FILL.darkened(0.55), _poly([12, 1, 21, 4, 21, 12, 17, 19, 12, 23, 7, 19, 3, 12, 3, 4])],
                 [SHIELD, _poly([12, 3.5, 19, 6, 19, 12, 15.5, 17.5, 12, 20.5, 8.5, 17.5, 5, 12, 5, 6])],
-                [RavenTheme.BRASS, _poly([11, 5, 13, 5, 13, 18, 11, 18])], [RavenTheme.BRASS, _poly([6, 9, 18, 9, 18, 11, 6, 11])]]
+                [RealmUi.GOLD_FILL.darkened(0.15), _poly([11, 5, 13, 5, 13, 18, 11, 18])], [RealmUi.GOLD_FILL.darkened(0.15), _poly([6, 9, 18, 9, 18, 11, 6, 11])]]
         "luck":
             return [[LEAF, Vector2(8, 7), 4.4], [LEAF, Vector2(16, 7), 4.4], [LEAF, Vector2(8, 14), 4.4], [LEAF, Vector2(16, 14), 4.4],
                 [LEAF, _poly([11, 11, 13, 11, 16, 23, 13.5, 23])]]

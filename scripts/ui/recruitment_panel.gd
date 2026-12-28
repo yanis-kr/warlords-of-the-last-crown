@@ -39,7 +39,7 @@ var card: PanelContainer
 ## Opaque like the city screen, so no map shows around it.
 func _draw() -> void:
     var beside := get_viewport_rect().size.x > UiStyle.PANEL_SIZE.x
-    draw_rect(Rect2(Vector2.ZERO, size) if beside else Rect2(-global_position, get_viewport_rect().size), RavenTheme.WOOD_DARK)
+    draw_rect(Rect2(Vector2.ZERO, size) if beside else Rect2(-global_position, get_viewport_rect().size), RealmUi.PAGE)
 
 func _ready() -> void:
     resized.connect(queue_redraw)
@@ -113,7 +113,7 @@ func _ready() -> void:
 func _style() -> void:
     var points := CityUi.unit(self)
     shell.use_realm_style()
-    RavenTheme.title_label(shell.heading, int(25 * points))
+    RealmUi.style_title(shell.heading, int(25 * points))
     box.add_theme_constant_override("separation", int(8 * points))
     card.add_theme_stylebox_override("panel", CityUi.box(RealmUi.PLATE, RealmUi.EDGE, 2, 8, 8 * points))
     troop_portrait.custom_minimum_size = Vector2.ONE * (64 if CityUi.narrow(self) else 84) * points

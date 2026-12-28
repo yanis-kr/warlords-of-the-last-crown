@@ -194,7 +194,7 @@ func _build_header() -> void:
     money.alignment = BoxContainer.ALIGNMENT_CENTER
     money.add_theme_constant_override("separation", 0)
     row.add_child(money)
-    gold = CityUi.label("", 18, RavenTheme.BRASS_LIGHT, true)
+    gold = CityUi.label("", 18, RealmUi.GOLD, true)
     income = CityUi.label("", 13)
     money.add_child(gold)
     money.add_child(income)
@@ -223,9 +223,9 @@ func _dress(points: float) -> void:
     done.text = tr("Back") if past else tr("Map")
     done.accessibility_name = tr("Back") if past else tr("Back to map")
     done.custom_minimum_size.x = 84 * points
-    RavenTheme.title_label(title, int(25 * points))
+    RealmUi.style_title(title, int(25 * points))
     title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-    RavenTheme.title_label(heading, int(23 * points))
+    RealmUi.style_title(heading, int(23 * points))
     gold.add_theme_font_size_override("font_size", int(18 * points))
     income.add_theme_font_size_override("font_size", int(13 * points))
     coin.custom_minimum_size = Vector2.ONE * 20 * points
@@ -247,8 +247,8 @@ func _dress(points: float) -> void:
     for style: String in ["tab_unselected", "tab_hovered", "tab_disabled"]:
         tabs.add_theme_stylebox_override(style, other)
     tabs.add_theme_stylebox_override("tab_selected", chosen)
-    tabs.add_theme_color_override("font_selected_color", RavenTheme.INK)
-    tabs.add_theme_color_override("font_unselected_color", RavenTheme.CREAM)
+    tabs.add_theme_color_override("font_selected_color", RealmUi.ON_GOLD)
+    tabs.add_theme_color_override("font_unselected_color", RealmUi.TEXT)
     tabs.add_theme_color_override("font_hovered_color", Color.WHITE)
     for button: Button in [recruitment_filter, recruitment_sort, burial_button]:
         RealmUi.style_button(button, false, int(14 * points))
@@ -263,11 +263,11 @@ func _show_facts(counts: Array, points: float) -> void:
     for entry: Array in counts:
         var cell := PanelContainer.new()
         cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-        cell.add_theme_stylebox_override("panel", CityUi.box(RavenTheme.NAVY, RavenTheme.BRASS_DARK, 2, 8, 3 * points))
+        cell.add_theme_stylebox_override("panel", CityUi.box(RealmUi.PLATE, RealmUi.EDGE, 2, 8, 3 * points))
         var column := VBoxContainer.new()
         column.add_theme_constant_override("separation", 0)
         cell.add_child(column)
-        for part: Label in [CityUi.label(entry[1], 17 * points, RavenTheme.BRASS_LIGHT, true), CityUi.label(tr(entry[0]), 13 * points)]:
+        for part: Label in [CityUi.label(entry[1], 17 * points, RealmUi.GOLD, true), CityUi.label(tr(entry[0]), 13 * points)]:
             part.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
             column.add_child(part)
         facts.add_child(cell)
@@ -314,8 +314,8 @@ func _add_card(index: int, body: Control, spoken: String, points: float) -> void
     open_button.accessibility_name = spoken
     var fallen: bool = tabs.current_tab == Tab.HEROES and int(targets.get_item_metadata(index).army_id) == 0
     for style: String in ["normal", "hover", "pressed", "disabled"]:
-        open_button.add_theme_stylebox_override(style, CityUi.box(RavenTheme.NAVY if style == "pressed" else RavenTheme.NAVY_DEEP,
-            RavenTheme.BRASS if not fallen else RavenTheme.BRASS_DARK, 2, 10, 0))
+        open_button.add_theme_stylebox_override(style, CityUi.box(RealmUi.PLATE if style == "pressed" else RealmUi.PLATE_DOWN,
+            RealmUi.EDGE if not fallen else RealmUi.EDGE, 2, 10, 0))
     open_button.disabled = fallen
     open_button.pressed.connect(func() -> void:
         targets.select(index)
@@ -361,7 +361,7 @@ func _words(parent: Container, name_text: String, line: String, points: float) -
     column.alignment = BoxContainer.ALIGNMENT_CENTER
     column.add_theme_constant_override("separation", 0)
     parent.add_child(column)
-    for label: Label in [CityUi.label(name_text, 17 * points, RavenTheme.CREAM, true), CityUi.label(line, 14 * points, RavenTheme.PARCHMENT_DARK)]:
+    for label: Label in [CityUi.label(name_text, 17 * points, RealmUi.TEXT, true), CityUi.label(line, 14 * points, RealmUi.QUIET)]:
         label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
         column.add_child(label)
 
@@ -384,7 +384,7 @@ func _troops(parent: Container, troops: Dictionary, civilization: String, points
         pair.mouse_filter = Control.MOUSE_FILTER_IGNORE
         pair.add_theme_constant_override("separation", int(3 * points))
         pair.add_child(CityUi.picture(ArtAssets.troop_portrait(troop, civilization), 32 * points, 32 * points))
-        pair.add_child(CityUi.label(str(int(troops[troop])), 15 * points, RavenTheme.CREAM, true))
+        pair.add_child(CityUi.label(str(int(troops[troop])), 15 * points, RealmUi.TEXT, true))
         parent.add_child(pair)
 
 func _shortcut(parent: Container, caption: String, points: float, callback: Callable) -> Button:
@@ -419,7 +419,7 @@ func _attention(points: float) -> void:
         if matches.is_empty():
             continue
         if attention.get_child_count() == 0:
-            attention.add_child(CityUi.label(tr("Needs attention"), 15 * points, RavenTheme.BRASS_LIGHT, true))
+            attention.add_child(CityUi.label(tr("Needs attention"), 15 * points, RealmUi.GOLD, true))
         _shortcut(attention, "%s · %d" % [caption, matches.size()], points, func() -> void:
             var position: int = alert_cursor.get(key, 0) % matches.size()
             var index: int = matches[position]
@@ -578,7 +578,7 @@ func _deeds(body: VBoxContainer, hero: Dictionary, points: float) -> void:
     var lines := _hero_history_lines(hero)
     var all: bool = _histories_open.has(hero.id)
     for line: String in lines if all else lines.slice(maxi(0, lines.size() - 2)):
-        var label := CityUi.label(line.strip_edges(), 13 * points, RavenTheme.PARCHMENT_DARK)
+        var label := CityUi.label(line.strip_edges(), 13 * points, RealmUi.QUIET)
         label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
         body.add_child(label)
     if lines.size() <= 2:

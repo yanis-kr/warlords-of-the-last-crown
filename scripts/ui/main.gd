@@ -465,7 +465,7 @@ func _ready() -> void:
     TouchScroll.watch(get_tree())  # first, so that it sees every control made after it
     add_child(Sounds.new())  # first, so that it sees every button made after it
     add_child(Music.new())
-    theme = RavenTheme.build()
+    theme = RealmUi.theme()
     background = ColorRect.new()
     background.color = RealmUi.PAGE
     background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -631,7 +631,7 @@ func _ready() -> void:
     var menu_title := Label.new()
     menu_title.text = tr("Menu")
     menu_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    RavenTheme.title_label(menu_title, _font(22))
+    RealmUi.style_title(menu_title, _font(22))
     menu_header.add_child(menu_title)
     menu_header.add_child(close_actions_button)
     command_scroll = ScrollContainer.new()
