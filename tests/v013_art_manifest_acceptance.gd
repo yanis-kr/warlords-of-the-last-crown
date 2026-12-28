@@ -10,7 +10,7 @@ const STATUSES := ["temporary", "final"]
 const FILTERS := ["linear", "nearest"]
 # The owner asked for these families explicitly (castle, hamlet, mountain, forest, river, bridge, road, hero, troop, city). The interface is drawn by RealmUi since #854.
 const Ground = preload("res://scripts/ui/terrain_ground.gd")
-const REQUIRED_GROUPS := ["castle_human", "fort_orc", "hamlet", "mountain_clump", "forest_fir_cluster", "river", "bridge",
+const REQUIRED_GROUPS := ["castle_human", "hamlet", "mountain_clump", "forest_fir_cluster", "river", "bridge",
 	"road", "hero_mounted", "hero_portrait", "troop_portrait", "city_thumbnail"]
 
 static func run(check: Callable) -> void:
@@ -79,11 +79,9 @@ static func run(check: Callable) -> void:
 		check.call(is_equal_approx(weight, 1.0), "each scenery roll resolves to a picture")
 	var textured := true
 	for hero_class: String in ArtAssets.HERO_CLASSES:
-		for civilization: String in ["Human", "Orc"]:
-			textured = textured and ArtAssets.hero_portrait({"class": hero_class}, civilization) != null
+		textured = textured and ArtAssets.hero_portrait({"class": hero_class}, "Human") != null
 	for troop: String in ArtAssets.TROOP_ORDER:
-		for civilization: String in ["Human", "Orc"]:
-			textured = textured and ArtAssets.troop_portrait(troop, civilization) != null
+		textured = textured and ArtAssets.troop_portrait(troop, "Human") != null
 	check.call(textured and ArtAssets.hero_sprite("Human") != null and ArtAssets.city_thumbnail(false) != null,
 		"every hero, troop and city has its portrait")
 

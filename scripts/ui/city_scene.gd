@@ -235,6 +235,6 @@ func _backdrop_rect() -> Rect2:
 
 func _draw() -> void:
     draw_rect(Rect2(Vector2.ZERO, size), RealmUi.PAGE)
-    var texture := ArtAssets.texture("city_backdrop_orc" if city.get("civilization", "Human") == "Orc" else "city_backdrop_human")
+    var texture := ArtAssets.texture("city_backdrop_human")
     if texture != null:
         draw_texture_rect(texture, _backdrop_rect(), false)

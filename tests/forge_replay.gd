@@ -23,7 +23,7 @@ func _replay(seed_id: int) -> int:
     var hard: int = SEATS[seed_id]
     var seats := []
     for index in COLORS.size():
-        var seat := {"color": COLORS[index], "civilization": ["Human", "Orc"][index % 2]}
+        var seat := {"color": COLORS[index], "civilization": "Human"}
         if index != 0:
             seat.ai_difficulty = Game.AiDifficulty.HARD if index + 1 == hard else Game.AiDifficulty.NORMAL
         seats.append(seat)

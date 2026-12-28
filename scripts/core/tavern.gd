@@ -25,11 +25,9 @@ const FOUNDERS := {
 const RETIRED := {"Leofric": "male", "Lyanna": "female"}
 
 # Old saves and historical UI records may only have a name and class.
-static func portrait_variant(hero: Dictionary, civilization: String) -> String:
-    if civilization.to_lower() == "orc":
-        return "orc"
+static func portrait_variant(hero: Dictionary, _civilization: String) -> String:
     var saved: Variant = hero.get("portrait_variant")
-    if saved in ["male", "female", "orc"]:
+    if saved in ["male", "female"]:
         return saved
     var hero_name := str(hero.get("name", ""))
     if NAMES.Human.has(hero_name):
@@ -47,7 +45,7 @@ static func candidates(match_seed: int, faction_id: int, civilization: String, g
     var rng := RandomNumberGenerator.new()
     rng.seed = match_seed + faction_id * 1013 + generation * 7919
     var classes := Heroes.CLASSES.keys()
-    var names: Array = NAMES.Human.keys()  # an Orc kingdom of an old save hires from the same list
+    var names: Array = NAMES.Human.keys()
     for hero_name: String in used_names:
         names.erase(hero_name)
     if not previously_recruited:

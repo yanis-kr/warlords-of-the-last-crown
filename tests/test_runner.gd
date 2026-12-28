@@ -335,11 +335,11 @@ func _check_opening(game) -> void:
     check(game.factions.size() == 2 and game.factions.has(1) and game.factions.has(2),
         "scenario starts with exactly two player factions")
     var human: Dictionary = game.factions[1]
-    var orc: Dictionary = game.factions[2]
-    check(human.civilization == "Human" and orc.civilization == "Human",
+    var rival: Dictionary = game.factions[2]
+    check(human.civilization == "Human" and rival.civilization == "Human",
         "scenario has two Human capitals")
-    check(human.capital.tile != orc.capital.tile, "capital positions are distinct")
-    for faction: Dictionary in [human, orc]:
+    check(human.capital.tile != rival.capital.tile, "capital positions are distinct")
+    for faction: Dictionary in [human, rival]:
         var capital: Dictionary = faction.capital
         var hero: Dictionary = faction.armies.values()[0]
         var bounds := Rect2i(Vector2i.ZERO, game.map_size)
@@ -452,7 +452,7 @@ func _test_faction_setup() -> void:
         check(setup.resolve(seats, seat_count, 2, 42).is_empty(),
             "%d seats reject duplicate faction colors" % seat_count)
         seats[0].color = "Blue"
-        seats[0].civilization = "Orc"
+        seats[0].civilization = "Retired"
         check(setup.resolve(seats, seat_count, 2, 42).is_empty(), "legacy factions cannot start new games")
         seats[0].civilization = "Unknown"
         check(setup.resolve(seats, seat_count, 2, 42).is_empty(),
@@ -473,11 +473,6 @@ func _test_faction_setup() -> void:
     var restored := GameState.new()
     check(restored.restore_snapshot(original) and restored.snapshot() == original,
         "restoration keeps resolved faction colors, civilizations, controllers and starter")
-    var legacy := original.duplicate(true)
-    legacy.factions[2].civilization = "Orc"
-    legacy.factions[2].capital.civilization = "Orc"
-    check(restored.restore_snapshot(legacy) and restored.snapshot() == legacy,
-        "legacy Orc kingdoms survive restore without changing faction IDs or cohorts")
     seats[1].color = seats[0].color
     check(not game.reset(2, GameState.SMALL, seats) and game.snapshot() == original,
         "invalid setup does not replace the active campaign")
@@ -699,7 +694,7 @@ func _test_scouted_landmark_memory() -> void:
     var human := game.selected_army(1)
     var chest := Vector2i(8, 4)
     var hamlet_tile := Vector2i(7, 5)
-    var hamlet := preload("res://scripts/core/settlement.gd").create(hamlet_tile, "Orc", 0, {})
+    var hamlet := preload("res://scripts/core/settlement.gd").create(hamlet_tile, "Human", 0, {})
     game.hamlets[hamlet_tile] = hamlet
     game.locations[chest] = {"name": "Roadside Chest", "guarded": false, "chest": {"gold": 150, "xp": 100}}
     human.tile = Vector2i(6, 4)
@@ -714,11 +709,11 @@ func _test_scouted_landmark_memory() -> void:
         "a previously scouted chest stays a legal destination beyond current sight")
 
     game.end_turn(1)
-    var orc := game.selected_army(2)
-    orc.tile = chest
+    var rival := game.selected_army(2)
+    rival.tile = chest
     game._update_scouting(2)
     check(game.claim_chest(2, GameState.ChestReward.GOLD), "the other faction can collect the out-of-sight chest")
-    orc.tile = Vector2i(7, 4)
+    rival.tile = Vector2i(7, 4)
     game._update_scouting(2)
     check(game.attack_settlement(2, hamlet_tile).get("captured", false)
         and game.end_turn(2), "the other faction can capture the out-of-sight hamlet")
@@ -852,7 +847,7 @@ func _test_treasure_chests() -> void:
         "Extra Small has exactly the TAD chest distribution and total potential gold")
     var chest := Vector2i(8, 7)
     var human: Dictionary = game.selected_army(1)
-    var orc: Dictionary = game.selected_army(2)
+    var rival: Dictionary = game.selected_army(2)
     human.tile = chest
     game.locations[chest].guarded = true
     check(not game.claim_chest(1, GameState.ChestReward.GOLD), "guarded chests reject claims")
@@ -862,7 +857,7 @@ func _test_treasure_chests() -> void:
     check(game.chest_rewards(1) == {"gold": 150, "experience": 100}
         and game.chest_rewards(2).is_empty()
         and not game.claim_chest(2, GameState.ChestReward.GOLD)
-        and not game.claim_chest(1, GameState.ChestReward.EXPERIENCE, orc.heroes[0].id),
+        and not game.claim_chest(1, GameState.ChestReward.EXPERIENCE, rival.heroes[0].id),
         "chest offers belong to the active army and reject a hero from another faction")
     check(game.claim_chest(1, GameState.ChestReward.EXPERIENCE, companion.id)
         and companion.experience == 100 and human.heroes[0].experience == 0
@@ -870,12 +865,12 @@ func _test_treasure_chests() -> void:
         "choosing XP grants only XP to the chosen hero and consumes the chest")
     check(not game.claim_chest(1, GameState.ChestReward.GOLD), "the first army cannot claim twice")
     human.tile = game.factions[1].capital.tile
-    orc.tile = chest
+    rival.tile = chest
     game.end_turn(1)
     check(not game.claim_chest(2, GameState.ChestReward.GOLD), "the other faction cannot claim a looted chest")
-    orc.tile = Vector2i(5, 13)
+    rival.tile = Vector2i(5, 13)
     check(game.claim_chest(2, GameState.ChestReward.GOLD) and game.factions[2].gold == 750
-        and orc.heroes[0].experience == 0, "a large chest pays 350 gold without awarding XP")
+        and rival.heroes[0].experience == 0, "a large chest pays 350 gold without awarding XP")
     game.reset(1)
     check(game.locations.has(chest) and game.locations.has(Vector2i(5, 13))
         and game.selected_army(1).heroes[0].experience == 0,
@@ -887,7 +882,7 @@ func _test_map_fragments() -> void:
     var hidden := Vector2i(-1, -1)
     var burial := Scenario.BURIAL_TILE
     var human: Dictionary = game.selected_army(1)
-    var orc: Dictionary = game.selected_army(2)
+    var rival: Dictionary = game.selected_army(2)
     var starting_hero: Dictionary = human.heroes.front()
     var companion := GameState.Heroes.create(3, "Ranger", "Lysa")
     var third_hero := GameState.Heroes.create(4, "Ranger", "Mira")
@@ -938,10 +933,10 @@ func _test_map_fragments() -> void:
     check(game.move_direction(1, Vector2i.UP) and companion.experience == 149 and third_hero.experience == 99
         and game.revealed_burial_tile(1) == burial, "losing the discovering hero preserves knowledge without repeat XP")
     human.tile = game.factions[1].capital.tile
-    orc.tile = first + Vector2i.DOWN
+    rival.tile = first + Vector2i.DOWN
     game.end_turn(1)
     check(game.move_direction(2, Vector2i.UP) and game.fragment_count(2) == 1
-        and orc.heroes[0].experience == 100 and game.revealed_burial_tile(2) == hidden,
+        and rival.heroes[0].experience == 100 and game.revealed_burial_tile(2) == hidden,
         "the opponent can discover the same fragment independently")
     game.reset(1)
     check(game.fragment_count(1) == 0 and game.fragment_count(2) == 0
@@ -2311,23 +2306,23 @@ func _test_troop_origins() -> void:
     check(game.army_origins(army).spearmen == {"Human": 8}
         and game.garrison_origins(annex).spearmen == {"Human": 10},
         "scenario forces start with the actual civilization of their troops")
-    # Historical captured settlements retain their original recruitment cohorts.
-    annex.civilization = "Orc"
-    annex.garrison_origins = {"spearmen": {"Orc": 10}}
+    # A legacy army with unknown provenance recruits from a captured human city.
+    army.troop_origins = {"spearmen": {"Unknown": 8}}
     annex.owner = 1
     game.selected_army(2).tile = annex.tile + Vector2i.LEFT
     army.tile = annex.tile
     check(game.recruit_troops(1, annex.tile, "spearmen", 4, true)
-        and game.army_origins(army).spearmen == {"Human": 8, "Orc": 4},
+        and game.army_origins(army).spearmen == {"Unknown": 8, "Human": 4},
         "a visiting army recruits the captured settlement's original civilization")
     army.movement_spent = Vector2i(1, 2)
     check(game.transfer_at_capital(1, "spearmen", 6, false)
-        and game.garrison_origins(annex).spearmen == {"Human": 4, "Orc": 12}
-        and game.army_origins(army).spearmen == {"Human": 4, "Orc": 2},
+        and game.garrison_origins(annex).spearmen == {"Unknown": 4, "Human": 12}
+        and game.army_origins(army).spearmen == {"Unknown": 4, "Human": 2},
         "depositing mixed troops carries proportional origin counts into the garrison")
+    # Both shares have a half-unit remainder. Human takes the tie before Unknown.
     check(game.transfer_at_capital(1, "spearmen", 6, true)
-        and game.garrison_origins(annex).spearmen == {"Human": 2, "Orc": 8}
-        and game.army_origins(army).spearmen == {"Human": 6, "Orc": 6}
+        and game.garrison_origins(annex).spearmen == {"Unknown": 3, "Human": 7}
+        and game.army_origins(army).spearmen == {"Unknown": 5, "Human": 7}
         and army.movement_spent == Vector2i(1, 2),
         "withdrawing troops preserves both provenance and movement already spent")
     var legacy := game.snapshot()
@@ -2350,13 +2345,13 @@ func _test_troop_origins() -> void:
     var defenders := contest.selected_army(2)
     defenders.tile = Vector2i(5, 4)
     attackers.troops = {"spearmen": 24, "archers": 14}
-    attackers.troop_origins = {"spearmen": {"Human": 16, "Orc": 8}, "archers": {"Human": 14}}
+    attackers.troop_origins = {"spearmen": {"Human": 16, "Unknown": 8}, "archers": {"Human": 14}}
     contest._update_scouting(1)
     var before_battle := contest.snapshot()
     var battle := contest.attack_army(1, defenders.tile)
     var surviving: int = battle.attacker.troops.get("spearmen", 0)
     var cohorts: Dictionary = battle.attacker.troop_origins.get("spearmen", {})
-    check(surviving > 0 and surviving < 24 and cohorts.get("Human", 0) + cohorts.get("Orc", 0) == surviving
+    check(surviving > 0 and surviving < 24 and cohorts.get("Human", 0) + cohorts.get("Unknown", 0) == surviving
         and absi(cohorts.get("Human", 0) * 3 - surviving * 2) <= 1,
         "ordinary battle losses are apportioned to same-tier cohorts without changing total survivors")
     check(restored.restore_snapshot(before_battle)
@@ -2364,31 +2359,31 @@ func _test_troop_origins() -> void:
         "restoring a battle preserves mixed casualties and the resulting roster deterministically")
     var playback := preload("res://scripts/ui/battle_report.gd").new()
     root.add_child(playback)
-    playback.open(battle, "Human", "Orc")
+    playback.open(battle, "Human", "Human")
     playback._set_speed(3)
     check(playback.columns[0].text.contains("Spearmen · %d left of 16" % cohorts.get("Human", 0))
-        and playback.columns[0].text.contains("Orc Spearmen · %d left of 8" % cohorts.get("Orc", 0)),
+        and playback.columns[0].text.contains("Spearmen (origin unknown) · %d left of 8" % cohorts.get("Unknown", 0)),
         "the final combat report shows remaining troops separately by original civilization")
     playback.free()
     var roster = GameState.TroopRoster
-    check(roster.stationed_survivors({"Orc": 1}, {"Human": 1}, {"Orc": 1}, 1).is_empty()
-        and roster.stationed_survivors({"Human": 2, "Orc": 1}, {"Human": 2}, {"Human": 2, "Orc": 2}, 1) == {"Human": 1},
+    check(roster.stationed_survivors({"Unknown": 1}, {"Human": 1}, {"Unknown": 1}, 1).is_empty()
+        and roster.stationed_survivors({"Human": 2, "Unknown": 1}, {"Human": 2}, {"Human": 2, "Unknown": 2}, 1) == {"Human": 1},
         "settlement defense keeps survivors in their original garrison or visiting army")
 
     var formation_game := GameState.new()
     var formation_army := formation_game.selected_army(1)
     formation_army.heroes.append(GameState.Heroes.create(3, "Ranger", "Scout"))
     formation_army.troops = {"spearmen": 12}
-    formation_army.troop_origins = {"spearmen": {"Human": 8, "Orc": 4}}
+    formation_army.troop_origins = {"spearmen": {"Human": 8, "Unknown": 4}}
     var destination := Vector2i(5, 4)
     check(formation_game.split_army(1, 3, {"spearmen": 6}, destination)
-        and formation_game.army_origins(formation_army).spearmen == {"Human": 4, "Orc": 2},
+        and formation_game.army_origins(formation_army).spearmen == {"Human": 4, "Unknown": 2},
         "splitting a mixed army partitions its existing origin counts")
     var split_id := formation_game.army_id_at(1, destination)
     check(formation_game.merge_with_army(1, split_id)
-        and formation_game.army_origins(formation_game.selected_army(1)).spearmen == {"Human": 8, "Orc": 4}
+        and formation_game.army_origins(formation_game.selected_army(1)).spearmen == {"Human": 8, "Unknown": 4}
         and formation_game.disband_troops(1, "spearmen", 3)
-        and formation_game.army_origins(formation_game.selected_army(1)).spearmen == {"Human": 6, "Orc": 3},
+        and formation_game.army_origins(formation_game.selected_army(1)).spearmen == {"Human": 6, "Unknown": 3},
         "merging restores exact origin counts and disbanding removes the selected proportion without duplication")
 
 func _test_neutral_recruitment_scene() -> void:
@@ -2477,15 +2472,15 @@ func _test_neutral_offers() -> void:
     check(not game.accept_neutral_offer(1, paid) and game.neutral_offer(1, paid).restriction == "Not enough gold"
         and game.factions[1].gold == 164 and army.tile != paid, "an unaffordable offer leaves army and gold intact")
     army.tile = game.factions[1].capital.tile
-    var orc := game.selected_army(2)
-    orc.tile = paid + Vector2i.RIGHT
+    var rival := game.selected_army(2)
+    rival.tile = paid + Vector2i.RIGHT
     game._update_scouting(2)
     game.end_turn(1)
     check(game.neutral_offer(2, paid).price == 165 and game.accept_neutral_offer(2, paid)
-        and game.factions[2].gold == 235 and orc.troops == {"spearmen": 12, "archers": 13},
+        and game.factions[2].gold == 235 and rival.troops == {"spearmen": 12, "archers": 13},
         "leaving the offer available lets the rival faction accept it at the same price")
     var nest := Vector2i(17, 6)
-    orc.tile = nest + Vector2i.UP
+    rival.tile = nest + Vector2i.UP
     game._update_scouting(2)
     check(game.can_attack_neutral(2, nest) and game.neutral_offer(2, nest).is_empty(),
         "rare creature guardians never offer to join")
@@ -2899,16 +2894,16 @@ func _test_main_scene() -> void:
         and instance.gold_label.text == str(instance.state.factions[1].gold)
         and instance.state.factions[1].gold != instance.state.factions[2].gold,
         "Ready reveals the incoming faction's treasury after income")
-    var orc_gold: int = instance.state.factions[2].gold
+    var rival_gold: int = instance.state.factions[2].gold
     end_button.pressed.emit()
     _confirm_end_turn_warning(instance)
-    var orc_income: int = instance.state.daily_income(2)
+    var rival_income: int = instance.state.daily_income(2)
     instance.ready_button.pressed.emit()
     check(instance.player_label.text == "Player 2 · Orange Kingdom" and instance.day_label.text == "Day 2",
         "UI shows the next day with the Orange faction first")
     if instance.new_day_report.visible:
         instance.new_day_report.done.pressed.emit()
-    check(orc_income > 0 and instance.gold_label.text == str(orc_gold + orc_income),
+    check(rival_income > 0 and instance.gold_label.text == str(rival_gold + rival_income),
         "the map shows the Orange balance after the next day's income")
     instance.free()
     root.size = main_scene_prior_size
@@ -3007,7 +3002,7 @@ func _test_adjacent_army_transfer() -> void:
     source.heroes.append(GameState.Heroes.create(101, "Ranger", "B"))
     game._ensure_army_number(1, source)
     source.troops = {"spearmen": 8}
-    source.troop_origins = {"spearmen": {"Human": 4, "Orc": 4}}
+    source.troop_origins = {"spearmen": {"Human": 4, "Unknown": 4}}
     source.movement_spent = Vector2i(3, 4)
     var target_tile: Vector2i = source.tile + Vector2i.RIGHT
     var target := Scenario.create_warlord_army(102, target_tile, {})
@@ -3026,9 +3021,9 @@ func _test_adjacent_army_transfer() -> void:
         and not game.merge_with_army(1, target_id) and game.snapshot() == before,
         "invalid handoffs are atomic and the three-hero merger restriction still applies")
     target = game.factions[1].armies[target_id]
-    check(_hand_over(game, 1, target_id, {"spearmen": {"Human": 2, "Orc": 2}})
-        and game.army_origins(source) == {"spearmen": {"Human": 2, "Orc": 2}}
-        and game.army_origins(target) == {"spearmen": {"Human": 2, "Orc": 2}}
+    check(_hand_over(game, 1, target_id, {"spearmen": {"Human": 2, "Unknown": 2}})
+        and game.army_origins(source) == {"spearmen": {"Human": 2, "Unknown": 2}}
+        and game.army_origins(target) == {"spearmen": {"Human": 2, "Unknown": 2}}
         and source.troops == {"spearmen": 4} and target.troops == {"spearmen": 4}
         and source.tile == source_tile and target.tile == target_tile
         and source.heroes.size() == 3 and target.heroes.size() == 3
@@ -3094,14 +3089,12 @@ func _test_settlement_visiting_hero_tabs_scene() -> void:
     panel.open(game, game.factions[1].capital.tile)
     var tabs = panel.hero_tabs
     check(tabs.visible and tabs.tabs.get_child_count() == 3, "settlement exposes three visiting hero tabs")
-    # #529: a Human hero visiting an Orc-cultured settlement keeps the Human portrait row.
-    game.factions[1].capital.civilization = "Orc"
     panel._refresh()
     var visiting_icon: Texture2D = tabs.tabs.get_child(0).icon
     var human_busts: Array = ArtAssets.HERO_CLASSES.map(func(hero_class: String) -> Texture2D:
         return ArtAssets.hero_portrait({"class": hero_class}, "Human"))
     check(game.factions[1].civilization == "Human" and visiting_icon != null and visiting_icon in human_busts,
-        "a Human hero in an Orc-cultured settlement keeps the Human portrait")
+        "a Human hero visiting a settlement keeps the Human portrait")
     game.factions[1].capital.civilization = "Human"
     panel._refresh()
     tabs.tabs.get_child(1).pressed.emit()
@@ -3872,7 +3865,7 @@ func _test_grand_guardian() -> void:
     attacker.heroes[0].class = "Warden"
     attacker.heroes[0].level = 20
     attacker.troops = {"spearmen": 16, "archers": 16}
-    attacker.troop_origins = {"spearmen": {"Human": 8, "Orc": 8}, "archers": {"Human": 8, "Orc": 8}}
+    attacker.troop_origins = {"spearmen": {"Human": 8, "Unknown": 8}, "archers": {"Human": 8, "Unknown": 8}}
     defender.troops = {"spearmen": 14, "archers": 8}
     var expected := Battle.resolve(attacker, defender, 42, 0, false, true)
     var lost := 0
@@ -3893,8 +3886,8 @@ func _test_grand_guardian() -> void:
     for troop: String in actual.attacker.troops:
         var cohort: Dictionary = actual.attacker.troop_origins[troop]
         var human: int = cohort.get("Human", 0)
-        var orc: int = cohort.get("Orc", 0)
-        proportional = proportional and human + orc == actual.attacker.troops[troop] and absi(human - orc) <= 1
+        var unknown: int = cohort.get("Unknown", 0)
+        proportional = proportional and human + unknown == actual.attacker.troops[troop] and absi(human - unknown) <= 1
     check(proportional, "Warden recovery preserves the proportion and total of each surviving same-tier roster")
     check(Battle.save_casualties({"troops": {"spearmen": 4, "archers": 1}}, {"troops": {}, "heroes": []}).is_empty(),
         "a fallen Warden cannot save troops for a surviving garrison")
@@ -4490,6 +4483,39 @@ func _test_saved_combat() -> void:
         "overwriting the slot restores the completed campaign on the next read")
     DirAccess.remove_absolute(path)
 
+func _test_incompatible_saves(game: GameState, path: String) -> void:
+    const Slots = preload("res://scripts/core/campaign_slots.gd")
+    var initial := game.snapshot()
+    var backup := path + Slots.BACKUP
+    check(CampaignSave.write(game, false, backup) == OK and Slots.read(backup).state.snapshot() == initial,
+        "a compatible save loads unchanged")
+    for kind in ["faction", "capital", "hero", "candidate", "army", "garrison", "guardians"]:
+        var data := initial.duplicate(true)
+        var faction: Dictionary = data.factions[1]
+        var army: Dictionary = faction.armies[data._selected_armies[1]]
+        match kind:
+            "faction": faction.civilization = "Orc"
+            "capital": faction.capital.civilization = "Orc"
+            "hero": army.heroes[0].portrait_variant = "orc"
+            "candidate": faction.tavern.candidates[0].portrait_variant = "orc"
+            "army": army.troop_origins.spearmen = {"Orc": army.troops.spearmen}
+            "garrison": faction.capital.garrison_origins.spearmen = {"Orc": faction.capital.garrison.spearmen}
+            "guardians": data.locations.values()[0].guardian_origins = {"spearmen": {&"Orc": 1}}
+        var payload := var_to_bytes({"campaign": data, "awaiting_handoff": false, "footprint_cells": game.footprint_cells})
+        var file := FileAccess.open(path, FileAccess.WRITE)
+        file.store_32(CampaignSave.MAGIC)
+        file.store_32(CampaignSave.VERSION)
+        file.store_buffer(CampaignSave._digest(payload))
+        file.store_buffer(payload)
+        file.close()
+        var before := FileAccess.get_file_as_bytes(path)
+        var result := Slots.read(path)
+        check(result.error == ERR_UNAVAILABLE and not result.has("state") and not game.restore_snapshot(data)
+            and game.snapshot() == initial and FileAccess.get_file_as_bytes(path) == before
+            and Slots.read(backup).state.snapshot() == initial, "incompatible %s refuses load without fallback or mutation" % kind)
+    DirAccess.remove_absolute(path)
+    DirAccess.remove_absolute(backup)
+
 func _test_save_errors() -> void:
     var path := "user://m9-error-test-%d.save" % Time.get_ticks_usec()
     var game := GameState.new()
@@ -4533,6 +4559,8 @@ func _test_save_errors() -> void:
     check(migrated.error == OK and migrated.awaiting_handoff and migrated.state.snapshot() == initial,
         "version-one Extra Small saves migrate with an empty hamlet collection")
     DirAccess.remove_absolute(path)
+
+    _test_incompatible_saves(game, path)
 
     var invalid := initial.duplicate(true)
     invalid.erase("day")
@@ -4909,7 +4937,7 @@ func _test_computer_opponent() -> void:
     game.computer_faction = 1
     game.locations.clear()
     var site := Vector2i(8, 4)
-    game.hamlets[site] = GameState.Scenario.Settlement.create(site, "Orc", 0, {"spearmen": 20})
+    game.hamlets[site] = GameState.Scenario.Settlement.create(site, "Human", 0, {"spearmen": 20})
     game.hamlets[site].name = "Bridge Hamlet"
     game.footprint_cells = GameState.Footprints.build(game.snapshot(), game.scenario_id, game.map_size)
     game._record_gate_orientation(game.factions, game.hamlets)
@@ -5350,7 +5378,7 @@ func _test_hamlet_capture() -> void:
     var game := GameState.new(1, 42)
     var tile := Vector2i(8, 4)
     game.locations.clear()
-    var hamlet := settlement_factory.create(tile, "Orc", 0, {"spearmen": 20})
+    var hamlet := settlement_factory.create(tile, "Human", 0, {"spearmen": 20})
     hamlet.name = "Bridge Hamlet"
     game.hamlets[tile] = hamlet
     game.footprint_cells = GameState.Footprints.build(game.snapshot(), game.scenario_id, game.map_size)
@@ -5371,7 +5399,7 @@ func _test_hamlet_capture() -> void:
     check(game.attack_settlement(1, tile).is_empty() and game.selected_army(1).heroes[0].experience == 400,
         "a friendly gate grants no additional experience")
     check(battle.captured and battle.neutral_name == "Bridge Hamlet" and battle.capture_experience == 200
-        and hamlet.owner == 1 and hamlet.civilization == "Orc" and hamlet.garrison.is_empty()
+        and hamlet.owner == 1 and hamlet.civilization == "Human" and hamlet.garrison.is_empty()
         and game.managed_settlement(1) == hamlet, "day-one conquest gains the hamlet and preserves its civilization")
     check(game.daily_income(1) == 200 and not game.start_construction(1, tile, "Barracks"),
         "occupation prevents immediate income and rebuilding")
@@ -5399,7 +5427,7 @@ func _test_hamlet_capture() -> void:
 
     game = GameState.new(1, 42)
     tile = Vector2i(5, 4)
-    game.hamlets[tile] = settlement_factory.create(tile, "Orc", 0, {"spearmen": 20})
+    game.hamlets[tile] = settlement_factory.create(tile, "Human", 0, {"spearmen": 20})
     game.selected_army(1).troops.clear()
     game.selected_army(1).heroes[0].hp = 1
     battle = game.attack_settlement(1, tile)
@@ -6429,25 +6457,13 @@ func _test_hero_marker_privacy() -> void:
     check(legacy_art != null and legacy_art == ArtAssets.texture("hero_mounted_warlord_human_female") and army.heroes[0] == legacy,
         "legacy named hero resolves its mounted identity without modifying the save")
     army.heroes = original_heroes
-    for rider: String in ["warlord_human", "warlord_human_female", "warden_human", "ranger_human", "ranger_human_male", "commander_orc"]:
+    for rider: String in ["warlord_human", "warlord_human_female", "warden_human", "ranger_human", "ranger_human_male"]:
         var art: Image = ArtAssets.texture("hero_mounted_" + rider).get_image()
         if art.is_compressed():
             art.decompress()
         var top: int = art.get_used_rect().position.y
         var head: Rect2i = art.get_region(Rect2i(0, top, art.get_width(), int(art.get_height() * 0.16))).get_used_rect()
         check(board.MOUNTED_POLE * art.get_width() < head.position.x, "the banner's lance stands clear of the head of %s" % rider)
-    var snapshot := game.snapshot().duplicate(true)
-    snapshot.factions[1].armies[snapshot._selected_armies[1]].heroes[0].portrait_variant = "orc"
-    var restored := GameState.new()
-    var restored_ok: bool = restored.restore_snapshot(snapshot)
-    if restored_ok:
-        board.state = restored
-        var orc_marker: Texture2D = board._hero_marker_art(restored.factions[1], restored.selected_army(1))
-        check(orc_marker != null and orc_marker == ArtAssets.hero_sprite("Orc") and restored.snapshot() == snapshot,
-            "restored Human faction hero with Orc identity matches its portrait without mutating state")
-    else:
-        check(false, "Human faction snapshot with Orc identity restores")
-    board.state = game
     # TAD v0.14: rivals ride the shared mounted art too, but one generic rider whatever their class, so the marker never
     # discloses the enemy's hero composition.
     var enemy_army: Dictionary = game.selected_army(2)
@@ -6463,8 +6479,6 @@ func _test_hero_marker_privacy() -> void:
     army.heroes = []
     check(board._hero_marker_art(human, army) == null, "hero-less armies retain the generic marker")
     army.heroes = saved_heroes
-    human.civilization = "Orc"
-    check(board._hero_marker_art(human, army) == ArtAssets.hero_sprite("orc"), "own Orc hero uses its illustrated marker")
     human.civilization = "Unknown"
     check(board._hero_marker_art(human, army) == null, "unrecognized civilizations retain the generic marker")
     board.free()
@@ -8344,10 +8358,6 @@ func _test_hero_identity() -> void:
             deterministic = deterministic and offer.portrait_variant == catalog[offer.name]
             seen[offer.class + offer.portrait_variant] = true
     check(deterministic and seen.size() == 6, "seeded recruitment offers both presentations independently of class")
-    var old_orcs := GameState.Tavern.candidates(42, 1, "Orc", 0, "Warlord", true, [])
-    check(old_orcs.size() == 2 and old_orcs.all(func(offer: Dictionary) -> bool:
-            return GameState.Tavern.NAMES.Human.has(offer.name) and offer.portrait_variant == "orc"),
-        "an Orc kingdom of an old save hires from the common names and keeps its portraits")
     var game := GameState.new(1, 42)
     var founder: Dictionary = game.selected_army(2).heroes[0]
     founder.erase("portrait_variant")
@@ -8358,9 +8368,6 @@ func _test_hero_identity() -> void:
     check(copy.restore_snapshot(legacy) and copy.snapshot() == legacy
         and Presentation.portrait(copy.selected_army(2).heroes[0], "Human") == ArtAssets.texture("hero_portrait_warlord_human_female"),
         "legacy identities resolve without rewriting gameplay state")
-    var orc := ArtAssets.hero_portrait(founder, "Orc")
-    check(orc != null and orc == ArtAssets.texture("hero_portrait_commander_orc"),
-        "legacy Orc civilization retains its own commander")
     var key := "hero_portrait_warlord_human_female"
     var original := ArtAssets.texture(key)
     ArtAssets._textures[key] = null

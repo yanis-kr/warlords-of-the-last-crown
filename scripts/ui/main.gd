@@ -3220,7 +3220,6 @@ func _troop_slot(index: int, stack: Array, civilization: String) -> Control:
     picture.offset_bottom = -2.0
     picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
     picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-    # The cohort's origin picks the art, so a restored legacy Orc cohort keeps its own portrait (TAD v0.14).
     picture.texture = ArtAssets.troop_portrait(stack[0], stack[2] if stack.size() > 2 else civilization)
     picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
     slot.add_child(picture)
@@ -4131,7 +4130,7 @@ func _run_visible_computer_turn() -> void:
     var human := _human_faction()
     var rival_name: String = state.faction_label(state.player)
     var several: bool = state.ai_difficulties.size() > 1
-    var orc_day: int = state.day
+    var current_day: int = state.day
     _clear_selection()
     handoff.hide()
     var cues: Array = []
@@ -4163,8 +4162,8 @@ func _run_visible_computer_turn() -> void:
     menu_backdrop.hide()
     board_and_controls.show()
     _refresh("")
-    _show_enemy_banner("Your rivals · Day %d\nThey are deciding their moves…" % orc_day if several
-        else "%s · Day %d\nThe enemy is deciding its moves…" % [rival_name, orc_day])
+    _show_enemy_banner("Your rivals · Day %d\nThey are deciding their moves…" % current_day if several
+        else "%s · Day %d\nThe enemy is deciding its moves…" % [rival_name, current_day])
     await get_tree().create_timer(0.2 if ReducedMotion.enabled() else 0.7).timeout
     var delay := 0.2 if ReducedMotion.enabled() else 0.6
     var shown: Array = []
@@ -4850,7 +4849,7 @@ func _resume_campaign(startup: bool, path: String) -> void:
     var saved := CampaignSlots.read(path)
     if saved.error != OK:
         var message := "Could not read the saved campaign."
-        if saved.error == ERR_UNAVAILABLE:
+        if saved.error == ERR_UNAVAILABLE and not saved.get("incompatible_campaign", false):
             message = "This save uses an unsupported version."
         if startup:
             _open_main_menu(message)

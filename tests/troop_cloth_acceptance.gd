@@ -30,8 +30,7 @@ static func _pictures(check: Callable) -> void:
             var changes: bool = troop == "archers" or (color != "Blue" and ArtAssets.CLOTH_FROM.has(troop))
             check.call(art == ArtAssets.troop_portrait(troop, "", color) and (art != _painted(troop)) == changes,
                 "%s's %s have their own cloth only where it is painted blue, and share one picture" % [color, troop])
-    check.call(ArtAssets.troop_portrait("spearmen", "Orc", "Orange") == ArtAssets.texture("troop_portrait_spearmen_orc")
-        and ArtAssets.troop_portrait("spearmen", "", "") == _painted("spearmen"), "old Orc troops and neutral ones are as painted")
+    check.call(ArtAssets.troop_portrait("spearmen", "", "") == _painted("spearmen"), "neutral troops are as painted")
     var neutral := ArtAssets.troop_portrait("archers", "", "")
     var variants := {}
     for color: String in FactionSetup.COLORS:

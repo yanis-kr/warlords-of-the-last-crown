@@ -35,7 +35,7 @@ def settlements():
 def gallery():
     entries = json.loads((PACK / "manifest.json").read_text(encoding="utf-8"))["assets"]
     paths = [entry["path"] for entry in entries if entry["path"].startswith(
-        ("objects/", "artifacts/", "portraits/troop-orc-", "portraits/hero-orc-", "plates/"))]
+        ("objects/", "artifacts/", "portraits/troop-", "portraits/hero-human-", "plates/"))]
     canvas = Image.new("RGBA", (390, 40 + 62 * len(paths)), "#241c15")
     draw = ImageDraw.Draw(canvas)
     draw.text((10, 10), "Extra Small | gameplay-scale art", fill="#ead8ae")
@@ -54,34 +54,7 @@ def gallery():
     canvas.convert("RGB").save(OUTPUT / "gallery-phone.png", optimize=True)
 
 
-
-def factions():
-    matching = (
-        ("troop-spearmen", "troop-orc-spearmen"),
-        ("troop-archers", "troop-orc-archers"),
-        ("troop-cavalry", "troop-orc-cavalry"),
-        ("troop-fliers", "troop-orc-fliers"),
-        ("troop-heavy-shooters", "troop-orc-heavy-shooters"),
-        ("troop-dragons", "troop-orc-dragons"),
-        ("hero-human-warlord", "hero-orc-commander"),
-        ("hero-human-warden", "hero-orc-warden"),
-        ("hero-human-ranger", "hero-orc-ranger"),
-    )
-    canvas = Image.new("RGBA", (390, 844), "#241c15")
-    draw = ImageDraw.Draw(canvas)
-    draw.text((16, 12), "Human", fill="#ead8ae")
-    draw.text((193, 12), "Orc", fill="#ead8ae")
-    for index, (human, orc) in enumerate(matching):
-        y = 36 + 88 * index
-        for x, name in ((16, human), (193, orc)):
-            paste(canvas, f"portraits/{name}.png", x, y, 72, 72)
-            paste(canvas, f"portraits/{name}.png", x + 78, y, 32, 32)
-            draw.text((x + 78, y + 42), name.split("-")[-1], fill="#ead8ae")
-    canvas.convert("RGB").save(OUTPUT / "factions-phone.png", optimize=True)
-
-
 if __name__ == "__main__":
     OUTPUT.mkdir(parents=True, exist_ok=True)
     settlements()
     gallery()
-    factions()

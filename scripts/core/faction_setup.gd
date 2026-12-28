@@ -11,7 +11,6 @@ const COLORS := {
     "Rose": Color("ff9fbf"),
 }
 const CIVILIZATIONS := ["Human"]
-const SAVE_CIVILIZATIONS := ["Human", "Orc"]
 
 static func resolve(seats: Array, seat_count: int, starting_seat: int, _seed_value: int) -> Array[Dictionary]:
     if seats.size() != seat_count or starting_seat < 1 or starting_seat > seat_count:
@@ -47,6 +46,6 @@ static func update_saved_capital_names(factions: Dictionary) -> void:
     for faction: Variant in factions.values():
         if not faction is Dictionary or not faction.get("capital") is Dictionary:
             continue
-        for civilization: String in SAVE_CIVILIZATIONS:
+        for civilization: String in CIVILIZATIONS:
             if str(faction.capital.get("name", "")) == "%s %s Capital" % [faction.get("color", ""), civilization]:
                 faction.capital.name = "%s Capital" % faction.color
