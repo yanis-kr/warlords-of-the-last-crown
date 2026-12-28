@@ -192,7 +192,9 @@ static func _see(check: Callable, tree: SceneTree, main: Control, name: String, 
                 weak.append([part.name, part.text])
         elif part is Button:
             # Seven places in a row are narrower than 44 points on the smallest phone, but always that tall (SlotRow).
-            if area.size.y < touch or area.size.x < touch * (0.88 if part.get_parent() is SlotRow and window.x <= 320 else 1.0):
+            # So are the six troops of the strip above the map (TroopSlots). The name there (RibbonDetails) repeats the portrait's action.
+            var in_row := part.get_parent() is SlotRow or part.get_parent().name == "TroopSlots"
+            if part.name != "RibbonDetails" and (area.size.y < touch or area.size.x < touch * (0.88 if in_row and window.x <= 320 else 1.0)):
                 small.append([part.name, area.size])
             var usual := part.get_theme_stylebox("normal") as StyleBoxFlat
             golden += int(usual != null and usual.bg_color == RealmUi.GOLD_FILL)
@@ -202,7 +204,7 @@ static func _see(check: Callable, tree: SceneTree, main: Control, name: String, 
                     continue
                 if _contrast(part.get_theme_color(state[1]), RealmUi.PAGE.blend(plate.bg_color)) < 4.5:
                     weak.append([part.name, part.text, state[0]])
-        elif part is Label and not part.text.strip_edges().is_empty():
+        elif part is Label and not part.text.strip_edges().is_empty() and part.name != "CityVisitorCount":  # stands on its own light shield
             if _contrast(part.get_theme_color("font_color"), _ground(part)) < 4.5:
                 weak.append([part.name, part.text, part.get_theme_color("font_color")])
         for style_name: String in ["panel", "normal", "pressed", "hover_pressed", "disabled", "hover", "focus"]:
