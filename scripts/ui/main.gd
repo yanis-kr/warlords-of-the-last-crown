@@ -1072,8 +1072,7 @@ func _ready() -> void:
     troop_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
     troop_panel.finished.connect(_close_troops)
     troop_panel.browse_requested.connect(func(army_id: int, hero_id: int):
-        if tutorial or handoff.visible or state.actions.status(state, state.player).blocked != "" \
-                or not state.select_army(state.player, army_id):
+        if tutorial or handoff.visible or not state.actions.select(state, state.player, army_id):
             return
         _clear_encounter_preview()
         carousel_selected_hero_id = hero_id

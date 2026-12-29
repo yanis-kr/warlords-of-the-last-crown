@@ -72,6 +72,7 @@ var quick_mode := 0
 var pinned := Vector2i(-1, -1)
 var receipt := ""
 var quotes := {}
+var recruit_blocked := false
 
 var histories: PanelContainer
 var model: VBoxContainer
@@ -409,7 +410,7 @@ func _attention(points: float) -> void:
         var city: Dictionary = targets.get_item_metadata(index)
         if not city.has("pending_construction") and CityUi.startable(state, city) > 0:
             groups.Build.append(index)
-        if not Economy.is_occupied(city) and _settlement_row(city).stock > 0:
+        if not recruit_blocked and quotes[city.tile].total_cost > 0:
             groups.Recruit.append(index)
         if city.garrison.is_empty():
             groups.Garrison.append(index)
@@ -470,6 +471,9 @@ func _buy_ready(tile: Vector2i, quote: Dictionary) -> void:
             targets.select(i)
             offset = cards.get_child(i).global_position.y
             break
+    if state.visiting_army_id(tile) != quote.army_id:
+        _refresh()
+        return
     var result: Dictionary = state.recruit_split(state.player, tile, quote.army_id, quote)
     pinned = tile
     receipt = tr("Recruited for %d gold") % quote.total_cost if result.success else tr("Order changed. Check availability.")
@@ -513,7 +517,10 @@ func _city_actions(body: Container, city: Dictionary, points: float) -> void:
     body.add_child(note)
     if pinned == city.tile and not receipt.is_empty():
         body.add_child(CityUi.label(receipt, 14 * points, RealmUi.GOLD))
-    if quote.available and buying > 0:
+    if recruit_blocked and buying > 0:
+        lines.append(tr("Resolve the pending decision before recruiting."))
+        note.text = "\n".join(lines)
+    elif quote.available and buying > 0:
         var caption := tr("Recruit All") if buying == ready else tr("Recruit %d of %d") % [buying, ready]
         var buy := _shortcut(body, tr("%s - %d gold (%d left)") % [caption, quote.total_cost, quote.gold_remaining],
             points, _buy_ready.bind(city.tile, quote))
@@ -832,6 +839,7 @@ func _show_settlements(settlements: Array, selected_tile: Vector2i) -> void:
     var rows: Array[Dictionary] = []
     var totals := {}
     quotes.clear()
+    recruit_blocked = not state.actions.status(state, state.player).blocked.is_empty()
     var counts := [0, 0, 0, 0]
     for settlement: Dictionary in settlements:
         var row := _settlement_row(settlement)
@@ -842,7 +850,7 @@ func _show_settlements(settlements: Array, selected_tile: Vector2i) -> void:
             continue
         var quote: Dictionary = state.kingdom_recruit_quote(state.player, settlement.tile)
         quotes[settlement.tile] = quote
-        var recruit: bool = quote.available and quote.total_cost > 0
+        var recruit: bool = not recruit_blocked and quote.available and quote.total_cost > 0
         var build := not settlement.has("pending_construction") and CityUi.startable(state, settlement) > 0
         var matches := [true, recruit, build, recruit and build]
         for i in 4:

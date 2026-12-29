@@ -387,7 +387,7 @@ static func _shortcuts(check: Callable, tree: SceneTree) -> void:
     var panel = instance.troop_panel
     panel.hero_arrows[1].pressed.emit()
     await _frames(tree)
-    check.call(panel.selected_hero_id == 700 and game.selected_army(1) == guest, "seniority arrow crosses armies")
+    check.call(panel.selected_hero_id == 700 and game.selected_army(1) == guest and game.actions.status(game, 1).focus == 700, "seniority arrow crosses armies")
     var touch := InputEventScreenTouch.new()
     touch.position = panel.hero_card.get_global_rect().get_center()
     touch.pressed = true
