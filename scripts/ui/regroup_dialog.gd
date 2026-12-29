@@ -12,6 +12,7 @@ var after: Array
 var removed := {}
 var types: Array
 var index := 0
+var syncing := false
 var heading := RealmUi.label("", 22)
 var recipient: Label
 var status := RealmUi.label("", 20)
@@ -56,6 +57,8 @@ func _ready() -> void:
         line.add_child(picker)
         picker.slider.accessibility_name = caption.text
         picker.value_changed.connect(_edit)
+    dismiss.minus.accessibility_name = tr("Disband one fewer")
+    dismiss.plus.accessibility_name = tr("Disband one more")
     for button: Button in [previous, next, split.minus, split.plus, dismiss.minus, dismiss.plus]:
         RealmUi.style_button(button, false, 23)
         button.custom_minimum_size = Vector2(56, 48)
@@ -89,10 +92,13 @@ func select_type(at: int) -> void:
     heading.text = "%s  %d/%d" % [Summary.troop_name(key, ""), index + 1, types.size()]
     previous.disabled = types.size() == 1
     next.disabled = previous.disabled
+    # Shrinking a slider emits a change before the new stack has loaded.
+    syncing = true
     dismiss.max_value = before[0].troops.get(key, 0) + before[1].troops.get(key, 0)
     dismiss.set_value_no_signal(removed.get(key, 0))
     split.max_value = dismiss.max_value - dismiss.value
     split.set_value_no_signal(after[0].get(key, 0))
+    syncing = false
     _edit(0)
 
 func _put(counts: Dictionary, key: String, n: int) -> void:
@@ -102,9 +108,13 @@ func _put(counts: Dictionary, key: String, n: int) -> void:
         counts[key] = n
 
 func _edit(_value: float) -> void:
+    if syncing:
+        return
+    syncing = true
     var key: String = types[index]
     split.max_value = dismiss.max_value - dismiss.value
     split.set_value_no_signal(minf(split.value, split.max_value))
+    syncing = false
     _put(removed, key, int(dismiss.value))
     _put(after[0], key, int(split.value))
     _put(after[1], key, int(split.max_value - split.value))
@@ -115,7 +125,7 @@ func _edit(_value: float) -> void:
         var capacity: int = panel.state.leadership(before[i])
         var name_of: String = panel._owner(panel.halves[i])
         lines.append(tr("%s: %d   ·   Leadership %d/%d") % [name_of, after[i].get(key, 0), used, capacity])
-        if used > capacity:
+        if used > panel.state.exchange_capacity(before[i]):
             valid = false
     status.text = "\n".join(lines)
     status.modulate = Color.WHITE if valid else RealmUi.WARN

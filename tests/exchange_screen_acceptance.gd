@@ -490,6 +490,15 @@ static func _regroup(check: Callable, tree: SceneTree) -> void:
     check.call(plan.visible and plan.size.x <= tree.root.content_scale_size.x and plan.size.y + 48 <= tree.root.content_scale_size.y,
         "Regroup fits the phone: %s on %s" % [plan.size, tree.root.content_scale_size])
     plan.select_type(plan.types.find("archers"))
+    plan.select_type(plan.types.find("giant_eagles"))
+    check.call(plan.after == [pair.troops, solo.troops], "Browsing smaller stacks does not transfer troops")
+    plan.select_type(plan.types.find("archers"))
+    plan.dismiss.value = 3
+    plan.select_type(plan.types.find("dragons"))
+    check.call(plan.removed == {"archers": 3} and plan.after[0].get("dragons") == 1,
+        "Browsing leaves the dragon untouched after staging a larger disband")
+    plan.select_type(plan.types.find("archers"))
+    plan.dismiss.value = 0
     plan.split.value = 78
     check.call(plan.get_ok_button().disabled, "Over capacity is allowed only while planning")
     plan.get_cancel_button().pressed.emit()
@@ -524,4 +533,8 @@ static func _regroup(check: Callable, tree: SceneTree) -> void:
     await _settle(tree)
     plan.warning.get_ok_button().pressed.emit()
     check.call(pair.troops.archers == 75 and pair.troop_origins.archers.Human == 75, "Disband only the confirmed quantity")
+    pair.heroes[0].leadership = 20
+    check.call(game.regroup(game.player, a, b, [pair, solo].duplicate(true),
+        [{"archers": 74, "giant_eagles": 6}, {"dragons": 1, "archers": 1}], {}) == "",
+        "A transfer can reduce existing overflow without forcing a disband")
     main.free()

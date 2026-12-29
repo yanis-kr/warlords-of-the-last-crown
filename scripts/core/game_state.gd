@@ -2897,8 +2897,8 @@ func preview_troops(actor: int, source_id: int, target_id: int, batches: Diction
         return {"available": false, "reason": "invalid_quantity"}
     var source_used := Movement.leadership_used(source_troops)
     var target_used := Movement.leadership_used(target_troops)
-    if source_used < 0 or target_used < 0 or source_used > maxi(leadership(source), Movement.leadership_used(source.troops)) \
-            or target_used > maxi(leadership(target), Movement.leadership_used(target.troops)):
+    if source_used < 0 or target_used < 0 or source_used > exchange_capacity(source) \
+            or target_used > exchange_capacity(target):
         return {"available": false, "reason": "capacity"}
     if not _can_stop_at(source.tile, source_troops) or not _can_stop_at(target.tile, target_troops):
         return {"available": false, "reason": "terrain"}
@@ -3025,6 +3025,10 @@ func exchange_quote(actor: int, from: Variant, to: Variant, troop: String, quant
             "movement_spent": preview.spent if from is Vector2i else preview.target_spent})
     return result
 
+## Involuntary overflow may decrease but never increase.
+func exchange_capacity(army: Dictionary) -> int:
+    return maxi(leadership(army), Movement.leadership_used(army.troops))
+
 ## Resolve both destinations together. Keep local cohorts first, then move only net gains.
 func regroup(actor: int, a: int, b: int, before: Array, after: Array, disband: Dictionary) -> String:
     if not can_exchange(actor, a, b) or actions.status(self, actor).blocked != "":
@@ -3048,7 +3052,7 @@ func regroup(actor: int, a: int, b: int, before: Array, after: Array, disband: D
     var origins := [army_origins(armies[0]), army_origins(armies[1])]
     var spent := [armies[0].movement_spent, armies[1].movement_spent]
     for i in 2:
-        if Movement.leadership_used(after[i]) > leadership(armies[i]):
+        if Movement.leadership_used(after[i]) > exchange_capacity(armies[i]):
             return "capacity"
         if not _can_stop_at(armies[i].tile, after[i]):
             return "terrain"
