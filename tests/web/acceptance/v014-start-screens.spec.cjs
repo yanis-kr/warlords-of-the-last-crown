@@ -3,7 +3,7 @@
 const { test, expect } = require('../helpers/test.cjs');
 const H = require('./helpers.cjs');
 const { openGame } = require('../helpers/portrait.cjs');
-const { controlNames, tapControl } = require('../helpers/menu.cjs');
+const { closeFirstTip, controlNames, tapControl } = require('../helpers/menu.cjs');
 
 const MENU = ['New Campaign', 'Hall of Fame', 'How to Play', 'Settings'];
 
@@ -60,6 +60,7 @@ test('@acceptance v0.14 New Campaign: the choices reach the game, and replacing 
   await tapControl(page, s.frame, 'Start Campaign', { wait: 1500 });
   await H.shot(s, 'v014-menu-7-introduction');
   await tapControl(page, s.frame, 'Skip Introduction', { wait: 1500 });
+  await closeFirstTip(page, s.frame);
   await expect(s.frame.getByRole('button', { name: 'End Turn', exact: true })).toBeVisible({ timeout: 60000 });
   await H.shot(s, 'v014-menu-8-first-turn');
   const saved = await H.authoritative(s);

@@ -2,7 +2,7 @@
 // Emulated browsers, not physical devices. The times are written to the report; they depend on the machine and decide nothing.
 const { test, expect } = require('@playwright/test');
 const { openGame } = require('../helpers/portrait.cjs');
-const { controlNames, tapControl } = require('../helpers/menu.cjs');
+const { closeFirstTip, controlNames, tapControl } = require('../helpers/menu.cjs');
 
 test('@maps a Large campaign is playable on this screen', async ({ page, request, hasTouch }, testInfo) => {
   const errors = [];
@@ -38,6 +38,7 @@ test('@maps a Large campaign is playable on this screen', async ({ page, request
   await shot('new-campaign');
   await press('Start Campaign', 3000);
   await press('Skip Introduction', 3000);
+  await closeFirstTip(page, frame, { mouse });
   await press('Aldric · 1');
   const near = await camera();
   expect(near.squares).toBe(96);

@@ -1,7 +1,7 @@
 // The menu blocks the game behind it (#688, TAD v0.15 sections 9.4 and 9.5): the same check on every emulated screen.
 const { expect } = require('./test.cjs');
 const { openGame } = require('./portrait.cjs');
-const { controlNames, controlBox, tapControl } = require('./menu.cjs');
+const { closeFirstTip, controlNames, controlBox, tapControl } = require('./menu.cjs');
 const { drag: fingerDrag } = require('../acceptance/helpers.cjs');
 
 async function checkMenu(page, request, { mouse, testInfo }) {
@@ -28,6 +28,7 @@ async function checkMenu(page, request, { mouse, testInfo }) {
   await press('New Campaign');
   await press('Start Campaign', 1500);
   await press('Skip Introduction', 2500);
+  await closeFirstTip(page, frame, { mouse });
   await press('Aldric · 1');
   const before = await map();
   const box = await page.locator('iframe[title="Game"]').boundingBox();
