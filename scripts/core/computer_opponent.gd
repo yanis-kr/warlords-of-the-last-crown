@@ -9,6 +9,8 @@ const BUILD_ORDER := ["Barracks", "Archery Range", "Market", "Town Hall", "Stabl
 const ARMY_RECRUITS := ["archers", "spearmen", "cavalry", "heavy_shooters", "giant_eagles", "dragons"]
 const CAPITAL_RESERVE := 24
 const FIELD_MINIMUM := 16
+## On Extra Small a Hard rival with a second hero keeps one at its capital through this day (#901).
+const HOME_COMMAND_DAYS := 10
 const LEVEL_CHOICES := ["leadership", "attack_bonus", "movement_bonus", "defense_bonus", "scouting"]
 const NO_TARGET := Vector2i(-1, -1)
 const DEFENSE_RANGE := 3
@@ -452,6 +454,9 @@ static func _play_army(game: GameState, army_id: int) -> void:
     if _mobilize(game):
         return
     _form_column(game, army_id)
+    if _commands_home(game, army_id):
+        _recruit_local(game)
+        return
     var visited := {}
     for _action in range(24):
         var army := game.selected_army(game.player)
@@ -503,6 +508,16 @@ static func _play_army(game: GameState, army_id: int) -> void:
         var next := _movement_destination(game, army, visited)
         if next == NO_TARGET or _walk(game, next) == start:
             return
+
+## While another army explores, whoever stands at the capital leads its defense instead of walking off and leaving it
+## almost empty (#901). Later both go for the Crown. The other maps have a guard of their own (_deployable).
+static func _commands_home(game: GameState, army_id: int) -> bool:
+    if game.scenario_id != GameState.EXTRA_SMALL or game.ai_difficulty(game.player) != AiDifficulty.HARD \
+            or game.day > HOME_COMMAND_DAYS:
+        return false
+    var home: Dictionary = game.factions[game.player].capital
+    var armies: Dictionary = game.factions[game.player].armies
+    return home.owner == game.player and armies.size() > 1 and armies[army_id].tile == home.tile
 
 # Trade one scouting turn for a full ranged batch only at a quiet home
 # gate. An immediate objective or an army too full to benefit goes first.

@@ -35,6 +35,34 @@ static func run(check: Callable, _tree: SceneTree) -> void:
         game.factions[1].capital.garrison_origins = Game.TroopRoster.from_counts(few, game.factions[1].civilization)
         check.call(not goes_home.call(), "%s: nor are troops the army may not take" % scenario)
     _trip(check)
+    _home_command(check)
+
+## On Extra Small one of two Hard heroes stays at the capital for the opening days (#901).
+static func _home_command(check: Callable) -> void:
+    for case: Array in [[Game.AiDifficulty.HARD, 4, true], [Game.AiDifficulty.HARD, AI.HOME_COMMAND_DAYS, true],
+            [Game.AiDifficulty.HARD, AI.HOME_COMMAND_DAYS + 1, false], [Game.AiDifficulty.NORMAL, 4, false]]:
+        var game := _two_heroes(case[0], case[1])
+        var home: Vector2i = game.factions[1].capital.tile
+        var stock: int = game.factions[1].capital.production.spearmen.reserve
+        AI.play_turn(game)
+        var guards: Array = game.factions[1].armies.values().filter(func(army: Dictionary) -> bool: return army.tile == home)
+        check.call(guards.is_empty() != case[2], "difficulty %d, day %d: a hero %s the capital" % [case[0], case[1], "leads at" if case[2] else "leaves"])
+        if case[2]:
+            check.call(guards[0].troops.get("spearmen", 0) >= stock and stock > 0, "and has the city's recruits there: %s" % [guards[0].troops])
+    var alone := Game.new(1, 3, Game.EXTRA_SMALL)
+    alone.ai_difficulties[1] = Game.AiDifficulty.HARD
+    AI.play_turn(alone)
+    check.call(alone.factions[1].armies.values()[0].tile != alone.factions[1].capital.tile, "a single hero still explores from the first day")
+
+static func _two_heroes(level: int, day: int) -> Game:
+    var game := Game.new(1, 3, Game.EXTRA_SMALL)
+    game.ai_difficulties[1] = level
+    game.day = day
+    var home: Vector2i = game.factions[1].capital.tile
+    game.selected_army(1).tile = home + Vector2i(4, 0)
+    game.add_scenario_army(1, Game.Scenario.create_warlord_army(7, home, {"archers": 2}))
+    game._update_scouting(1)
+    return game
 
 ## A whole turn: the army arrives and is fuller, by what the goal promised or more.
 static func _trip(check: Callable) -> void:
