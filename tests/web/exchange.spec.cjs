@@ -1,4 +1,4 @@
-// The exchange screen with real touches and a mouse (#660): Meet Hero, drag, tap into place, Divide, and opening on arrival.
+// The exchange screen with real touches and a mouse (#660): Meet Hero, drag, tap into place, hold to divide, and opening on arrival.
 // Runs before merge for every pull request that touches the interface (@extended), at the two sizes the TAD names.
 const fs = require('node:fs');
 const path = require('node:path');
@@ -21,10 +21,10 @@ for (const [width, height] of [[390, 844], [375, 667]]) {
       return [...wanted.filter(p => !all.some(n => p.test(n || ''))).map(p => `missing ${p}`), ...gone.filter(p => all.some(n => p.test(n || ''))).map(p => `still there ${p}`)];
     }, { timeout: 8000, message: `should show ${wanted}` }).toEqual([]);
     const tap = async (pattern, label) => { await H.strictTap(s, await H.pointOf(s, pattern), label, { minChange: 60 }); };
-    // The finger moves at once: this screen does not scroll, so nothing has to be held first.
-    const drag = async (from, to) => {
+    // The finger moves at once: the lanes do not scroll, so nothing has to be held first. A held stack asks how many.
+    const drag = async (from, to, rest = 30) => {
       const [x1, y1] = await H.pointOf(s, from), [x2, y2] = await H.pointOf(s, to);
-      const steps = [['touchstart', [[1, x1, y1]], 30]];
+      const steps = [['touchstart', [[1, x1, y1]], rest]];
       for (let i = 1; i <= 10; i++) steps.push(['touchmove', [[1, x1 + ((x2 - x1) * i) / 10, y1 + ((y2 - y1) * i) / 10]], 40]);
       steps.push(['touchend', [[1, x2, y2]], 400]);
       await H.gesture(page, steps);
@@ -39,34 +39,41 @@ for (const [width, height] of [[390, 844], [375, 667]]) {
       await page.mouse.up();
       await page.waitForTimeout(500);
     };
-    const own = troop => new RegExp(`^Aldric: ${troop} · `), theirs = troop => new RegExp(`^Warlord \\d+: ${troop} · `);
+    const own = troop => new RegExp(`^Aldric: \\d+ ${troop}, `), theirs = troop => new RegExp(`^Warlord \\d+: \\d+ ${troop}, `);
+    const me = /^Aldric, [\d.]+ moves left$/, them = /^Warlord \d+, [\d.]+ moves left$/;
+    // Aldric walked here, so troops of theirs cost the rested hero moves, and the game asks first.
+    const agree = async () => { if ((await names()).includes('Move them')) await tap(/^Move them$/, 'Move them'); };
 
     await page.waitForTimeout(1500);
     await H.press(s, (await names()).find(n => /^Aldric( and \d+ more)? · 1( |$)/.test(n || '')), { wait: 900 });
     await H.press(s, 'Move East', { wait: 1500 });
     await test.step('Meet Hero opens both armies, large enough to touch', async () => {
       await tap(/^Meet Hero$/, 'Meet Hero');
-      await shows([own('Spearmen'), theirs('Spearmen'), /^Divide$/, /^Done$/], [/^End Turn$/]);
+      await shows([own('Spearmen'), theirs('Spearmen'), me, them, /^Split evenly$/, /^Done$/], [/^End Turn$/]);
       const small = (await H.touchRegions(s)).filter(c => !c.clipped && c.w > 0 && Math.min(c.w, c.h) < 43.5);
       expect(small, 'touch targets under 44 pt').toEqual([]);
       await shot('exchange');
     });
     await test.step('a finger drags a stack across, a mouse drags it back', async () => {
-      await drag(own('Archers'), theirs('Spearmen'));
-      await shows([/^Warlord \d+: Archers · 12 /], [own('Archers')]);
-      await mouseDrag(theirs('Archers'), own('Spearmen'));
-      await shows([/^Aldric: Archers · 12 /], [theirs('Archers')]);
+      await drag(own('Archers'), them);
+      await agree();
+      await shows([/^Warlord \d+: 12 Archers, /], [own('Archers')]);
+      await mouseDrag(theirs('Archers'), me);
+      await agree();
+      await shows([/^Aldric: 12 Archers, /], [theirs('Archers')]);
     });
-    await test.step('Divide asks how many', async () => {
-      await tap(/^Divide$/, 'Divide');
-      await drag(own('Spearmen'), theirs('Spearmen'));
+    await test.step('held troops ask how many', async () => {
+      await drag(own('Spearmen'), theirs('Spearmen'), 800);
       await shows([/^Move$/, /^Cancel$/, /^One more$/], [/^Done$/]);
       await shot('exchange-divide');
       await tap(/^Move$/, 'Move');
-      await shows([/^Aldric: Spearmen · 4 /, /^Warlord \d+: Spearmen · 10 /, /^Done$/]);
+      await agree();
+      await shows([/^Aldric: 4 Spearmen, /, /^Warlord \d+: 10 Spearmen, /, /^Done$/]);
     });
-    await test.step('artifacts: drag onto the slot, or tap and tap', async () => {
-      await drag(/^Aldric, backpack: Iron Helm$/, /^Warlord \d+, Helm: empty$/);
+    await test.step('artifacts below the lanes: tap one, and the places that take it come into view', async () => {
+      await H.drag(page, [width / 2, height - 90], [width / 2, height - 240]);
+      await tap(/^Aldric, backpack: Iron Helm$/, 'choose the Iron Helm');
+      await tap(/^Warlord \d+, Helm: empty$/, 'put it on the other hero');
       await shows([/^Warlord \d+, Helm: Iron Helm$/]);
       await tap(/^Aldric, backpack: Marching Boots$/, 'choose the Marching Boots');
       await shot('exchange-artifact');

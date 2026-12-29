@@ -187,11 +187,11 @@ static func _garrison(check: Callable) -> void:
     var offer := game.preview_garrison_transfer(1, id, gate, false, {"spearmen": {"Human": 4}})
     check.call(game.transfer_garrison(1, id, gate, false, {"spearmen": {"Human": 4}}, offer).success, "exchange limits: tired troops enter the garrison")
     army.movement_spent = Vector2i(0, 1)
-    var fresh := game.exchange_quote(1, gate, id, "spearmen", 5)
-    var tired := game.exchange_quote(1, gate, id, "spearmen", 6)
-    check.call(fresh.available and fresh.movement_left == fresh.movement_now and tired.movement_left < tired.movement_now
+    var one := game.exchange_quote(1, gate, id, "spearmen", 1)
+    var more := game.exchange_quote(1, gate, id, "spearmen", 6)
+    check.call(one.available and one.movement_left < one.movement_now and more.movement_left == one.movement_left
         and _agrees(game, gate, id, "spearmen") and _agrees(game, id, gate, "spearmen"),
-        "exchange limits: a garrison gives its fresh troops first")
+        "exchange limits: tired troops tire the whole garrison stack they join")
     city.garrison_capacity = Game.Movement.leadership_used(city.garrison) + Game.Movement.TROOPS.spearmen.leadership
     _troops(army, {"spearmen": 6})
     var limit := game.exchange_limit(1, id, gate, "spearmen")

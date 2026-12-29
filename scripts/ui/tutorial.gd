@@ -79,9 +79,11 @@ func instruction(ui) -> String:
             if ui.settlement_management.visible and ui.settlement_management.gate == Map.CAPITAL:
                 if ui.settlement_management.tabs.current_tab != ui.settlement_management.TAB_CITY:
                     return tr("Open the City tab, then tap the Dragons in the garrison.")
+                if ui.settlement_management.lanes.moves.chosen.get("troop", "") == "dragons":
+                    return tr("Now tap the Ranger, or any green place.")
                 return tr("Tap the Dragons in the garrison.")
             if ui.exchange_panel.visible and is_same(ui.exchange_panel.halves[1].side, Map.CAPITAL):
-                return tr("Choose the Dragons, then tap the green row.")
+                return tr("Choose the Dragons, then tap a green place.")
         return tr("Select the Ranger at the capital, press Done on the dial, and open Manage Capital to transfer the dragons.")
     if state.locations.has(Map.EXPERIENCE):
         target = Map.EXPERIENCE

@@ -35,18 +35,17 @@ static func _walk(check: Callable, tree: SceneTree, window: Vector2i, shot: Call
     main._open_exchange(id, other)
     await see.call("exchange", panel)
     check.call(panel.shell.page.get_theme_stylebox("panel") == RealmUi.page_style(), "the exchange stands on the night-blue page at %s" % window)
-    panel._choose({"kind": "artifact", "side": id, "hero": army.heroes[0].id, "place": "backpack", "id": "guard_shield"})
+    panel._choose({"kind": "artifact", "hero": army.heroes[0].id, "place": "backpack", "id": "guard_shield"})
     await see.call("exchange-item", panel)
     var green: Array = panel.halves[1].zones.values().filter(func(zone: Control) -> bool: return zone.get_node("mark").visible)
     check.call(not green.is_empty() and green.all(func(zone: Control) -> bool:
         return zone.get_node("mark").get_theme_stylebox("panel").border_color == RealmUi.GOOD), "the places that take the item are green at %s" % window)
     check.call(Windows._contrast(RealmUi.GOOD, RealmUi.PLATE) >= 3.0, "the green frame is seen on its plate")
-    var stack := {"kind": "troop", "side": id, "troop": "spearmen"}
-    panel._choose(stack)
+    panel.moves.pick(army.heroes[0].id, "spearmen", true)
     await see.call("exchange-troop", panel)
-    panel._ask_how_many(stack, {"max": 8, "held": 8})
-    await see.call("divide", panel.division)
-    panel.division.hide()
+    panel.moves._drop(panel.halves[1].side, "")
+    await see.call("divide", panel.moves.question)
+    panel.moves.question.hide()
     panel.finished.emit()
 
     game.factions[1].capital.garrison_capacity = 30

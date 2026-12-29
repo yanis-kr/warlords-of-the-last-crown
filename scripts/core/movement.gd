@@ -40,9 +40,11 @@ static func army_allowance(army: Dictionary) -> int:
     return allowance(army.troops) + Heroes.highest(army.heroes, "movement_bonus") * UNITS_PER_POINT
 
 static func army_remaining(army: Dictionary) -> int:
-    var spent_fraction: Vector2i = army.movement_spent
+    return remaining(army_allowance(army), army.movement_spent)
+
+static func remaining(allowance_units: int, spent_fraction: Vector2i) -> int:
     @warning_ignore("integer_division")
-    return army_allowance(army) * (spent_fraction.y - spent_fraction.x) / spent_fraction.y
+    return allowance_units * (spent_fraction.y - spent_fraction.x) / spent_fraction.y
 
 static func greater_spent(first: Vector2i, second: Vector2i) -> Vector2i:
     return first if first.x * second.y >= second.x * first.y else second

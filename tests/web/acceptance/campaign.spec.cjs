@@ -55,15 +55,12 @@ test('@acceptance campaign day 1: recruitment, transfer, construction, movement,
 
   const s2 = await step('troop transfer: one army archer to the garrison', async () => {
     await open(s, 'Troops');
-    await H.press(s, 'Transfer troops', { wait: 1200 });
-    await H.press(s, 'Divide', { wait: 600 }); // the next troops ask how many
-    await H.press(s, 'Aldric: Archers · 8 (Human 8)', { wait: 900 });
-    await H.press(s, 'Garrison, troops: empty', { wait: 1200 });
+    await H.hold(s, /^Aldric: 8 Archers, /); // held troops ask how many
+    await H.press(s, 'Garrison', { wait: 1200 });
     await H.shot(s, '04-transfer-how-many');
     for (let left = 4; left > 1; left--) await H.press(s, 'One fewer', { wait: 400 }); // it starts at half
     await H.press(s, 'Move', { wait: 1500 });
     await H.shot(s, '05-transfer-confirmed');
-    await H.press(s, 'Done', { wait: 1000 });
     await H.closeCity(s);
     const a = await H.authoritative(s);
     expect(a.hero.army.troops.archers).toBe(s1.hero.army.troops.archers - 1);

@@ -70,13 +70,13 @@ static func _given_away(game, check: Callable, tree: SceneTree) -> void:
     await _next_until(game, tree, func() -> bool: return game.exchange_panel.visible)
     for troop: String in ["dragons", "cavalry", "archers"]:
         var halves: Array = game.exchange_panel.halves
-        var mine: int = 0 if game.state.factions[1].armies[halves[0].side] == game.guided.army() else 1
-        for source: Dictionary in halves[mine].sources:
+        var mine: int = 0 if game.state.factions[1].armies[halves[0].army_id] == game.guided.army() else 1
+        for source: Dictionary in halves[mine].lane.sources:
             if source.item.get("troop", "") == troop:
                 source.control.pressed.emit()
                 break
         await tree.process_frame
-        halves[1 - mine].troops.get_child(5).pressed.emit()
+        halves[1 - mine].lane.figure.pressed.emit()
         await _settle(game, tree)
     check.call(game.guided.army().troops.is_empty() and game.guided.current().id == "places", "the hero has given every soldier away")
     var restart := [false]

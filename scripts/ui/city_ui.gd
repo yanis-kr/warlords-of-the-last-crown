@@ -35,6 +35,10 @@ static func narrow(node: Node) -> bool:
 static func shallow(node: Node) -> bool:
     return UiStyle.room(node).y / unit(node) < 500.0
 
+## An iPhone SE's 568 points: what is not needed on a tab makes way.
+static func short(node: Node) -> bool:
+    return UiStyle.room(node).y / unit(node) < 600.0
+
 ## The area Safari's bars leave on an iPhone 14 (664 points) and anything shorter: rows close up so five troops fit.
 static func compact(node: Node) -> bool:
     return UiStyle.room(node).y / unit(node) < 720.0

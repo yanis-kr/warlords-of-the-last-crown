@@ -19,6 +19,10 @@ each report `quantities`, `cost`, `capacity`, `capacity_used`, `capacity_after` 
 `movement_after`, the points a day. An exclusion is `production_unavailable`, `no_reserve`,
 `capacity`, `gold`, or `unselected` for a chosen quantity.
 
+An optional last parameter names the hero of the army who is served first (#888). Each hero takes
+only what their own leadership allows; what they cannot take goes to the army's other heroes, then
+to the garrison. `capacity` and `room` of `hero` sum the heroes.
+
 A side that is full or over its capacity has no room and does not refuse the order.
 An order that does not fit, cannot be paid or exceeds a reserve returns
 `invalid_allocation`. Return the complete preview unchanged to

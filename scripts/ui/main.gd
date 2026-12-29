@@ -1174,8 +1174,7 @@ func _ready() -> void:
     settlement_management.presentation_changed.connect(_defer_web_semantics_sync)
     settlement_management.presentation_changed.connect(_refresh_tutorial)  # its tabs and a hire change the next step
     settlement_management.opportunities_changed.connect(_refresh_adventure_carousel)
-    settlement_management.garrison_requested.connect(func(troop: String) -> void: _open_garrison(settlement_management.gate, troop))
-    settlement_management.meet_requested.connect(_meet_from_city)
+    settlement_management.manage_requested.connect(func(hero_id: int) -> void: _open_garrison(settlement_management.gate, hero_id))
     settlement_management.world_requested.connect(_open_world_map)
     settlement_management.visibility_changed.connect(func() -> void: world_window.hide())
     layout.add_child(settlement_management)
@@ -3333,28 +3332,23 @@ func _open_exchange(first_id: int, second_id: int) -> void:
     preview_destination = Vector2i(-1, -1)
     _show_exchange(first_id, second_id, null)
 
-func _show_exchange(army_id: int, with: Variant, opener: Control) -> void:
+func _show_exchange(army_id: int, with: Variant, opener: Control, hero_id := 0) -> void:
     exchange_opener = opener
     for screen: Control in [troop_panel, settlement_management, board_and_controls]:
         screen.hide()
-    exchange_panel.open(state, army_id, with)
+    exchange_panel.open(state, army_id, with, hero_id)
     _refresh_tutorial()  # only now the screen knows its two sides
     _fit_panels()
 
-## The garrison beside the army in the city, from the city screen (#661).
-func _open_garrison(gate: Vector2i, troop := "") -> void:
+## All armies of a city beside its garrison, from the city screen (#661, #888). `hero_id` stands above, 0 for the visitor.
+func _open_garrison(gate: Vector2i, hero_id := 0) -> void:
     var city: Dictionary = state.settlement_at(gate)
     if city.is_empty() or city.owner != state.player:
         return
-    _show_exchange(state.visiting_army_id(gate), gate, settlement_management)
-    if not troop.is_empty():
-        exchange_panel.choose_troop(gate, troop)
-
-func _meet_from_city() -> void:
-    var visitor: int = state.visiting_army_id(settlement_management.gate)
-    var partners := ExchangePanel.partner_ids(state, visitor)
-    if not partners.is_empty():
-        _show_exchange(visitor, partners.front(), settlement_management)
+    var army_id: int = state.lane(state.player, hero_id).get("army", 0)
+    if army_id == 0:
+        army_id = state.visiting_army_id(gate)
+    _show_exchange(army_id, gate, settlement_management, hero_id)
 
 func _meet_here() -> void:
     var partners := _exchange_partners()
@@ -3651,7 +3645,6 @@ func _show_settlement_management(tile: Vector2i, return_to_kingdom: bool, tab :=
     settlement_management.attach_roster_carousel(carousel_scroll)
     carousel_scroll.show()
     state.acknowledge_settlement_notices(tile)
-    settlement_management.can_meet = tutorial == null
     _city_opened = tile
     settlement_management.name_way_back(return_to_kingdom)
     settlement_management.open(state, tile, tab)
@@ -3853,15 +3846,15 @@ func _cancel_split_setup() -> void:
     split_panel.hide()
     troop_panel.open(state)
 
-## The chosen heroes and a fair share of the troops form their own army on the same square; the exchange screen then
-## lets the player adjust the shares. The army that stays remains selected.
+## The chosen heroes form their own army with their own troops on the same square; the exchange screen then lets the
+## player adjust the shares. The army that stays remains selected.
 func _split_here(hero_ids: Array) -> void:
     if _reorganizing_blocked():
         split_panel.hide()
         return
     var source: Dictionary = state.selected_army(state.player)
     var source_id: int = state.army_id_at(state.player, source.tile)
-    var shares: Dictionary = state.proportional_split(state.player, source_id, hero_ids, source.tile)
+    var shares: Dictionary = state.own_split(state.player, source_id, hero_ids, source.tile)
     var result: Dictionary = shares
     if shares.available:
         var batches: Dictionary = TroopRoster.select_counts(state.army_origins(source), shares.departing_troops)
@@ -5331,7 +5324,7 @@ func _close_guided_screens() -> void:
 
 ## A question over a screen keeps every tap for itself. In the lesson the card below it must still work.
 func _guided_free_questions(close := false) -> void:
-    for asking: Control in [troop_panel, exchange_panel]:
+    for asking: Control in [troop_panel, exchange_panel, settlement_management]:
         var question: AcceptDialog = asking.open_question()
         if question == null:
             continue
@@ -6623,7 +6616,7 @@ func _sync_web_semantics() -> void:
     for screen: Control in [troop_panel, exchange_panel]:
         if screen.is_visible_in_tree() and screen.open_question() == null:  # a question is read alone
             settlement_text.append_array(screen.visible_text())
-    for asking: Control in [troop_panel, exchange_panel]:
+    for asking: Control in [troop_panel, exchange_panel, settlement_management]:
         if asking.open_question() != null:
             settlement_text.append_array(asking.question_text())
     var front := BlockingWindow.front()
@@ -6746,7 +6739,7 @@ func _semantic_entries() -> Array[Dictionary]:
             semantic_controls.append(control)
             entries.append({"name": label, "label": label, "disabled": control.disabled,
                 "pressed_state": control.toggle_mode or control.has_meta("chosen"), "selected": control.button_pressed or bool(control.get_meta("chosen", false))})
-    for asking: Control in [troop_panel, exchange_panel]:
+    for asking: Control in [troop_panel, exchange_panel, settlement_management]:
         if asking.open_question() == null:
             continue
         entries.clear()

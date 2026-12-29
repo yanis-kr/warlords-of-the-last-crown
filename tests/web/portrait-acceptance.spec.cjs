@@ -290,8 +290,8 @@ test('@extended @settlement @mobile city Recruitment tab buys troops for the her
   await expect(region).toContainText('Spearmen. Each takes 1 leadership or garrison room');
   await expect(region).toContainText('Each takes 12 leadership or garrison room');
   await tap(page, /^Select all$/, 400);
-  await expect(region.locator('button[aria-label^="1 · "]')).toHaveAttribute('aria-label', /Leadership \d+\/\d+\. .*\d+ Spearmen/);
-  await expect(region.locator('button[aria-label^="2 · Garrison"]')).toHaveAttribute('aria-label', /Room \d+\/\d+\. /);
+  await expect(region.locator('button[aria-label^="Aldric: "][aria-label*=" joining"]').first()).toHaveAttribute('aria-label', /\d+ Spearm[ae]n, \d+ joining/);
+  await expect(region).toContainText(/Leadership \d+ \/ \d+/);
   await tap(page, /^Recruit \d+ · \d+ gold$/, 1200);
   expect(await changed(page, afterArmy, await page.screenshot({ clip: STOCK }))).toBeGreaterThan(200);
   await testInfo.attach('city-recruitment-bought.png', { body: await page.screenshot(), contentType: 'image/png' });

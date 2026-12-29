@@ -25,6 +25,7 @@ const GoldPiles = preload("res://scripts/core/gold_piles.gd")
 const LairMountains = preload("res://scripts/core/lair_mountains.gd")
 const MovementPlan = preload("res://scripts/core/movement_plan.gd")
 const Movement = preload("res://scripts/core/movement.gd")
+const HeroLanes = preload("res://scripts/core/hero_lanes.gd")
 const ActionQueue = preload("res://scripts/core/action_queue.gd")
 const CombatPrediction = preload("res://scripts/core/combat_prediction.gd")
 const Battle = preload("res://scripts/core/battle.gd")
@@ -221,7 +222,7 @@ func restore_snapshot(data: Dictionary, migrate_army_numbers := true, migrate_fo
             if army.heroes.size() < 1 or army.heroes.size() > ARMY_HERO_LIMIT:
                 return false
             var revision: Variant = army.get("composition_revision", 0)
-            if not revision is int or revision < 0:
+            if not revision is int or revision < 0 or not HeroLanes.valid(army):
                 return false
             if army.has("combined_number"):
                 var n: Variant = army.combined_number
@@ -1201,14 +1202,23 @@ func select_army(acting_player: int, army_id: int) -> bool:
     _selected_armies[acting_player] = army_id
     return true
 
+## What the heroes of an army can lead between them. Each is limited by their own part: see HeroLanes and room_for().
 func leadership(army: Dictionary) -> int:
     var capacity := 0
     for member: Dictionary in army.heroes:
-        var base: int = member.leadership + int(Artifacts.bonus(member, "leadership"))
-        var percent := int(Heroes.milestone_bonus(member, "leadership_percent"))
-        @warning_ignore("integer_division")
-        capacity += base * (100 + percent) / 100
+        capacity += HeroLanes.capacity(member)
     return capacity
+
+## How many more of one troop an army can take, each hero within their own limit.
+func room_for(army: Dictionary, troop: String) -> int:
+    return HeroLanes.most(army, troop)
+
+# Replaces an army's troops and keeps every hero's share as close as possible to what they had.
+func _set_troops(army: Dictionary, troops: Dictionary, lanes := {}) -> void:
+    if lanes.is_empty():
+        lanes = HeroLanes.settle(army.heroes, HeroLanes.of(army), troops)
+    army.troops = troops
+    HeroLanes.store(army, lanes)
 
 func can_attack_army(acting_player: int, tile: Vector2i) -> bool:
     return _can_attack_tile(acting_player, tile) and not _is_hostile_settlement(acting_player, tile) \
@@ -1775,7 +1785,7 @@ func neutral_offer(acting_player: int, tile: Vector2i) -> Dictionary:
     var restriction := ""
     if not scouted_landmarks(acting_player).get(tile, {}).get("known_guardians", []).is_empty():
         restriction = "Protected by a guardian"
-    elif used < 0 or used > leadership(army):
+    elif used < 0 or HeroLanes.join(army, extra).is_empty():
         restriction = "Not enough leadership"
     elif price > factions[player].gold:
         restriction = "Not enough gold"
@@ -1797,7 +1807,7 @@ func accept_neutral_offer(acting_player: int, tile: Vector2i) -> bool:
     army.movement_spent = Movement.spend(army, cost)
     army.troop_origins = TroopRoster.combine(army_origins(army),
         TroopRoster.from_counts(offer.joining, _site_origin(locations[tile])))
-    army.troops = offer.troops
+    _set_troops(army, offer.troops, HeroLanes.join(army, offer.joining))
     _invalidate_army_orders(player, [_selected_armies[player]])
     army.tile = tile
     factions[player].gold -= offer.price
@@ -2267,10 +2277,13 @@ func _apply_survivors(faction_id: int, army_id: int, survivors: Dictionary) -> v
             remaining_ids.sort()
             _selected_armies[faction_id] = 0 if remaining_ids.is_empty() else remaining_ids.front()
         return
+    var shares := HeroLanes.of(armies[army_id])
     armies[army_id].heroes = survivors.heroes.duplicate(true)
     if survivors.heroes.size() == 1:
         armies[army_id].erase("combined_number")
-    armies[army_id].troops = survivors.troops.duplicate()
+    # A fallen hero's troops follow the heroes who are left.
+    _set_troops(armies[army_id], survivors.troops.duplicate(),
+        HeroLanes.settle(survivors.heroes, shares, survivors.troops))
     armies[army_id].troop_origins = survivors.troop_origins
 
 func _assign_surviving_origins(original: Dictionary, survivors: Dictionary) -> void:
@@ -2302,7 +2315,7 @@ func add_scenario_army(faction_id: int, army: Dictionary) -> bool:
                     return false
     var used := Movement.leadership_used(army.troops)
     if count > faction_hero_limit() or army.heroes.size() > ARMY_HERO_LIMIT \
-            or used < 0 or used > leadership(army):
+            or used < 0 or not HeroLanes.within(army.heroes, HeroLanes.of(army), {}):
         return false
     if not _is_free_army_tile(faction_id, army.tile, army.troops):
         return false
@@ -2348,9 +2361,6 @@ func preview_merge(actor: int, source_id: int, destination_id: int) -> Dictionar
     if used < 0:
         result.reason = "invalid_quantity"
         return result
-    if used > leadership({"heroes": heroes}):
-        result.reason = "capacity"
-        return result
     if locations.get(destination.tile, {}).get("guarded", false) or not _can_stop_at(destination.tile, troops):
         result.reason = "terrain"
         return result
@@ -2379,8 +2389,10 @@ func merge(actor: int, source_id: int, destination_id: int, accepted: Dictionary
     var armies: Dictionary = factions[actor].armies
     var source: Dictionary = armies[source_id]
     var destination: Dictionary = armies[destination_id]
+    var shares := HeroLanes.of(destination)
+    shares.merge(HeroLanes.of(source))
     destination.heroes.append_array(source.heroes)
-    destination.troops = current.troops.duplicate(true)
+    _set_troops(destination, current.troops.duplicate(true), shares)
     destination.troop_origins = current.origins.duplicate(true)
     destination.movement_spent = current.movement_spent
     if source.has("combined_number"):
@@ -2464,7 +2476,11 @@ func preview_split(actor: int, source_id: int, departing_hero_ids: Array, troop_
     if departing_used < 0 or retained_used < 0:
         result.reason = "invalid_quantity"
         return result
-    if departing_used > leadership(departed) or retained_used > leadership(retained):
+    var shares := HeroLanes.of(source)
+    var departing_shares := HeroLanes.settle(departing_heroes, shares, counts)
+    var retained_shares := HeroLanes.settle(retained_heroes, shares, retained_troops)
+    if not HeroLanes.within(departing_heroes, departing_shares, shares) \
+            or not HeroLanes.within(retained_heroes, retained_shares, shares):
         result.reason = "capacity"
         return result
     # Splitting in place is free: both armies stay on the square, equally tired.
@@ -2490,6 +2506,7 @@ func preview_split(actor: int, source_id: int, departing_hero_ids: Array, troop_
         "departing_troops": counts, "departing_origins": origin_batches,
         "departing_capacity": leadership(departed), "movement_spent": departed.movement_spent,
         "retained_combined_number": retained_number, "departing_combined_number": departed_number,
+        "retained_shares": retained_shares, "departing_shares": departing_shares,
         "state": {"source": source.duplicate(true), "next_army_id": _next_army_id,
             "tiles": _management_tile_state(source.tile, destination)}}, true)
     return result
@@ -2514,7 +2531,8 @@ func split(actor: int, source_id: int, departing_hero_ids: Array, troop_origin_q
         else:
             retained_members.append(member)
     source.heroes = retained_members
-    source.troops = current.retained_troops.duplicate(true)
+    _set_troops(source, current.retained_troops.duplicate(true), current.retained_shares.duplicate(true))
+    HeroLanes.store(detached, current.departing_shares.duplicate(true))
     source.troop_origins = current.retained_origins.duplicate(true)
     if current.retained_combined_number > 0:
         source.combined_number = current.retained_combined_number
@@ -2542,7 +2560,21 @@ func split(actor: int, source_id: int, departing_hero_ids: Array, troop_origin_q
     response.new_army_id = new_id
     return response
 
-## The player's starting point for a split: the same share of every troop, by the leadership that leaves.
+## The troops the departing heroes lead themselves: where a split starts from (#888).
+func own_split(actor: int, source_id: int, departing_hero_ids: Array, destination: Vector2i) -> Dictionary:
+    if actor != player or not factions.has(actor) or not factions[actor].armies.has(source_id):
+        return {"available": false, "reason": "unavailable"}
+    var source: Dictionary = factions[actor].armies[source_id]
+    var shares := HeroLanes.of(source)
+    var leaving := {}
+    for hero_id: Variant in departing_hero_ids:
+        for troop: String in shares.get(hero_id, {}):
+            leaving[troop] = leaving.get(troop, 0) + shares[hero_id][troop]
+    var preview := preview_split(actor, source_id, departing_hero_ids,
+        TroopRoster.select_counts(army_origins(source), leaving), destination)
+    return preview if preview.available else proportional_split(actor, source_id, departing_hero_ids, destination)
+
+## The same share of every troop, by the leadership that leaves.
 func proportional_split(actor: int, source_id: int, departing_hero_ids: Array, destination: Vector2i) -> Dictionary:
     if actor != player or not factions.has(actor) or not factions[actor].armies.has(source_id):
         return {"available": false, "reason": "unavailable"}
@@ -2897,8 +2929,7 @@ func preview_troops(actor: int, source_id: int, target_id: int, batches: Diction
         return {"available": false, "reason": "invalid_quantity"}
     var source_used := Movement.leadership_used(source_troops)
     var target_used := Movement.leadership_used(target_troops)
-    if source_used < 0 or target_used < 0 or source_used > exchange_capacity(source) \
-            or target_used > exchange_capacity(target):
+    if source_used < 0 or target_used < 0 or HeroLanes.arrange(target, target_troops).is_empty():
         return {"available": false, "reason": "capacity"}
     if not _can_stop_at(source.tile, source_troops) or not _can_stop_at(target.tile, target_troops):
         return {"available": false, "reason": "terrain"}
@@ -2922,8 +2953,8 @@ func transfer_troops(actor: int, source_id: int, target_id: int, batches: Dictio
     var previous_orders := _management_orders(actor)
     var source: Dictionary = factions[actor].armies[source_id]
     var target: Dictionary = factions[actor].armies[target_id]
-    source.troops = current.source_troops.duplicate(true)
-    target.troops = current.target_troops.duplicate(true)
+    _set_troops(source, current.source_troops.duplicate(true))
+    _set_troops(target, current.target_troops.duplicate(true))
     source.troop_origins = current.source_origins.duplicate(true)
     target.troop_origins = current.target_origins.duplicate(true)
     target.movement_spent = current.target_spent
@@ -2996,9 +3027,16 @@ func exchange_limit(actor: int, from: Variant, to: Variant, troop: String, viewe
         result.reason = "terrain"
     if result.reason == "capacity":
         var each: int = Movement.TROOPS.get(troop, {}).get("leadership", 0)
-        var room: int = target.capacity - Movement.leadership_used(target.troops)
-        result.short_one = maxi(0, (result.max + 1) * each - room)
-        result.short_all = maxi(0, can_leave * each - room)
+        var room: int = target.capacity - Movement.leadership_used(target.troops) - result.max * each
+        if to is int:
+            # Room is no use in pieces: what counts is the hero who comes closest to taking one more.
+            room = -each
+            for row: Array in HeroLanes.rooms(factions[actor].armies[to]):
+                room = maxi(room, row[1] % maxi(1, each))
+            if factions[actor].armies[to].heroes.size() == 1:
+                room = target.capacity - Movement.leadership_used(target.troops) - result.max * each
+        result.short_one = maxi(0, each - room)
+        result.short_all = maxi(0, (can_leave - result.max) * each - room)
     return result
 
 ## One chosen number: whether it can move, the batches to hand to the transfer, and the receiving army's movement now
@@ -3029,49 +3067,167 @@ func exchange_quote(actor: int, from: Variant, to: Variant, troop: String, quant
 func exchange_capacity(army: Dictionary) -> int:
     return maxi(leadership(army), Movement.leadership_used(army.troops))
 
-## Resolve both destinations together. Keep local cohorts first, then move only net gains.
-func regroup(actor: int, a: int, b: int, before: Array, after: Array, disband: Dictionary) -> String:
-    if not can_exchange(actor, a, b) or actions.status(self, actor).blocked != "":
-        return "unavailable"
-    var armies := [factions[actor].armies[a], factions[actor].armies[b]]
-    if armies != before or after.size() != 2:
-        return "state_changed"
+
+## One side of the troop screens (#888): a hero, by ID, or a garrison, by the gate of its city. {} for anybody but the owner.
+## `movement` is what the troops and the hero have left today, in quarter points; the army moves as far as its slowest part.
+func lane(actor: int, side: Variant, viewer_id := 0) -> Dictionary:
+    if actor != (player if viewer_id == 0 else viewer_id) or not factions.has(actor):
+        return {}
+    if side is Vector2i:
+        var city := settlement_at(side)
+        if city.get("owner") != actor:
+            return {}
+        var moves := {}
+        for troop: String in city.garrison:
+            moves[troop] = Movement.remaining(Movement.TROOPS[troop].points * Movement.UNITS_PER_POINT, _garrison_spent(city.garrison_fatigue, troop))
+        return {"side": side, "army": 0, "hero": {}, "troops": city.garrison.duplicate(), "capacity": city.garrison_capacity,
+            "used": Movement.leadership_used(city.garrison), "power": Battle.army_power({"troops": city.garrison, "heroes": []}).total,
+            "movement": moves}
+    var place := _owned_hero_location(actor, side) if side is int else {}
+    if place.is_empty():
+        return {}
+    var troops: Dictionary = HeroLanes.of(place.army)[side]
+    var left := {}
+    for troop: String in troops:
+        left[troop] = Movement.remaining(Movement.TROOPS[troop].points * Movement.UNITS_PER_POINT, place.army.movement_spent)
+    left["hero"] = Movement.army_remaining({"heroes": [place.hero], "troops": {}, "movement_spent": place.army.movement_spent})
+    return {"side": side, "army": place.army_id, "hero": place.hero, "troops": troops.duplicate(),
+        "capacity": HeroLanes.capacity(place.hero), "used": Movement.leadership_used(troops),
+        "power": Battle.army_power({"troops": troops, "heroes": [place.hero]}).total, "movement": left}
+
+## The heroes on a square, army by army in the order the armies were raised.
+func heroes_at(actor: int, tile: Vector2i) -> Array[int]:
+    var ids: Array[int] = []
+    var armies := army_ids_at(actor, tile)
+    armies.sort()
+    for army_id: int in armies:
+        for hero: Dictionary in factions[actor].armies[army_id].heroes:
+            ids.append(hero.id)
+    return ids
+
+## Give two lanes these troops at once: a move, a division, a swap and every way of sharing out are the same command.
+## Between them the lanes must hold exactly what they hold now. `tired` lists who has fewer moves left because tired
+## troops join them: {"army": ID} or {"gate": tile, "troop": name}, with `before` and `after` in quarter points.
+func preview_lanes(actor: int, first: Variant, second: Variant, after: Array, viewer_id := 0) -> Dictionary:
+    var sides := [first, second]
+    var now := [lane(actor, first, viewer_id), lane(actor, second, viewer_id)]
+    if now.any(func(row: Dictionary) -> bool: return row.is_empty()) or is_same(first, second) or after.size() != 2 \
+            or (first is Vector2i and second is Vector2i):
+        return {"available": false, "reason": "unavailable"}
     var balance := {}
-    for army: Dictionary in armies:
-        for troop: String in army.troops:
-            balance[troop] = balance.get(troop, 0) + army.troops[troop]
-    for counts in [after[0], after[1], disband]:
-        if not counts is Dictionary:
-            return "invalid_quantity"
-        for troop in counts:
-            if not counts[troop] is int or counts[troop] <= 0 or counts[troop] > balance.get(troop, 0):
-                return "invalid_quantity"
+    for index in 2:
+        if not after[index] is Dictionary:
+            return {"available": false, "reason": "invalid_quantity"}
+        for troop: String in now[index].troops:
+            balance[troop] = balance.get(troop, 0) + now[index].troops[troop]
+    for counts: Dictionary in after:
+        for troop: Variant in counts:
+            if not balance.has(troop) or not counts[troop] is int or counts[troop] <= 0:
+                return {"available": false, "reason": "invalid_quantity"}
             balance[troop] -= counts[troop]
-    if balance.values().any(func(n): return n != 0):
-        return "invalid_quantity"
-    var origins := [army_origins(armies[0]), army_origins(armies[1])]
-    var spent := [armies[0].movement_spent, armies[1].movement_spent]
-    for i in 2:
-        if Movement.leadership_used(after[i]) > exchange_capacity(armies[i]):
-            return "capacity"
-        if not _can_stop_at(armies[i].tile, after[i]):
-            return "terrain"
-        for troop: String in after[i]:
-            var gain: int = after[i][troop] - armies[i].troops.get(troop, 0)
-            if gain > 0:
-                var moved := TroopRoster.select_counts(origins[1 - i], {troop: gain})
-                TroopRoster.remove(origins[1 - i], moved)
-                origins[i] = TroopRoster.combine(origins[i], moved)
-                spent[i] = Movement.greater_spent(spent[i], spent[1 - i])
-    for i in 2:
-        armies[i].troops = after[i].duplicate()
-        armies[i].troop_origins = TroopRoster.select_counts(origins[i], after[i])
-        armies[i].movement_spent = spent[i]
-    _invalidate_army_orders(actor, [a, b])
+    if balance.values().any(func(count: int) -> bool: return count != 0):
+        return {"available": false, "reason": "invalid_quantity"}
+    var together: bool = now[0].army == now[1].army
+    var gate: Variant = first if first is Vector2i else second if second is Vector2i else null
+    if gate != null:
+        if not army_ids_at(actor, gate).has(maxi(now[0].army, now[1].army)):
+            return {"available": false, "reason": "not_local"}
+    elif not together and not can_exchange(actor, now[0].army, now[1].army, viewer_id):
+        return {"available": false, "reason": "not_adjacent"}
+    for index in 2:
+        var used := Movement.leadership_used(after[index])
+        if used < 0 or used > maxi(now[index].capacity, now[index].used):
+            return {"available": false, "reason": "capacity", "side": sides[index], "shortfall": maxi(0, used - now[index].capacity)}
+    var result := {"available": true, "reason": "", "sides": sides, "after": after.duplicate(true), "armies": {}, "tired": []}
+    var armies: Dictionary = factions[actor].armies
+    var city := settlement_at(gate) if gate != null else {}
+    if gate != null:
+        result.city = {"garrison": {}, "origins": garrison_origins(city), "fatigue": city.garrison_fatigue.duplicate(true)}
+    for row: Dictionary in now:
+        if row.army != 0 and not result.armies.has(row.army):
+            var army: Dictionary = armies[row.army]
+            result.armies[row.army] = {"before": army.duplicate(true), "shares": HeroLanes.of(army),
+                "origins": army_origins(army), "spent": army.movement_spent}
+    for index in 2:
+        if now[index].army != 0:
+            result.armies[now[index].army].shares[sides[index]] = after[index].duplicate()
+        else:
+            result.city.garrison = after[index].duplicate()
+    if not together:
+        _move_between_lanes(result, now, after, city, armies)
+    for army_id: int in result.armies:
+        var change: Dictionary = result.armies[army_id]
+        change.troops = {}
+        for share: Dictionary in change.shares.values():
+            for troop: String in share:
+                change.troops[troop] = change.troops.get(troop, 0) + share[troop]
+        if not _can_stop_at(armies[army_id].tile, change.troops):
+            return {"available": false, "reason": "terrain"}
+        if change.spent != armies[army_id].movement_spent:
+            var before := Movement.army_remaining(armies[army_id])
+            var left := Movement.army_remaining({"heroes": armies[army_id].heroes, "troops": change.troops, "movement_spent": change.spent})
+            if left < before:
+                result.tired.append({"army": army_id, "before": before, "after": left})
+    if gate != null:
+        result.city.before = city.duplicate(true)
+    return result
+
+# Origins and spent movement of whatever changes hands. Every kind of troop goes one way only.
+func _move_between_lanes(result: Dictionary, now: Array, after: Array, city: Dictionary, armies: Dictionary) -> void:
+    var spent := {}  # as it was, so that a swap does not tire one side with its own troops
+    for army_id: int in result.armies:
+        spent[army_id] = armies[army_id].movement_spent
+    for index in 2:
+        var to: Dictionary = result.city if now[index].army == 0 else result.armies[now[index].army]
+        var from: Dictionary = result.city if now[1 - index].army == 0 else result.armies[now[1 - index].army]
+        for troop: String in after[index]:
+            var stood: int = now[index].troops.get(troop, 0)
+            var gain: int = after[index][troop] - stood
+            if gain <= 0:
+                continue
+            var moved := TroopRoster.select_counts(from.origins, {troop: gain})
+            TroopRoster.remove(from.origins, moved)
+            to.origins = TroopRoster.combine(to.origins, moved)
+            if now[index].army == 0:
+                var arriving: Vector2i = spent[now[1 - index].army]
+                var before := _garrison_spent(city.garrison_fatigue, troop)
+                _tire_garrison(to.fatigue, troop, after[index][troop], arriving)
+                var points: int = Movement.TROOPS[troop].points * Movement.UNITS_PER_POINT
+                if stood > 0 and Movement.remaining(points, arriving) < Movement.remaining(points, before):
+                    result.tired.append({"gate": city.tile, "troop": troop, "before": Movement.remaining(points, before),
+                        "after": Movement.remaining(points, arriving)})
+            elif now[1 - index].army == 0:
+                to.spent = Movement.greater_spent(to.spent, _take_garrison_batches(from.fatigue, troop, gain, city.garrison[troop]))
+            else:
+                to.spent = Movement.greater_spent(to.spent, spent[now[1 - index].army])
+
+func change_lanes(actor: int, accepted: Dictionary) -> Dictionary:
+    if not accepted.get("sides") is Array or accepted.sides.size() != 2 or not accepted.get("after") is Array:
+        return {"success": false, "reason": "invalid_preview"}
+    var current := preview_lanes(actor, accepted.sides[0], accepted.sides[1], accepted.after)
+    if current != accepted:
+        return {"success": false, "reason": "state_changed", "preview": current}
+    if not _can_act(actor) or actions.status(self, actor).blocked != "":
+        return {"success": false, "reason": "mandatory_decision"}
+    var previous_orders := _management_orders(actor)
+    var affected: Array = current.armies.keys()
+    for army_id: int in affected:
+        var army: Dictionary = factions[actor].armies[army_id]
+        var change: Dictionary = current.armies[army_id]
+        _set_troops(army, change.troops, change.shares)
+        army.troop_origins = change.origins
+        army.movement_spent = change.spent
+    _invalidate_army_orders(actor, affected)
+    if current.has("city"):
+        var gate: Vector2i = current.sides[0] if current.sides[0] is Vector2i else current.sides[1]
+        var city := settlement_at(gate)
+        city.garrison = current.city.garrison
+        city.garrison_origins = current.city.origins
+        city.garrison_fatigue = current.city.fatigue
+        affected.append(gate)
     actions.observe_cities(self, actor)
     _update_scouting(actor)
-    return ""
-
+    return _management_success(actor, affected, previous_orders)
 
 ## Whether two armies can hand troops and artifacts over in both directions, so that everything can also go back.
 func can_exchange(actor: int, first_id: int, second_id: int, viewer_id := 0) -> bool:
@@ -3118,8 +3274,8 @@ func preview_garrison_transfer(actor: int, army_id: int, gate: Vector2i, to_army
             count += quantity
         if to_army:
             spent = Movement.greater_spent(spent, _take_garrison_batches(fatigue, troop, count, source_troops[troop]))
-        elif spent.x > 0:
-            fatigue.get_or_add(troop, []).append({"quantity": count, "spent": spent})
+        else:
+            _tire_garrison(fatigue, troop, destination_troops.get(troop, 0) + count, spent)
         _remove_troops(source_troops, troop, count)
         destination_troops[troop] = destination_troops.get(troop, 0) + count
         total += count
@@ -3127,7 +3283,7 @@ func preview_garrison_transfer(actor: int, army_id: int, gate: Vector2i, to_army
         return {"available": false, "reason": "invalid_quantity"}
     var army_used := Movement.leadership_used(army_troops)
     var city_used := Movement.leadership_used(city_troops)
-    if army_used < 0 or city_used < 0 or army_used > maxi(leadership(army), Movement.leadership_used(army.troops)) \
+    if army_used < 0 or city_used < 0 or HeroLanes.arrange(army, army_troops).is_empty() \
             or city_used > maxi(city.garrison_capacity, Movement.leadership_used(city.garrison)):
         return {"available": false, "reason": "capacity"}
     if not _can_stop_at(gate, army_troops):
@@ -3153,7 +3309,7 @@ func transfer_garrison(actor: int, army_id: int, gate: Vector2i, to_army: bool, 
     var previous_orders := _management_orders(actor)
     var army: Dictionary = factions[actor].armies[army_id]
     var city := settlement_at(gate)
-    army.troops = current.army_troops.duplicate(true)
+    _set_troops(army, current.army_troops.duplicate(true))
     army.troop_origins = current.army_origins.duplicate(true)
     army.movement_spent = current.spent
     city.garrison = current.city_troops.duplicate(true)
@@ -3211,16 +3367,19 @@ func preview_artifact(actor: int, from_id: int, from_place: String, to_id: int,
         var revised := []
         for hero: Dictionary in army.heroes:
             revised.append(source_hero if hero.id == from_id else target_hero if hero.id == to_id else hero)
-        var old_capacity := leadership(army)
-        var new_capacity := leadership({"heroes": revised})
-        var used := Movement.leadership_used(army.troops)
-        if new_capacity < old_capacity and used > new_capacity:
+        var shares := HeroLanes.of(army)
+        for index in revised.size():
+            var bearer: Dictionary = army.heroes[index]
+            var new_capacity := HeroLanes.capacity(revised[index])
+            var used := Movement.leadership_used(shares[bearer.id])
+            if new_capacity >= HeroLanes.capacity(bearer) or used <= new_capacity:
+                continue
             var removed_id: String = artifact_id
-            if not (army_id == source.army_id and from_place == slot and Artifacts.ITEMS[artifact_id].bonuses.get("leadership", 0) > 0) \
-                    and army_id == target.army_id and to_place == slot and target.hero.equipment.has(slot) and target.hero.equipment[slot] != artifact_id:
-                removed_id = target.hero.equipment[slot]
+            if not (bearer.id == from_id and from_place == slot and Artifacts.ITEMS[artifact_id].bonuses.get("leadership", 0) > 0) \
+                    and bearer.id == to_id and to_place == slot and bearer.equipment.has(slot) and bearer.equipment[slot] != artifact_id:
+                removed_id = bearer.equipment[slot]
             var name: String = Artifacts.ITEMS[removed_id].name
-            var message := "Cannot remove %s. Removing this artifact reduces leadership to %d, but your army currently uses %d. Transfer troops out of the army to free at least %d leadership first." % [name, new_capacity, used, used - new_capacity]
+            var message := "Cannot remove %s. Removing this artifact reduces %s's leadership to %d, but their troops currently use %d. Move troops away to free at least %d leadership first." % [name, bearer.name, new_capacity, used, used - new_capacity]
             return {"available": false, "reason": "capacity", "artifact": removed_id,
                 "capacity": new_capacity, "used": used, "shortfall": used - new_capacity,
                 "message": message}
@@ -3372,8 +3531,7 @@ func recruitment_quote(acting_player: int, tile: Vector2i, troop: String, into_a
     if not site.is_empty() and army.tile == tile and site.production.has(troop):
         if not into_army:
             return {"restriction": "This site recruits to armies."}
-        return _recruitment_capacity(troop, army.troops, leadership(army), site.production[troop].reserve,
-            Production.NEUTRAL_LINES[troop].price)
+        return _army_recruitment(troop, army, site.production[troop].reserve, Production.NEUTRAL_LINES[troop].price)
 
     var settlement := settlement_at(tile)
     var line: Dictionary = Production.LINES.get(troop, {})
@@ -3385,7 +3543,7 @@ func recruitment_quote(acting_player: int, tile: Vector2i, troop: String, into_a
     if into_army:
         if army.is_empty() or army.tile != tile:
             return {"restriction": "Bring the selected army to this settlement."}
-        return _recruitment_capacity(troop, army.troops, leadership(army), settlement.production[troop].reserve, line.price)
+        return _army_recruitment(troop, army, settlement.production[troop].reserve, line.price)
     return _recruitment_capacity(troop, settlement.garrison, settlement.garrison_capacity,
         settlement.production[troop].reserve, line.price)
 
@@ -3434,8 +3592,19 @@ func _recruitment_capacity(troop: String, pool: Dictionary, capacity: int, reser
     return {"capacity": space, "affordable": affordable, "reserve": reserve,
         "maximum": mini(reserve, mini(space, affordable))}
 
-# Moves bought troops from the reserve into the army, or into the garrison when it is empty.
-func _add_recruits(settlement: Dictionary, army: Dictionary, quantities: Dictionary) -> void:
+func _army_recruitment(troop: String, army: Dictionary, reserve: int, price: int) -> Dictionary:
+    var result := _recruitment_capacity(troop, {}, 0, reserve, price)
+    result.capacity = room_for(army, troop)
+    result.maximum = mini(reserve, mini(result.capacity, result.affordable))
+    return result
+
+# Moves bought troops from the reserve into the army, or into the garrison when it is empty. `joining` says which hero
+# takes which of them.
+func _add_recruits(settlement: Dictionary, army: Dictionary, quantities: Dictionary, joining := {}) -> void:
+    var shares := {} if army.is_empty() else HeroLanes.of(army)
+    for id: int in joining:
+        for troop: String in joining[id]:
+            shares[id][troop] = shares[id].get(troop, 0) + joining[id][troop]
     var pool: Dictionary = settlement.garrison if army.is_empty() else army.troops
     var roster := garrison_origins(settlement) if army.is_empty() else army_origins(army)
     for troop: String in Production.RECRUIT_ALL_ORDER:
@@ -3449,6 +3618,7 @@ func _add_recruits(settlement: Dictionary, army: Dictionary, quantities: Diction
         settlement.garrison_origins = roster
     else:
         army.troop_origins = roster
+        HeroLanes.store(army, HeroLanes.settle(army.heroes, shares, army.troops))
 
 # One order for a city: the army at its gate is filled first, strongest troops first,
 # and the garrison takes the rest. army_id 0 means that no hero is there.
@@ -3470,13 +3640,14 @@ func kingdom_recruit_quote(actor: int, tile: Vector2i) -> Dictionary:
     for key: String in cheapest:
         for n in reserves[key]:
             order[key] += 1
-            if _split_recruits(order, reserves, quote.gold, quote.hero.get("room", 0), quote.garrison.room).reason != "":
+            if _split_recruits(order, reserves, quote.gold, quote.hero.get("rooms", []), quote.garrison.room).reason != "":
                 order[key] -= 1
                 break
     return preview_recruit_split(actor, tile, visitor, order)
 
-func preview_recruit_split(actor: int, tile: Vector2i, army_id: int, quantities = null) -> Dictionary:
-    var result := {"available": false, "reason": "unavailable", "tile": tile, "army_id": army_id,
+## `hero_id` names the hero of that army who is filled first; the others follow in their order.
+func preview_recruit_split(actor: int, tile: Vector2i, army_id: int, quantities = null, hero_id := 0) -> Dictionary:
+    var result := {"available": false, "reason": "unavailable", "tile": tile, "army_id": army_id, "hero_id": hero_id,
         "quantities": {}, "lines": [], "total_cost": 0, "hero": {}, "garrison": {}}
     if not _can_act(actor) or not factions.has(actor):
         return result
@@ -3494,6 +3665,8 @@ func preview_recruit_split(actor: int, tile: Vector2i, army_id: int, quantities 
     var hero := {}
     if not army.is_empty():
         hero = _recruit_side(army.troops, leadership(army))
+        hero.rooms = HeroLanes.rooms(army, hero_id)
+        hero.room = hero.rooms.reduce(func(sum: int, row: Array) -> int: return sum + row[1], 0)
         @warning_ignore("integer_division")
         hero.movement_before = Movement.army_allowance(army) / Movement.UNITS_PER_POINT
         hero.movement_after = hero.movement_before
@@ -3505,10 +3678,10 @@ func preview_recruit_split(actor: int, tile: Vector2i, army_id: int, quantities 
     for troop: String in Production.RECRUIT_ALL_ORDER:
         var stock: Dictionary = settlement.production.get(troop, {})
         reserves[troop] = stock.get("reserve", 0) if settlement.buildings.has(Production.LINES[troop].building) else 0
-    var hero_room: int = hero.get("room", 0)
+    var hero_rooms: Array = hero.get("rooms", [])
     var order := {}
     if quantities == null:
-        order = _largest_recruit_order(reserves, gold, hero_room, garrison.room)
+        order = _largest_recruit_order(reserves, gold, hero_rooms, garrison.room)
     elif quantities is Dictionary:
         for key: Variant in quantities:
             if not Production.RECRUIT_ALL_ORDER.has(key) or not quantities[key] is int or quantities[key] < 0:
@@ -3519,7 +3692,7 @@ func preview_recruit_split(actor: int, tile: Vector2i, army_id: int, quantities 
     else:
         result.reason = "invalid_quantity"
         return result
-    var split := _split_recruits(order, reserves, gold, hero_room, garrison.room)
+    var split := _split_recruits(order, reserves, gold, hero_rooms, garrison.room)
     if split.reason != "":
         result.reason = "invalid_allocation"
         return result
@@ -3530,7 +3703,7 @@ func preview_recruit_split(actor: int, tile: Vector2i, army_id: int, quantities 
         var stopped := ""
         while stopped == "":
             trial[troop] += 1
-            stopped = _split_recruits(trial, reserves, gold, hero_room, garrison.room).reason
+            stopped = _split_recruits(trial, reserves, gold, hero_rooms, garrison.room).reason
         var maximum: int = trial[troop] - 1
         var stock: Dictionary = settlement.production.get(troop, {})
         var reserve: int = stock.get("reserve", 0)
@@ -3541,7 +3714,7 @@ func preview_recruit_split(actor: int, tile: Vector2i, army_id: int, quantities 
             exclusions.append("no_reserve")
         elif reserve > count:
             trial[troop] = count + 1
-            if _split_recruits(trial, reserves, split.cost + Production.LINES[troop].price, hero_room, garrison.room).reason == "capacity":
+            if _split_recruits(trial, reserves, split.cost + Production.LINES[troop].price, hero_rooms, garrison.room).reason == "capacity":
                 exclusions.append("capacity")
             if gold - split.cost < Production.LINES[troop].price:
                 exclusions.append("gold")
@@ -3556,7 +3729,7 @@ func preview_recruit_split(actor: int, tile: Vector2i, army_id: int, quantities 
         trial[troop] = maximum + 1
         var relaxed := reserves.duplicate()
         relaxed[troop] = maximum + 1
-        var beyond := _split_recruits(trial, relaxed, gold, hero_room, garrison.room)
+        var beyond := _split_recruits(trial, relaxed, gold, hero_rooms, garrison.room)
         var limits := PackedStringArray()
         if maximum == reserves[troop]:
             limits.append("stock")
@@ -3570,6 +3743,7 @@ func preview_recruit_split(actor: int, tile: Vector2i, army_id: int, quantities 
     _project_recruits({"troops": settlement.garrison, "heroes": []}, split.garrison, garrison)
     if not army.is_empty():
         _fill_recruit_side(hero, split.hero)
+        hero.joining = split.joining
         _project_recruits(army, split.hero, hero)
     result.merge({"available": true, "reason": "", "total_cost": split.cost, "gold_remaining": gold - split.cost,
         "state": {"settlement": settlement.duplicate(true), "army": army.duplicate(true)}}, true)
@@ -3579,7 +3753,7 @@ func recruit_split(actor: int, tile: Vector2i, army_id: int, accepted: Dictionar
     var quantities: Variant = accepted.get("quantities")
     if not quantities is Dictionary:
         return {"success": false, "reason": "invalid_preview"}
-    var current := preview_recruit_split(actor, tile, army_id, quantities)
+    var current := preview_recruit_split(actor, tile, army_id, quantities, int(accepted.get("hero_id", 0)))
     if current != accepted:
         return {"success": false, "reason": "state_changed", "preview": current}
     if not current.available:
@@ -3592,7 +3766,7 @@ func recruit_split(actor: int, tile: Vector2i, army_id: int, accepted: Dictionar
     if current.garrison.cost > 0:
         _add_recruits(settlement, {}, current.garrison.quantities)
     if army_id != 0 and current.hero.cost > 0:
-        _add_recruits(settlement, factions[actor].armies[army_id], current.hero.quantities)
+        _add_recruits(settlement, factions[actor].armies[army_id], current.hero.quantities, current.hero.joining)
         _invalidate_army_orders(actor, [army_id])
     factions[actor].gold -= current.total_cost
     actions.observe_cities(self, actor)
@@ -3610,9 +3784,11 @@ func _fill_recruit_side(side: Dictionary, quantities: Dictionary) -> void:
         side.cost += quantities[troop] * Production.LINES[troop].price
         side.capacity_after += quantities[troop] * Movement.TROOPS[troop].leadership
 
-func _largest_recruit_order(reserves: Dictionary, gold: int, hero_room: int, garrison_room: int) -> Dictionary:
+func _largest_recruit_order(reserves: Dictionary, gold: int, hero_rooms: Array, garrison_room: int) -> Dictionary:
     var order := {}
-    for room: int in [hero_room, garrison_room]:
+    var rooms := hero_rooms.map(func(row: Array) -> int: return row[1])
+    rooms.append(garrison_room)
+    for room: int in rooms:
         for troop: String in Production.RECRUIT_ALL_ORDER:
             var price: int = Production.LINES[troop].price
             var weight: int = Movement.TROOPS[troop].leadership
@@ -3624,22 +3800,29 @@ func _largest_recruit_order(reserves: Dictionary, gold: int, hero_room: int, gar
             room -= count * weight
     return order
 
-# The one place that decides who gets what. "reason" says why the order cannot be bought.
-func _split_recruits(order: Dictionary, reserves: Dictionary, gold: int, hero_room: int, garrison_room: int) -> Dictionary:
-    var split := {"reason": "", "cost": 0, "hero": {}, "garrison": {}}
+# The one place that decides who gets what. "reason" says why the order cannot be bought. Each hero, in the order given,
+# takes as many of every kind as they have room for; `joining` is each hero's part of `hero`.
+func _split_recruits(order: Dictionary, reserves: Dictionary, gold: int, hero_rooms: Array, garrison_room: int) -> Dictionary:
+    var split := {"reason": "", "cost": 0, "hero": {}, "garrison": {}, "joining": {}}
+    var free := hero_rooms.map(func(row: Array) -> int: return row[1])
     for troop: String in Production.RECRUIT_ALL_ORDER:
         var count: int = order[troop]
         if count > reserves[troop]:
             split.reason = "reserve"
             return split
         var weight: int = Movement.TROOPS[troop].leadership
-        @warning_ignore("integer_division")
-        var joining := mini(count, hero_room / weight)
-        split.hero[troop] = joining
-        split.garrison[troop] = count - joining
+        var left := count
+        for index in free.size():
+            @warning_ignore("integer_division")
+            var taking := mini(left, free[index] / weight)
+            if taking > 0:
+                split.joining.get_or_add(hero_rooms[index][0], {})[troop] = taking
+                free[index] -= taking * weight
+                left -= taking
+        split.hero[troop] = count - left
+        split.garrison[troop] = left
         split.cost += count * Production.LINES[troop].price
-        hero_room -= joining * weight
-        garrison_room -= (count - joining) * weight
+        garrison_room -= left * weight
     if garrison_room < 0:
         split.reason = "capacity"
     elif split.cost > gold:
@@ -3656,6 +3839,7 @@ func recruit_troops(acting_player: int, tile: Vector2i, troop: String, quantity:
     var army := selected_army(player)
     var pool: Dictionary = army.troops if into_army else source.garrison
     var roster := army_origins(army) if into_army else garrison_origins(source)
+    var shares := HeroLanes.join(army, {troop: quantity}) if into_army else {}
     TroopRoster.add(roster, troop, _site_origin(site) if at_neutral else source.civilization, quantity)
     if into_army:
         army.troop_origins = roster
@@ -3663,6 +3847,8 @@ func recruit_troops(acting_player: int, tile: Vector2i, troop: String, quantity:
     else:
         source.garrison_origins = roster
     pool[troop] = pool.get(troop, 0) + quantity
+    if into_army:
+        HeroLanes.store(army, shares)
     source.production[troop].reserve -= quantity
     factions[player].gold -= quantity * line.price
     actions.observe_cities(self, acting_player)
@@ -3731,21 +3917,20 @@ func _transfer_garrison(acting_player: int, capital: Dictionary, troop: String, 
     var source := garrison if to_army else troops
     var destination := troops if to_army else garrison
     var stock: int = source.get(troop, 0)
-    var capacity: int = leadership(army) if to_army else capital.garrison_capacity
+    var capacity: int = capital.garrison_capacity
     var used := Movement.leadership_used(destination)
     var cost: int = Movement.TROOPS.get(troop, {}).get("leadership", 0)
     if tower and not to_army:
         cost = mini(cost, Watch.CAPACITY)
-    if stock < quantity or used < 0 or cost <= 0 or used + quantity * cost > capacity:
+    if stock < quantity or used < 0 or cost <= 0 or (quantity > room_for(army, troop) if to_army else used + quantity * cost > capacity):
         return false
+    var shares := HeroLanes.join(army, {troop: quantity}) if to_army else HeroLanes.of(army)
     var fatigue: Dictionary = capital.garrison_fatigue
     if to_army:
         var spent := _take_garrison_batches(fatigue, troop, quantity, stock)
         army.movement_spent = Movement.greater_spent(army.movement_spent, spent)
-    elif army.movement_spent.x > 0:
-        if not fatigue.has(troop):
-            fatigue[troop] = []
-        fatigue[troop].append({"quantity": quantity, "spent": army.movement_spent})
+    else:
+        _tire_garrison(fatigue, troop, destination.get(troop, 0) + quantity, army.movement_spent)
     var army_roster := army_origins(army)
     var garrison_roster := garrison_origins(capital)
     var source_roster := garrison_roster if to_army else army_roster
@@ -3758,37 +3943,45 @@ func _transfer_garrison(acting_player: int, capital: Dictionary, troop: String, 
     capital.garrison_origins = garrison_roster
     _remove_troops(source, troop, quantity)
     destination[troop] = destination.get(troop, 0) + quantity
+    HeroLanes.store(army, HeroLanes.settle(army.heroes, shares, army.troops))
     _invalidate_army_orders(player, [_selected_armies[player]])
     actions.observe_cities(self, acting_player)
     return true
 
-func _take_garrison_batches(fatigue: Dictionary, troop: String, quantity: int, stock: int) -> Vector2i:
-    var deposits: Array = fatigue.get(troop, [])
+## Troops of one kind in a garrison are equally tired (#888): the whole stack has the moves of its most tired part.
+## Saves from before that rule can hold several batches, which count as one.
+func _garrison_spent(fatigue: Dictionary, troop: String) -> Vector2i:
     var spent := Vector2i(0, 1)
-    var fresh := stock
-    for batch: Dictionary in deposits:
-        fresh -= batch.quantity
-    var taking := quantity - fresh
-    while taking > 0 and not deposits.is_empty():
-        var batch: Dictionary = deposits.front()
-        var withdrawn := mini(taking, batch.quantity)
+    for batch: Dictionary in fatigue.get(troop, []):
         spent = Movement.greater_spent(spent, batch.spent)
-        batch.quantity -= withdrawn
-        taking -= withdrawn
-        if batch.quantity == 0:
-            deposits.pop_front()
-    if deposits.is_empty():
-        fatigue.erase(troop)
     return spent
 
-func disband_troops(acting_player: int, troop: String, quantity: int) -> bool:
+# `stock` is how many there are once the others have joined.
+func _tire_garrison(fatigue: Dictionary, troop: String, stock: int, spent: Vector2i) -> void:
+    spent = Movement.greater_spent(_garrison_spent(fatigue, troop), spent)
+    if spent.x > 0 and stock > 0:
+        fatigue[troop] = [{"quantity": stock, "spent": spent}]
+    else:
+        fatigue.erase(troop)
+
+func _take_garrison_batches(fatigue: Dictionary, troop: String, quantity: int, stock: int) -> Vector2i:
+    var spent := _garrison_spent(fatigue, troop)
+    _tire_garrison(fatigue, troop, stock - quantity, Vector2i(0, 1))
+    return spent if quantity > 0 else Vector2i(0, 1)
+
+## From one hero, or when hero_id is 0 from all heroes of the selected army in proportion.
+func disband_troops(acting_player: int, troop: String, quantity: int, hero_id := 0) -> bool:
     if not _can_act(acting_player) or quantity <= 0:
         return false
-    var army := selected_army(player)
+    var army_id: int = _selected_armies.get(player, 0)
+    if hero_id != 0:
+        army_id = _owned_hero_location(player, hero_id).get("army_id", 0)
+    var army: Dictionary = factions[player].armies.get(army_id, {})
     if army.is_empty():
         return false
     var troops: Dictionary = army.troops
-    if quantity > troops.get(troop, 0):
+    var shares := HeroLanes.of(army)
+    if quantity > (troops if hero_id == 0 else shares.get(hero_id, {})).get(troop, 0):
         return false
     if not Movement.is_ground_passable(terrain, army.tile):
         var reduced := troops.duplicate()
@@ -3799,7 +3992,10 @@ func disband_troops(acting_player: int, troop: String, quantity: int) -> bool:
     TroopRoster.remove(roster, TroopRoster.select_counts(roster, {troop: quantity}))
     army.troop_origins = roster
     _remove_troops(troops, troop, quantity)
-    _invalidate_army_orders(player, [_selected_armies[player]])
+    if hero_id != 0:
+        _remove_troops(shares[hero_id], troop, quantity)
+    HeroLanes.store(army, HeroLanes.settle(army.heroes, shares, troops))
+    _invalidate_army_orders(player, [army_id])
     actions.observe_cities(self, acting_player)
     return true
 
@@ -3879,10 +4075,12 @@ func exchange_artifact(acting_player: int, from_id: int, to_id: int, artifact_id
     return true
 
 func _can_change_equipment(before: Array, after: Array) -> bool:
-    var army := selected_army(player)
-    var capacity := leadership(army)
-    var new_capacity := capacity + leadership({"heroes": after}) - leadership({"heroes": before})
-    return new_capacity >= capacity or Movement.leadership_used(army.troops) <= new_capacity
+    var shares := HeroLanes.of(selected_army(player))
+    for index in before.size():
+        var capacity := HeroLanes.capacity(after[index])
+        if capacity < HeroLanes.capacity(before[index]) and Movement.leadership_used(shares[before[index].id]) > capacity:
+            return false
+    return true
 
 func _apply_equipment(hero: Dictionary, updated: Dictionary) -> void:
     hero.equipment = updated.equipment
@@ -4636,7 +4834,6 @@ func tower_garrison(actor: int, tile: Vector2i) -> Dictionary:
         return {}
     var tower: Dictionary = _towers[tile]
     var used := Watch.space_used(tower.garrison)
-    var spare := leadership(army) - Movement.leadership_used(army.troops)
     var post := {}
     var retrieve := {}
     for troop: String in Movement.TROOPS:
@@ -4644,8 +4841,7 @@ func tower_garrison(actor: int, tile: Vector2i) -> Dictionary:
         if cost > 0:
             @warning_ignore("integer_division")
             post[troop] = mini(army.troops.get(troop, 0), (Watch.CAPACITY - used) / mini(cost, Watch.CAPACITY))
-            @warning_ignore("integer_division")
-            retrieve[troop] = mini(tower.garrison.get(troop, 0), maxi(0, spare) / cost)
+            retrieve[troop] = mini(tower.garrison.get(troop, 0), room_for(army, troop))
     return {"stationed": tower.garrison.duplicate(), "available": army.troops.duplicate(),
         "used": used, "free": Watch.CAPACITY - used, "maximum": Watch.CAPACITY,
         "post_limits": post, "retrieve_limits": retrieve}

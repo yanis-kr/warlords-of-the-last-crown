@@ -5,15 +5,12 @@ extends MarginContainer
 signal finished
 signal presentation_changed
 signal opportunities_changed
-## The garrison is to be shown beside the visiting army, with this troop chosen ("" for none) (#661).
-signal garrison_requested(troop: String)
-## The visiting army wants to trade with another own hero within reach.
-signal meet_requested
+## All armies here are to be shown, this hero (0 for none) first (#888).
+signal manage_requested(hero_id: int)
 ## The large world map is wanted (TAD v0.15 9.3).
 signal world_requested
 
 const ResponsiveShell = preload("res://scripts/ui/responsive_shell.gd")
-const SettlementHeroTabs = preload("res://scripts/ui/settlement_hero_tabs.gd")
 const Movement = preload("res://scripts/core/movement.gd")
 const Economy = preload("res://scripts/core/economy.gd")
 const Construction = preload("res://scripts/core/construction.gd")
@@ -27,7 +24,7 @@ const SettlementSummary = preload("res://scripts/ui/settlement_summary.gd")
 const UiStyle = preload("res://scripts/ui/ui_style.gd")
 const CitySceneView = preload("res://scripts/ui/city_scene.gd")
 const WorldMap = preload("res://scripts/ui/city_world_map.gd")
-const GarrisonStrip = preload("res://scripts/ui/garrison_strip.gd")
+const CityLanes = preload("res://scripts/ui/city_lanes.gd")
 ## `tabs` keeps the order the rest of the game uses; the visible strip shows City, Build and Recruit.
 const TAB_CITY := 0
 const TAB_RECRUIT := 1
@@ -51,13 +48,10 @@ var recruit_tab: RecruitTab
 var recruit_focus := ""
 var opportunity_details: Label
 var dismiss_opportunities: Button
-var hero_tabs: SettlementHeroTabs
 var tab_details: Label
 var hire_offer := Button.new()
 var tavern_view: TavernPanel
 var visitor_id := 0
-## Whether heroes may meet in this campaign; the short tutorial does without.
-var can_meet := true
 var back_button: Button
 var previous_city: Button
 var next_city: Button
@@ -70,7 +64,9 @@ var info_gold: Label
 var info_coin: TextureRect
 var info_tier: Label
 var info_income: Label
-var strip: GarrisonStrip
+## Hero and garrison, always at the bottom of the City and Recruit tabs.
+var lanes: CityLanes
+var _split: BoxContainer
 var dismiss_available := false
 var sub_card: PanelContainer
 const PRIMARY_ACTIONS := ["Hire"]
@@ -180,16 +176,7 @@ func _ready() -> void:
     dismiss_opportunities.pressed.connect(_dismiss_opportunities)
     body.add_child(dismiss_opportunities)
     shell.track_touch(dismiss_opportunities)
-    hero_tabs = SettlementHeroTabs.new()
-    hero_tabs.presentation_changed.connect(func() -> void: presentation_changed.emit())
-    hero_tabs.transfer_pressed.connect(func() -> void: garrison_requested.emit(""))
-    hero_tabs.meet_pressed.connect(meet_requested.emit)
-    body.add_child(hero_tabs)
-    strip = GarrisonStrip.new()
-    strip.stack_pressed.connect(garrison_requested.emit)
-    body.add_child(strip)
-    body.move_child(strip, hero_tabs.get_index())
-    body.move_child(summary, body.get_child_count() - 1)  # details trail the scene, garrison strip and visiting card
+    body.move_child(summary, body.get_child_count() - 1)  # details trail the scene
     tab_details = Label.new()
     tab_details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     body.add_child(tab_details)
@@ -198,10 +185,29 @@ func _ready() -> void:
     body.add_child(build_tab)
     recruit_tab = RecruitTab.new()
     body.add_child(recruit_tab)
-    shell.add_footer(recruit_tab.footer)
+    # Under the page, or beside it on a phone held sideways, where there is no height to spare.
+    _split = BoxContainer.new()
+    _split.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    shell.add_footer(_split)
+    var page := VBoxContainer.new()
+    page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    page.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    _split.add_child(page)
+    shell.content.reparent(page, false)
+    page.add_child(recruit_tab.footer)
+    lanes = CityLanes.new()
+    lanes.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    _split.add_child(lanes)
+    lanes.changed.connect(_refresh)
+    lanes.presentation_changed.connect(presentation_changed.emit)
+    lanes.manage_requested.connect(manage_requested.emit)
+    lanes.hero_chosen.connect(recruit_tab.serve)
     recruit_tab.purchased.connect(func(_message: String) -> void: _refresh())
     recruit_tab.building_requested.connect(open_building)
-    recruit_tab.changed.connect(func() -> void: presentation_changed.emit())
+    recruit_tab.changed.connect(func() -> void:
+        if recruit_tab.is_visible_in_tree():
+            lanes.refresh(recruit_tab.arrivals())
+        presentation_changed.emit())
     tavern_view = TavernPanel.new()
     body.add_child(tavern_view)
     tavern_view.presentation_changed.connect(func() -> void: presentation_changed.emit())
@@ -327,6 +333,7 @@ func open(game_state, tile: Vector2i, tab := TAB_CITY) -> void:
     tabs.set_block_signals(true)
     tabs.current_tab = tab
     tabs.set_block_signals(false)
+    lanes.open(state, gate)
     recruit_tab.open(state, gate)
     _refresh()
     show()
@@ -384,8 +391,7 @@ func _refresh() -> void:
         summary.text = tr("This settlement is no longer available.")
         world.hide()
         place_button.disabled = true
-        strip.hide()
-        hero_tabs.hide()
+        lanes.hide()
         scene.hide()
         hire_offer.hide()
         banner.hide()
@@ -411,22 +417,9 @@ func _refresh() -> void:
     place_button.tooltip_text = shell.heading.text
     place_button.accessibility_name = tr("%s, show it on the world map") % shell.heading.text
     visitor_id = state.visiting_army_id(gate)
-    var visitor: Dictionary = state.factions[state.player].armies.get(visitor_id, {})
-    var visitor_troops: Dictionary = visitor.get("troops", {})
-    var garrison: Dictionary = city.get("garrison", {})
     scene.show_city(state, city)
     _update_info_bar(city)
     _update_summary()
-    strip.show_garrison(garrison, state.garrison_origins(city), not visitor.is_empty())
-    hero_tabs.meet_button.visible = can_meet and not visitor.is_empty() and not ExchangePanel.partner_ids(state, visitor_id).is_empty()
-    var troop_names := PackedStringArray()
-    var visitor_origins: Dictionary = state.army_origins(visitor) if not visitor.is_empty() else {}
-    for troop: String in visitor_troops.keys():
-        var cohort: Dictionary = visitor_origins.get(troop, {})
-        var origin: String = cohort.keys().front() if cohort.size() == 1 else ""
-        troop_names.append("%d %s" % [visitor_troops[troop], (SettlementSummary.cohort_name(troop, origin) if not origin.is_empty() else SettlementSummary.troop_name(troop, "")).to_upper()])
-    # A hero's portrait follows the hero's own kingdom, never the culture of the settlement visited (#529).
-    hero_tabs.show_heroes(visitor.get("heroes", []), state.factions[state.player].civilization, " · ".join(troop_names))
     _apply_tab()
     _place_world()
     _place_world.call_deferred()  # the picture has its size only after the layout
@@ -574,15 +567,20 @@ func _apply_tab() -> void:
         roster_carousel.visible = false  # hero and city switching live on the map ribbons, not on the city screen
     _show_hire_offer(tab == TAB_CITY)
     scene.visible = tab == TAB_CITY
-    strip.visible = tab == TAB_CITY
-    hero_tabs.visible = tab == TAB_CITY and visitor_id != 0
     build_tab.visible = tab == TAB_BUILD
     recruit_tab.visible = tab == TAB_RECRUIT
     recruit_tab.footer.visible = tab == TAB_RECRUIT
     sub_card.visible = tab == TAB_TAVERN
     tab_details.hide()
     tavern_view.hide()
+    lanes.visible = tab in [TAB_CITY, TAB_RECRUIT]
+    _split.vertical = not CityUi.shallow(self)
+    _split.add_theme_constant_override("separation", int(6 * CityUi.unit(self)))
+    if tab == TAB_CITY:
+        lanes.refresh()
     banner.show_status(state, city, tab != TAB_BUILD)
+    # On the shortest phones the troops for sale need its height; City and Build still show it.
+    banner.visible = tab != TAB_RECRUIT or not (CityUi.short(self) and not CityUi.shallow(self))
     tab_strip.show_tabs(tab, CityUi.startable(state, city), CityUi.reserve_total(city))
     _place_dismiss(tab)
     match tab:
@@ -678,8 +676,11 @@ func _visit(building: String) -> void:
 func _tab_changed(_index: int) -> void:
     building_sheet.hide()
     if state != null:
+        lanes.forget()
         if tabs.current_tab == TAB_RECRUIT:
             recruit_tab.open(state, gate, recruit_focus)
+            if lanes.shown is int and lanes.shown != 0:
+                recruit_tab.serve(lanes.shown)
         recruit_focus = ""
         _apply_tab()
         shell.content.scroll_vertical = 0
@@ -699,3 +700,13 @@ func show_other(next: Vector2i) -> void:
         tab = TAB_CITY
     state.acknowledge_settlement_notices(next)
     open(state, next, tab)
+
+## The dialog that covers the city, for the browser's list of controls.
+func open_question() -> AcceptDialog:
+    return lanes.moves.open_question()
+
+func question_buttons() -> Array[Button]:
+    return lanes.moves.question_buttons()
+
+func question_text() -> PackedStringArray:
+    return lanes.moves.question_text()

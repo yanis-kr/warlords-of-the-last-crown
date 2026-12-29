@@ -32,8 +32,8 @@ test('@acceptance touch targets: every control on the major screens is at least 
   await H.press(s, 'Close', { wait: 700 });
   await H.openCity(s);
   await audit(s, 'city hub', bad);
-  await H.press(s, 'Transfer troops', { wait: 1200 });
-  await audit(s, 'garrison', bad);
+  await H.press(s, 'Manage the armies here', { wait: 1200 });
+  await audit(s, 'army management', bad);
   await H.press(s, 'Done', { wait: 1000 });
   await H.openCityTab(s, 'Recruitment');
   await audit(s, 'recruitment', bad, { minCount: 8 });

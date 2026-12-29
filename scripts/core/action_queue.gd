@@ -91,7 +91,7 @@ func _city_events(game, player: int, city: Dictionary) -> Dictionary:
 func _visitor_can_recruit(game, player: int, visitors: Array[int], troop: String, reserve: int) -> bool:
     return visitors.any(func(id: int) -> bool:
         var army: Dictionary = game.factions[player].armies[id]
-        return game._recruitment_capacity(troop, army.troops, game.leadership(army),
+        return game._army_recruitment(troop, army,
             reserve, Production.LINES[troop].price).maximum > 0)
 
 func city_opportunities(game, player: int, city: Dictionary) -> Array:
@@ -227,7 +227,7 @@ func _army_reason(game, player: int, army: Dictionary) -> String:
                     and game.carried_crown_relics(hero).size() == game._scenario_relics.size():
                 return "The relics can be buried here"
         for troop in site.get("production", {}):
-            if game._recruitment_capacity(troop, army.troops, game.leadership(army),
+            if game._army_recruitment(troop, army,
                     site.production[troop].reserve, Production.NEUTRAL_LINES[troop].price).maximum > 0:
                 return "Troops can be hired here"
     for marker in game.fallen_heroes.values():

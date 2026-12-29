@@ -89,8 +89,8 @@ static func run(check: Callable) -> void:
 	capacity_target = over_capacity.factions[1].armies[3]
 	capacity_target.troops = {"spearmen": 100}
 	capacity_target.troop_origins = Roster.from_counts(capacity_target.troops, "Human")
-	check.call(over_capacity.preview_merge(1, 1, 3).reason == "capacity",
-		"merge preview rejects combined troops beyond all participating heroes' leadership")
+	check.call(over_capacity.preview_merge(1, 1, 3).available,
+		"heroes who join keep their own troops, so their leadership never stands in the way")
 	var relay := Game.new()
 	var relay_source: Dictionary = relay.selected_army(1)
 	relay_source.heroes.append(Heroes.create(3, "Warlord", "Warlord 3"))

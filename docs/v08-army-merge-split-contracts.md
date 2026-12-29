@@ -14,6 +14,10 @@ Every preview is side-effect free. A command requires exact preview equality aga
 
 Both pairs also accept two armies on one tile. `preview_merge` then reports `step_cost` 0 and the greater of the two spent fractions. `preview_split` accepts the source tile as `destination`: the departing army stays there with the source's spent fraction, and no movement is charged. An excavation follows its digging hero through either command. `companion_army_ids(actor)` lists the armies sharing the selected army's tile. `tests/shared_square_acceptance.gd` covers these rules.
 
+## Own troops (#888)
+
+Every hero keeps their own troops and leadership through both commands, so `preview_merge` no longer answers `capacity`. `own_split(actor, army_id, hero_ids, destination)` is the split in which the departing heroes take exactly what they lead. A split with other quantities is checked against each hero's own leadership.
+
 ## Fixture: `merge_two_single_heroes`
 
 ```json
