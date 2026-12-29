@@ -157,6 +157,34 @@ static func _one_size(main, check: Callable, tree: SceneTree, size: String) -> v
     main.menu_backdrop.hide()
     main.board_and_controls.show()
 
+    # Every obelisk read: a button takes the map to the burial site, with or without a selected hero, also in the dark (#897).
+    var burial: Button = main.place_buttons.burial
+    check.call(not burial.visible, "%s: no Burial Site before every obelisk is read" % size)
+    for index in game.fragment_total():
+        game.factions[1].fragments[Vector2i(index, 0)] = true
+    var seen: Dictionary = game._explored[1].duplicate()
+    game._explored[1].erase(game.burial_tile)
+    game._visible[1].erase(game.burial_tile)
+    main.board.selected = false
+    main._refresh()
+    check.call(burial.is_visible_in_tree() and burial.text == "Burial Site", "%s: then the map offers it" % size)
+    var before: Dictionary = game.snapshot()
+    main._show_crown_progress()
+    await tree.process_frame
+    var place: Button = main.get_node("CrownProgress").find_child("ShowCrownPlace", true, false)
+    check.call(place != null and place.is_visible_in_tree(), "%s: so does the Crown Relics window" % size)
+    for way: Button in [burial, place]:
+        main.map_focus_tile = main.TerrainBoard.NO_FOCUS
+        main.board.show_whole_map()
+        way.pressed.emit()
+        check.call(main.board.focus_tile == game.burial_tile and main.move_hint.text.contains("Go closer"), "%s: %s leads to undiscovered land" % [size, way.name])
+        if main.board._flight != null:
+            await main.board._flight.finished
+        var shown: Rect2 = main.board.tile_screen_rect(game.burial_tile)
+        check.call(not main.board.is_far() and shown.size.x >= main.board._normal_cell_size() - 1.0 and game.snapshot() == before,
+            "%s: close enough to see the square, and nothing else changes" % size)
+    game._explored[1] = seen
+
     # The dig site: a button on a fresh day, a question on a later arrival.
     for index in game.fragment_total():
         game.factions[1].fragments[Vector2i(index, 0)] = true
@@ -164,6 +192,7 @@ static func _one_size(main, check: Callable, tree: SceneTree, size: String) -> v
     await _stand(main, tree, game.burial_tile)
     button = main.place_buttons.excavate
     check.call(button.is_visible_in_tree() and button.text == "Excavate", "%s: a rested hero can dig" % size)
+    check.call(not burial.visible, "%s: a hero who stands there needs no way to it" % size)
     army.movement_spent = Vector2i(1, 2)
     main._offer_dig_stop(game.burial_tile)
     var question: Node = main.get_node_or_null("ExcavationSite")

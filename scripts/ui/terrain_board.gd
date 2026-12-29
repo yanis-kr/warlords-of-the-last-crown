@@ -78,9 +78,13 @@ var unreachable_tile := NO_FOCUS
 var camera_is_adjusted := false
 var _view_center := Vector2.ZERO
 var _zoom := 1.0
+var _flight: Tween  # the view on its way to a place the player asked for
+var _ring := 0.0  # 1 to 0: how far the ring around that place still has to close
 var _whole := false  # the whole map is shown, whatever the size of the screen becomes
 var _mouse_down := false
 const PowerSheet = preload("res://scripts/ui/army_power_sheet.gd")
+const ReducedMotion = preload("res://scripts/ui/reduced_motion.gd")
+const BURIAL_GOLD := Color("efd675")
 var _hold := Timer.new()
 var _preview := Label.new()
 var _touches: Dictionary[int, Vector2] = {}
@@ -134,8 +138,46 @@ func restore_camera(view: Dictionary) -> bool:
     _whole = view.whole
     return true
 
+## Takes the player to a place: the view draws back until both ends are on the screen, comes down on the square, and a ring
+## closes in on it. Works for undiscovered land as well (#897).
+func fly_to(tile: Vector2i) -> void:
+    var from_cell := _cell_size()
+    if ReducedMotion.enabled() or from_cell <= 0.0 or not is_visible_in_tree():
+        focus_region(tile, true)
+        return
+    var from := (size / 2.0 - _origin(from_cell)) / from_cell
+    focus_region(tile, true)
+    _flight = create_tween()
+    _flight.tween_method(_fly.bind(from, from_cell, tile), 0.0, 1.0, 1.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+    for ring in 2:
+        _flight.tween_method(_set_ring, 1.0, 0.0, 0.6)
+
+func _fly(way: float, from: Vector2, from_cell: float, tile: Vector2i) -> void:
+    var to := Vector2(tile) + Vector2(0.5, 0.5)
+    var to_cell := _default_cell_size()
+    var both := maxf(_overview_cell_size(), minf(size.x, size.y) / (from.distance_to(to) + 3.0))
+    var back := lerpf(1.0, minf(1.0, both / minf(from_cell, to_cell)), sin(PI * way))
+    var cell_size := lerpf(from_cell, to_cell, way) * back
+    _zoom = cell_size / to_cell
+    _view_center = _clamp_to_map(from.lerp(to, way), cell_size)
+    camera_is_adjusted = way < 1.0
+    if way >= 1.0:
+        _zoom = 1.0
+    queue_redraw()
+
+func _set_ring(value: float) -> void:
+    _ring = value
+    queue_redraw()
+
+func _end_flight() -> void:
+    if _flight != null:
+        _flight.kill()
+        _flight = null
+    _ring = 0.0
+
 func focus_region(tile := NO_FOCUS, reset := false) -> void:
     if reset or tile != focus_tile:
+        _end_flight()
         camera_is_adjusted = false
         _zoom = 1.0
         _whole = false
@@ -144,6 +186,7 @@ func focus_region(tile := NO_FOCUS, reset := false) -> void:
 
 ## Puts this square in the middle and keeps the player's zoom: the view goes with the hero who moves (#746).
 func follow_region(tile: Vector2i) -> void:
+    _end_flight()
     var cell_size := _cell_size() if state != null else 0.0
     focus_tile = tile
     if camera_is_adjusted and cell_size > 0.0:  # the normal size depends on whether a square is followed
@@ -170,6 +213,7 @@ func look_at_tile(tile: Vector2i) -> void:
     _set_view(_normal_cell_size(), Vector2(tile) + Vector2(0.5, 0.5))
 
 func _set_view(cell_size: float, center: Vector2) -> void:
+    _end_flight()
     _whole = false
     _zoom = cell_size / _default_cell_size()
     _view_center = _clamp_to_map(center, cell_size)
@@ -221,6 +265,7 @@ func _clamp_to_map(center: Vector2, cell_size: float) -> Vector2:
     return clamped
 
 func _adjust_camera(previous_focal: Vector2, focal: Vector2, factor := 1.0) -> void:
+    _end_flight()
     _tapped = NO_FOCUS
     var previous_cell := _cell_size()
     var anchor := (previous_focal - _origin(previous_cell)) / previous_cell
@@ -473,9 +518,7 @@ func _draw() -> void:
             draw_line(head - Vector2(0, arm), head + Vector2(0, arm * 1.5), color, 2.0, true)
     var burial: Vector2i = state.revealed_burial_tile(state.player)
     if state.terrain.has(burial):
-        var offset := Vector2.ONE * cell_size * 0.36
-        draw_rect(Rect2(_tile_center(burial, origin, cell_size) - offset, offset * 2.0),
-            Color("efd675"), false, 2.0)
+        _draw_burial_site(_tile_center(burial, origin, cell_size), cell_size)
     var forge: Vector2i = state.known_forge_tile(state.player)
     if state.terrain.has(forge):
         var center := _tile_center(forge, origin, cell_size)
@@ -546,6 +589,12 @@ func _draw_far_markers(origin: Vector2, cell_size: float, cells_by_gate: Diction
         var box := Rect2(middle, Vector2.ZERO).grow(FAR_MARKER * 0.8)
         draw_rect(box.grow(3.0), Color.WHITE if owner == state.player else Color("25313b"))
         draw_rect(box, color)
+    var burial: Vector2i = state.revealed_burial_tile(state.player)
+    if state.terrain.has(burial):  # a diamond, unlike the round heroes and the square cities
+        var middle := _tile_center(burial, origin, cell_size)
+        for layer: Array in [[FAR_MARKER * 1.9, Color("25313b")], [FAR_MARKER * 1.4, BURIAL_GOLD]]:
+            draw_colored_polygon(PackedVector2Array([middle + Vector2.UP * layer[0], middle + Vector2.RIGHT * layer[0],
+                middle + Vector2.DOWN * layer[0], middle + Vector2.LEFT * layer[0]]), layer[1])
     var active: Dictionary = state.selected_army(state.player)
     for faction_id: int in state.factions:
         for army: Dictionary in state.factions[faction_id].armies.values():
@@ -730,6 +779,16 @@ func _draw_movement_boundary(origin: Vector2, cell_size: float) -> void:
 
 func _draw_army_marker(center: Vector2, size_px: float) -> void:
     draw_texture_rect_region(MARKER_ATLAS, Rect2(center - Vector2.ONE * size_px / 2.0, Vector2.ONE * size_px), ARMY_MARKER)
+
+## Where the obelisks say the relic lies. The frame and the picture are as bright in undiscovered darkness as on seen land.
+func _draw_burial_site(center: Vector2, cell_size: float) -> void:
+    var frame := Rect2(center, Vector2.ZERO).grow(cell_size * 0.44)
+    draw_rect(frame, Color("25313bb0"))
+    _draw_site("buried_relic", center, cell_size * 0.82, false)
+    draw_rect(frame, Color("25313b"), false, maxf(4.0, cell_size * 0.10))
+    draw_rect(frame, BURIAL_GOLD, false, maxf(2.0, cell_size * 0.05))
+    if _ring > 0.0:
+        draw_circle(center, cell_size * (0.65 + 1.6 * _ring), Color(BURIAL_GOLD, 1.0 - _ring * 0.6), false, maxf(3.0, cell_size * 0.06), true)
 
 ## The picture of a map site such as "treasure_chest"; gray while dimmed.
 func _draw_site(key: String, center: Vector2, size_px: float, dimmed: bool) -> void:

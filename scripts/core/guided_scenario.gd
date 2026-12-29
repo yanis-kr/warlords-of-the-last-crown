@@ -22,8 +22,11 @@ const ALLY := Vector2i(8, 13)
 const SWORD := Vector2i(9, 12)
 const RING := Vector2i(11, 11)
 const OBELISKS := [Vector2i(11, 12), Vector2i(11, 10), Vector2i(11, 9), Vector2i(11, 8)]
-const FORGE := Vector2i(11, 7)
+const FORGE := Vector2i(15, 2)  # in land nobody has seen when the last obelisk is read (#897)
+const DIG_ROAD := Vector2i(15, 4)  # seen from the last obelisk; from here the burial site comes out of the dark
 const APPROACH := Vector2i(16, 12)
+## A rival hero far from everything the lesson visits: with it the campaign goes on after the castle has fallen (#897).
+const EXILE := Vector2i(22, 21)
 
 # One isolated opening. Once built, every step uses ordinary game commands.
 static func create() -> Game:
@@ -73,6 +76,10 @@ static func create() -> Game:
     ally.heroes[0].portrait_variant = Game.Tavern.NAMES.Human.Rowan
     if not g.add_scenario_army(1, ally):
         return null
+    var exile := Sites.create_warlord_army(4, EXILE, {"spearmen": 1})
+    exile.troop_origins = Game.TroopRoster.from_counts(exile.troops, "Human")
+    if not g.add_scenario_army(2, exile):
+        return null
     return g
 
 ## A camp whose guards are gone already: the lesson shows how to hire.
@@ -97,6 +104,9 @@ const STEPS := [
     [5, "Two heroes", "share", "That is how heroes share their troops."],
     [6, "Places of power", "places", "Your hero has learned from every place of power."],
     [7, "Artifacts", "sword", "The Sword of Dominion belongs to your kingdom."],
-    [7, "Artifacts", "obelisk", "You know the first piece of the map."],
-    [8, "Victory", "castle", "You captured the last rival castle."],
+    [8, "A rival castle", "castle", "The castle is yours. A rival hero is still at large, so the campaign goes on."],
+    [9, "The Last Crown", "ring", "Your hero carries two of the three Crown Relics."],
+    [9, "The Last Crown", "obelisks", "All four obelisks visited: the map shows where the last relic is buried."],
+    [9, "The Last Crown", "dig", "Your hero carries all three Crown Relics, and the Ancient Forge is uncovered."],
+    [9, "The Last Crown", "forge", "You forged the Last Crown and won the campaign!"],
 ]

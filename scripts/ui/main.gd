@@ -128,6 +128,7 @@ var guided_done := ""  # what the last step achieved
 var guided_went_back := false  # a step could not be finished: the card keeps offering to start again
 var guided_resumed := false  # only then the card offers to start again
 var guided_reveal_until := 0  # a new screen may scroll while it opens; after that the player scrolls
+var guided_reveal_frame := 0  # and at least until this frame: a slow device draws only a few in that time
 var guided_next := {}  # GuidedLesson.next: what to tap and why
 var guided_presses := []  # what Next tapped in this step
 var pre_lesson_state: GameState
@@ -341,7 +342,7 @@ var kingdom_detail := false
 var city_from_hero := false
 var merge_here_button: Button
 var meet_here_button: Button
-const PLACE_ACTIONS: Array[String] = ["enter", "watchtower", "recruit_city", "recruit_site", "chest", "excavate", "forge"]
+const PLACE_ACTIONS: Array[String] = ["enter", "watchtower", "recruit_city", "recruit_site", "chest", "excavate", "forge", "burial"]
 var encounter_ids: Array[Vector2i] = []
 var encounter_step := TerrainBoard.NO_FOCUS
 var encounter_on_the_way := false  # the zone was only a stop before another battle question
@@ -1265,10 +1266,12 @@ func _add_excavation(layout: VBoxContainer) -> void:
     excavator = OptionButton.new()
     choices.add_child(excavator)
     var start := Button.new()
+    start.name = "StartExcavation"
     start.text = "Start Excavation"
     start.pressed.connect(_start_excavation)
     choices.add_child(start)
     var cancel := Button.new()
+    cancel.name = "CancelExcavation"
     cancel.text = "Cancel"
     cancel.pressed.connect(_close_excavation)
     choices.add_child(cancel)
@@ -2646,6 +2649,7 @@ func _carousel_budget() -> float:
 # Single tap selects and centers; a second tap on the same entity within DOUBLE_TAP_MSEC opens its details.
 const DOUBLE_TAP_MSEC := TerrainBoard.DOUBLE_TAP_MSEC
 var _located_obelisk := TerrainBoard.NO_FOCUS
+var burial_shown := false  # the player has been shown the burial site; the lesson asks
 var _last_tap_key := ""
 var _last_tap_msec := 0
 
@@ -5356,6 +5360,7 @@ func _guided_begin() -> void:
     board.state = state
     guided_presses = []
     guided_next = {}
+    burial_shown = false
     _clear_selection()
     board.focus_region(guided.army().get("tile", TerrainBoard.NO_FOCUS), true)
     guided_bar.show()
@@ -5401,7 +5406,7 @@ func _guided_sync() -> void:
             _defer_web_semantics_sync()
         return
     var next := GuidedLesson.next(self, guided)
-    if Time.get_ticks_msec() < guided_reveal_until:
+    if Time.get_ticks_msec() < guided_reveal_until or Engine.get_process_frames() < guided_reveal_frame:
         _guided_reveal(next)
     if next == guided_next and guided_bar.shows(guided.current(), guided_done):
         return
@@ -5413,17 +5418,22 @@ func _guided_sync() -> void:
         board.tutorial_target = next.get("tile", TerrainBoard.NO_FOCUS)
         board.queue_redraw()
         guided_reveal_until = Time.get_ticks_msec() + 700
+        guided_reveal_frame = Engine.get_process_frames() + 3 * GUIDED_SYNC_FRAMES
         _guided_reveal(next)
     _defer_web_semantics_sync()
 
 ## Brings what the lesson asks for into view.
 func _guided_reveal(next: Dictionary) -> void:
     if next.has("tile"):
-        var seen: Vector2 = board.tile_screen_rect(next.tile).size
-        if minf(seen.x, seen.y) < board._cell_size() - 1.0 or guided_target_covered():  # out of sight, or cut off at the edge
-            board.look_at_tile(next.tile)
-            if guided_target_covered():  # on a low map the card with the last gain reaches the middle
-                board.look_at_tile(next.tile + Vector2i.UP)
+        if not _guided_in_sight(next.tile):
+            # The card with the last gain can reach the middle, and at the edge of the map the view cannot go further up: then sideways.
+            for aside: Vector2i in [Vector2i.ZERO, Vector2i.UP, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.LEFT * 2, Vector2i.RIGHT * 2,
+                    Vector2i.LEFT * 4, Vector2i.RIGHT * 4, Vector2i.ZERO]:
+                board.look_at_tile(next.tile + aside)
+                if _guided_in_sight(next.tile):
+                    return
+            if _guided_covers(GainNotice.current(map_shell), next.tile):  # on a phone it is about as wide as the map
+                GainNotice.dismiss(map_shell)
     elif next.has("control"):
         var parent: Node = next.control.get_parent()
         while parent != null and parent != self:
@@ -5431,11 +5441,18 @@ func _guided_reveal(next: Dictionary) -> void:
                 parent.ensure_control_visible(next.control)
             parent = parent.get_parent()
 
+## Whether the whole square is on the screen and nothing lies over it.
+func _guided_in_sight(tile: Vector2i) -> bool:
+    var seen: Vector2 = board.tile_screen_rect(tile).size
+    return minf(seen.x, seen.y) >= board._cell_size() - 1.0 and not guided_target_covered(tile)
+
 ## Whether the hero list, the city list or the card with the last gain lies over the square the lesson asks for.
-func guided_target_covered() -> bool:
-    var target: Rect2 = board.tile_screen_rect(guided_next.tile) if guided_next.has("tile") else Rect2()
-    return target.has_area() and [hero_column, city_column, GainNotice.current(map_shell)].any(func(cover: Control) -> bool:
-        return cover != null and cover.is_visible_in_tree() and cover.get_global_rect().intersects(target.grow(-1.0)))
+func guided_target_covered(tile: Vector2i = guided_next.get("tile", TerrainBoard.NO_FOCUS)) -> bool:
+    return [hero_column, city_column, GainNotice.current(map_shell)].any(_guided_covers.bind(tile))
+
+func _guided_covers(cover: Control, tile: Vector2i) -> bool:
+    var target: Rect2 = board.tile_screen_rect(tile)
+    return target.has_area() and cover != null and cover.is_visible_in_tree() and cover.get_global_rect().intersects(target.grow(-1.0))
 
 ## Where the coach points: the square or the button the lesson asks for next.
 func _guided_target_rect() -> Rect2:
@@ -5449,7 +5466,12 @@ func _guided_target_rect() -> Rect2:
     if guided_next.has("tile"):
         return board.tile_screen_rect(guided_next.tile) if board.is_visible_in_tree() else Rect2()
     var control: Variant = guided_next.get("control")
-    return control.get_global_rect() if is_instance_valid(control) and control.is_visible_in_tree() else Rect2()
+    if not is_instance_valid(control) or not control.is_visible_in_tree():
+        return Rect2()
+    var target: Rect2 = control.get_global_rect()
+    if control.get_window() != get_window():
+        target.position += Vector2(control.get_window().position)  # inside a dialog
+    return target
 
 ## Next: shows the tap, then does exactly what that tap does.
 func _guided_continue() -> void:
@@ -5613,6 +5635,18 @@ func _open_city_from_map(gate: Vector2i, tab := SettlementManagement.TAB_CITY) -
     _clear_encounter_preview()
     _show_settlement_management(gate, false, tab)
 
+## Takes the map to the place the obelisks tell of, also when nobody has seen that land yet (#897).
+func _show_burial_site() -> void:
+    var burial: Vector2i = state.revealed_burial_tile(state.player)
+    if not state.terrain.has(burial):
+        return
+    burial_shown = true
+    map_focus_tile = burial
+    inspecting_settlement = false
+    board.fly_to(burial)
+    _refresh(tr("Buried relic here · Go closer to find a way") if state.tile_visibility(state.player, burial) == GameState.Visibility.UNEXPLORED
+        else tr("Buried relic: dig on the marked square."))
+
 func _on_tile_pressed(tile: Vector2i) -> void:
     if handoff.visible:
         return
@@ -5620,13 +5654,12 @@ func _on_tile_pressed(tile: Vector2i) -> void:
     # Revisit the same square to select a hero, attack or plan a route normally.
     if tile != _located_obelisk:
         _located_obelisk = TerrainBoard.NO_FOCUS
-    if not tutorial and tile != _located_obelisk and state.has_fragment(state.player, tile):
+    if not tutorial and tile != _located_obelisk and state.has_fragment(state.player, tile) and state.army_id_at(state.player, tile) == 0:
         var burial: Vector2i = state.revealed_burial_tile(state.player)
         if state.terrain.has(burial):
             _last_tap_key = ""
             _located_obelisk = tile
-            board.focus_region(burial, true)
-            move_hint.text = tr("Buried relic: dig on the marked square.")
+            _show_burial_site()
             return
     # The city comes before the hero in it (TAD v0.15 9.1). Only its gate, with another hero selected that can walk
     # there, takes the second tap as the order to go.
@@ -6298,7 +6331,9 @@ func _movement_result(blocked := false, moved := true) -> String:
     if state.has_fragment(state.player, army.tile):
         var found: Vector2i = state.revealed_burial_tile(state.player)
         if state.terrain.has(found):
-            return "Burial site revealed at %d, %d." % [found.x + 1, found.y + 1]
+            if tutorial != null:  # the short tutorial has no buttons for places
+                return "Burial site revealed at %d, %d." % [found.x + 1, found.y + 1]
+            return tr("All obelisks visited · Tap Burial Site")
         return "Map fragments: %d / %d" % [
             state.fragment_count(state.player), state.fragment_total(),
         ]
@@ -7008,6 +7043,25 @@ func _show_crown_progress(prompt := false) -> void:
             row.add_child(_crown_text(tr(GameState.Artifacts.ITEMS[relic].name) + "\n" + (tr("Held by %s") % holders[relic] if held else tr("Missing")),
                 16, column_width - _u(56), held))
     parts.add_child(texts)
+    var burial: Vector2i = state.revealed_burial_tile(state.player)
+    var forge: Vector2i = TerrainBoard.NO_FOCUS if small else state.known_forge_tile(state.player)
+    if state.terrain.has(burial) or state.terrain.has(forge):
+        var place := Button.new()
+        place.name = "ShowCrownPlace"
+        place.text = tr("Show the burial site") if state.terrain.has(burial) else tr("Show the Ancient Forge")
+        place.custom_minimum_size.y = _u(44)
+        RealmUi.style_button(place, false, _font(15))
+        place.pressed.connect(func() -> void:
+            dialog.hide()
+            command_frame.hide()
+            if state.terrain.has(burial):
+                _show_burial_site()
+            else:
+                map_focus_tile = forge
+                inspecting_settlement = false
+                board.fly_to(forge)
+                _refresh())
+        texts.add_child(place)
     for forger: Dictionary in forgers:
         texts.add_child(_crown_text(tr("The %s is forging the Crown! They win when their next turn begins. Take a relic from them first.") % state.faction_label(forger.faction), 16, column_width, true))
         for bearer: Dictionary in forger.bearers:
@@ -7052,9 +7106,14 @@ func _crown_text(words: String, points: int, width: float, strong := false) -> L
 ## Everything the selected hero can do where it stands: action -> [caption, picture, what it does].
 func _place_actions(army: Dictionary) -> Dictionary:
     var found := {}
-    if tutorial != null or not board.selected or army.is_empty() or state.is_computer_turn():
+    if tutorial != null or state.is_computer_turn():
         return found
     var actor: int = state.player
+    var burial: Vector2i = state.revealed_burial_tile(actor)
+    if state.terrain.has(burial) and army.get("tile") != burial and state.campaign_outcome == GameState.CampaignOutcome.ONGOING:
+        found.burial = [tr("Burial Site"), ArtAssets.site("buried_relic"), _show_burial_site]
+    if not board.selected or army.is_empty():
+        return found
     var city: Dictionary = state.settlement_at(army.tile)
     if city.get("owner", 0) == actor:
         found.enter = [tr("Enter City"), ArtAssets.city_thumbnail(false), _open_city_from_map.bind(army.tile)]
