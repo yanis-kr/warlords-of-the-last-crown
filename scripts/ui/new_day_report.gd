@@ -7,6 +7,7 @@ signal finished
 signal settlement_selected(tile: Vector2i)
 signal hero_selected(hero_id: int)
 signal sighting_selected(tile: Vector2i)
+signal tips_hidden
 
 const Movement = preload("res://scripts/core/movement.gd")
 const Battle = preload("res://scripts/core/battle.gd")
@@ -27,7 +28,7 @@ var done: Button
 var seal: TextureRect
 var scroll: ScrollContainer
 ## Facts read from the state beside the receipt: "viewer", "factions" {id: label}, "heroes" {id: hero},
-## "castles" [capital tiles], "fallen" [markers].
+## "castles" [capital tiles], "fallen" [markers], "tip" (Tip of the day, or empty) and "tip_only" (a day without news).
 var _context := {}
 var _receipt := {}
 var _finished_once := false
@@ -94,7 +95,7 @@ func open(receipt: Dictionary, incoming_faction_name: String, settlement_names :
     var week_day := posmod(turn.y - 1, 5) + 1
     heading.text = "Day %d · %s" % [turn.y, incoming_faction_name]
     summary.text = "Week %d · Day %d of 5" % [week, week_day]
-    details.text = "\n".join(receipt_lines(_receipt, settlement_names))
+    details.text = "" if _context.get("tip_only", false) else "\n".join(receipt_lines(_receipt, settlement_names))
     _build_rows()
     var points := CityUi.unit(self)
     RealmUi.style_title(heading, int(27 * points))
@@ -269,6 +270,9 @@ func _by_position(a: Vector2i, b: Vector2i) -> bool:
 ## What happened and what waits for the player come first; routine income is last.
 func _build_rows() -> void:
     CityUi.clear(rows)
+    if _context.get("tip_only", false):
+        _build_tip()
+        return
     for message: String in _context.get("proclamations", []):
         _card(message, [], null, "battle")
     _build_forging()
@@ -279,8 +283,42 @@ func _build_rows() -> void:
         warning.present(sighting, str(_context.get("factions", {}).get(sighting.faction, tr("Unknown kingdom"))))
     _build_war()
     _build_heroes()
+    _build_tip()
     _build_treasury()
     _build_cities()
+
+## Advice for the day, with its own way out: hiding the tips here is the same choice as in Settings.
+func _build_tip() -> void:
+    var tip := str(_context.get("tip", ""))
+    if tip.is_empty():
+        return
+    var points := CityUi.unit(self)
+    _section(tr("Tip of the day"))
+    var card := PanelContainer.new()
+    card.name = "DailyTip"
+    card.add_theme_stylebox_override("panel", RealmUi.box(RealmUi.PLATE, RealmUi.EDGE, 1, 10.0))
+    rows.add_child(card)
+    var column := VBoxContainer.new()
+    column.add_theme_constant_override("separation", int(8 * points))
+    card.add_child(column)
+    var words := _text(tip, 16.0 * points)
+    words.name = "DailyTipText"
+    words.accessibility_live = AccessibilityServer.LIVE_POLITE
+    column.add_child(words)
+    var hide_tips := Button.new()
+    hide_tips.name = "HideTips"
+    hide_tips.text = tr("Hide tips")
+    hide_tips.custom_minimum_size.y = 44
+    UiStyle.keep_touch_height(hide_tips, 44.0)
+    hide_tips.size_flags_horizontal = Control.SIZE_SHRINK_END
+    hide_tips.mouse_filter = Control.MOUSE_FILTER_PASS  # dragging it scrolls the report
+    RealmUi.style_button(hide_tips, false, int(15 * points))
+    hide_tips.pressed.connect(func() -> void:
+        words.text = tr("Tips are off. You can turn them on in Settings.")
+        hide_tips.hide()
+        done.grab_focus()
+        tips_hidden.emit())
+    column.add_child(hide_tips)
 
 ## A rival is forging the Crown: this turn is the last chance to stop it, so it comes before everything else (#789).
 func _build_forging() -> void:
