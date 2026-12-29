@@ -4888,6 +4888,7 @@ func _lock_save_choices() -> void:
 ## Nothing gained by one player or campaign is shown to the next.
 func _forget_gains() -> void:
     pending_capture = {}
+    site_news = []
     GainNotice.dismiss(map_shell)
 
 func _resume_campaign(startup: bool, path: String) -> void:

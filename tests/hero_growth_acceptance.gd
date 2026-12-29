@@ -162,6 +162,9 @@ static func _wind(check: Callable) -> void:
     check.call(game.move_direction(1, Vector2i.RIGHT) and game.move_direction(1, Vector2i.RIGHT) and army.tile == Vector2i(11, 9), "and mountains, with walking troops")
     game.move_direction(1, Vector2i.LEFT)
     check.call(not game.preview_split(1, 1, [1], {}, army.tile).get("available", false), "over water the Ranger cannot leave the others behind")
+    var alone := game.suggest_split_distribution(1, 1, [50], army.tile)
+    check.call(alone.get("available", false) and alone.departing_troops.has("giant_eagles") and alone.retained_troops.has("spearmen"),
+        "the suggested split gives the flyer to the others and leaves the walking troops with the Ranger: %s" % [alone.get("reason")])
     check.call(game.disband_troops(1, "giant_eagles", 1) and army.tile == Vector2i(10, 9), "the last flyer is not needed there")
     var road := {Vector2i.ZERO: kinds.GRASSLAND, Vector2i.RIGHT: kinds.ROAD}
     check.call(Movement.army_step_cost(road, Vector2i.ZERO, Vector2i.RIGHT, army) == 2, "roads stay as cheap as ever")

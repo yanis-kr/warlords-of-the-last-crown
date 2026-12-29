@@ -1550,8 +1550,8 @@ func _test_neutral_encounters() -> void:
     game.select_army(1, game.army_id_at(1, Vector2i(4, 4)))
     result = game.attack_neutral(1, tile)
     check(result.outcome == Battle.Outcome.ATTACKER_WINS and game.locations.has(tile)
-        and not game.locations[tile].guarded and game.visit_improvement(1, 3),
-        "defeating site guards opens the protected interaction without removing the site")
+        and not game.locations[tile].guarded and game.selected_army(1).heroes[0].visited_improvements.has(tile),
+        "defeating site guards gives the protected improvement at once without removing the site")
 
 func _test_neutral_battle_scene() -> void:
     var instance = _new_main_scene()

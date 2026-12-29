@@ -6,7 +6,7 @@ const SmallScenario = preload("res://scripts/core/small_scenario.gd")
 const SeededSmallScenario = preload("res://scripts/core/seeded_small_scenario.gd")
 const StandardScenario = preload("res://scripts/core/standard_scenario.gd")
 const LargeScenario = preload("res://scripts/core/large_scenario.gd")
-const MAP_GENERATOR_VERSION := 6
+const MAP_GENERATOR_VERSION := 7
 const EXTRA_SMALL := "extra_small"
 const SMALL := "small"
 const SEEDED_SMALL := "seeded_small"
@@ -2271,7 +2271,7 @@ func _resurrection_restriction(army: Dictionary, cost: int) -> String:
             or locations.get(army.tile, {}).get("guarded", false):
         return "Hostile forces occupy this tile"
     if not _can_stop_at(army.tile, army.troops, army.heroes):
-        return "This tile requires a flying army"
+        return "This army cannot stay on this tile"
     if army.heroes.size() >= ARMY_HERO_LIMIT:
         return "This army is full"
     if active_hero_count(player) + _pending_heroes(player).size() >= faction_hero_limit():
@@ -2677,8 +2677,13 @@ func suggest_split_distribution(actor: int, source_id: int, departing_hero_ids: 
                     allocation[troop] = quantity
                 expanded[key] = allocation
         totals = expanded
-    var retained_has_ground := not Movement.is_ground_passable(terrain, source.tile)
-    var departing_has_ground := not Movement.is_ground_passable(terrain, destination)
+    # A side with a Master of the Wild may stay over water with any troops (#892).
+    var retained_heroes: Array = source.heroes.filter(func(hero: Dictionary) -> bool: return hero.id not in departing_hero_ids)
+    var departing_heroes: Array = source.heroes.filter(func(hero: Dictionary) -> bool: return hero.id in departing_hero_ids)
+    var retained_has_ground := not Movement.is_ground_passable(terrain, source.tile) \
+        and not Movement.crosses(Movement.terrain_relief(retained_heroes))
+    var departing_has_ground := not Movement.is_ground_passable(terrain, destination) \
+        and not Movement.crosses(Movement.terrain_relief(departing_heroes))
     for encoded: Vector3i in totals:
         var used: int = encoded.x
         var mask: int = encoded.y

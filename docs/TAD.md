@@ -932,7 +932,7 @@ After a victory, if a Warden of level 10 or higher survives in the winning force
 | 15 | Explorer | +5 movement, +2 scouting |
 | 20 | Master of the Wild | The whole army crosses mountains and water, +3 movement, +25% leadership |
 
-An army with a Master of the Wild may step onto, stop on and fight over mountains and water with any troops, at the cost of grassland. Roads keep their lower cost, and city walls and watchtower approaches keep their rules. The Ranger cannot leave the others there: a split, merge, exchange or disbanding that would leave walking troops over water without the Ranger is refused. If the Ranger falls in a fight there, the other heroes are lost like the heroes of a flying army that loses its flyers.
+An army with a Master of the Wild may step onto, stop on and fight over mountains and water with any troops, at the cost of grassland. Ground guardians cannot attack it there, as with a flying army. Roads keep their lower cost, and city walls and watchtower approaches keep their rules. The Ranger cannot leave the others there: a split, merge, exchange or disbanding that would leave walking troops over water without the Ranger is refused. If the Ranger falls in a fight there, the other heroes are lost like the heroes of a flying army that loses its flyers.
 
 Rangers cannot bypass excavation timing requirements.
 
@@ -989,7 +989,7 @@ Resurrection completes immediately and consumes all remaining movement of the re
 
 A resurrected hero cannot independently move until the next faction turn.
 
-Resurrection on mountains or water requires a valid flying army.
+Resurrection on mountains or water requires a flying army or a Master of the Wild (section 10.3).
 
 ---
 
@@ -2036,7 +2036,7 @@ Artifact bags and fallen hero markers are independent.
 
 Resurrection does not restore lost artifacts.
 
-Artifacts stranded above water or mountains require a valid flying army for recovery.
+Artifacts stranded above water or mountains require a flying army or a Master of the Wild (section 10.3) for recovery.
 
 ---
 
@@ -3412,7 +3412,7 @@ Treasury itemizes the actual credit, including the stipend only when settlement 
 
 ## Roadside Watchtowers (#755)
 
-New campaigns outside the tutorial place towers on spurs off frontier roads. Islands have short causeways, mountain pockets a single opening. Only flying armies can enter across the surrounding barrier. Both variants have the same rules. Older saves retain their original maps and their empty towers.
+New campaigns outside the tutorial place towers on spurs off frontier roads. Islands have short causeways, mountain pockets a single opening. Only flying armies, and armies with a Master of the Wild (section 10.3), can enter across the surrounding barrier. Both variants have the same rules. Older saves retain their original maps and their empty towers.
 
 In a new campaign a neutral guard holds every tower (#775): Spearmen, or Spearmen with 2, 4 or 6 Archers, filling 20 leadership. The seed sets one guard for the whole map, so no seat has an easier tower. A guarded tower is entered only by winning an ordinary battle, which is rewarded like any neutral fight. Surviving guards stay with their losses and never recover; a beaten guard never returns. The guard watches for no kingdom and sends no reports.
 
