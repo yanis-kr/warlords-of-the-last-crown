@@ -55,6 +55,10 @@ static func _map_windows(check: Callable, tree: SceneTree, main, size: Vector2i)
         main._on_tile_pressed(fragment)
         check.call(main.board.focus_tile == main.state.burial_tile and main.state.snapshot() == before,
             "Each solved obelisk locates the burial tile without moving")
+    main._offer_dig_stop(main.state.burial_tile)
+    await Exchange._settle(tree)
+    await _dialog(check, tree, main, "%s: Excavation Site" % size, 2)
+    check.call(main.state.snapshot() == before, "%s: these windows change nothing" % size)
     var army: Dictionary = main.state.selected_army(main.state.player)
     var start: Vector2i = army.tile
     army.tile = main._located_obelisk
@@ -62,10 +66,6 @@ static func _map_windows(check: Callable, tree: SceneTree, main, size: Vector2i)
     main._on_tile_pressed(army.tile)
     check.call(main.board.selected, "Returning to an occupied obelisk selects its hero")
     army.tile = start
-    main._offer_dig_stop(main.state.burial_tile)
-    await Exchange._settle(tree)
-    await _dialog(check, tree, main, "%s: Excavation Site" % size, 2)
-    check.call(main.state.snapshot() == before, "%s: these windows change nothing" % size)
 
 static func _dialog(check: Callable, tree: SceneTree, main, name: String, answers: int) -> void:
     var dialog: AcceptDialog = main._open_dialog()
