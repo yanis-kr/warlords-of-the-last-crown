@@ -22,6 +22,7 @@ static func run(check: Callable, tree: SceneTree) -> void:
     await _with_game(tree, Vector2(390, 664), _given_away.bind(check, tree))
     await _with_game(tree, Vector2(390, 664), _question_open.bind(check, tree))
     await _with_game(tree, Vector2(390, 664), _question_after_the_end.bind(check, tree))
+    await _with_game(tree, Vector2(390, 664), _looking_around.bind(check, tree))
     for minimized: bool in [false, true]:
         await _with_game(tree, Vector2(390, 664), _burial_site.bind(check, tree, minimized))
     for case: Array in [["castle", 8], ["castle", 16], ["join", 2], ["ring", 2], ["obelisks", 2], ["dig", 2]]:
@@ -152,6 +153,8 @@ static func _next_only(game, check: Callable, tree: SceneTree, css: Vector2) -> 
         if not target.has_area() or not screen.grow(1.0).encloses(target) or target.intersects(card.grow(-1.0)) or not screen.grow(1.0).encloses(card) \
                 or game.guided_target_covered():
             lost += "\n%s target %s card %s" % [game.guided_next.text, target, card]
+        game.guided_reveal_until = 0  # the player takes their time before every tap (#906)
+        game.guided_reveal_frame = 0
         game.guided_bar.continue_button.pressed.emit()
         taps += 1
     tree.process_frame.disconnect(drawn)
@@ -255,6 +258,35 @@ static func _burial_site(game, check: Callable, tree: SceneTree, minimized := fa
     game.board.selected = false
     game.board.tile_pressed.emit(game.guided.army().tile)
     check.call(game.board.selected and game.board.focus_tile == game.guided.army().tile, "a tap on the hero who stands on an obelisk selects the hero")
+
+## The player may move the map as they like; only when the hero walks does the city come out from behind the lists (#906).
+static func _looking_around(game, check: Callable, tree: SceneTree) -> void:
+    check.call(await _next_until(game, tree, func() -> bool: return game.guided_next.text.begins_with("Go home.")), "the lesson sends the hero home")
+    var home: Vector2i = game.guided_next.tile
+    var text: String = game.guided_next.text
+    var army: Dictionary = game.guided.army()
+    var stood: Vector2i = army.tile
+    for far: bool in [false, true]:
+        game.guided_reveal_until = 0
+        game.guided_reveal_frame = 0
+        var found := false
+        for x in range(-8, 9):
+            for y in range(-8, 9):
+                if not found:
+                    game.board.look_at_tile(home + Vector2i(x, y))
+                    found = not game.board.tile_screen_rect(home).has_area() if far else game.guided_target_covered()
+        var where := "off the screen" if far else "behind a list"
+        var seen: Rect2 = game.board.tile_screen_rect(home)
+        await _settle(game, tree)
+        check.call(found and game.board.tile_screen_rect(home) == seen, "a player who moves the city %s keeps that view" % where)
+        army.tile = stood + (Vector2i.LEFT if far else Vector2i.RIGHT)
+        await _settle(game, tree)
+        check.call(game.guided_next.text == text and game.guided_next.tile == home, "the hero walks and the lesson still asks for the city")
+        if far:
+            check.call(game.board.tile_screen_rect(home) == seen, "a hero who walks far from the city stays in view")
+        else:
+            check.call(game.board.tile_screen_rect(home).has_area() and not game.guided_target_covered(), "the city comes out from behind the list when the hero walks")
+        army.tile = stood
 
 ## A step begins with almost no movement left (in quarters of a point): Next ends the turn instead of asking for the
 ## castle, or for the band that may join, again and again.
