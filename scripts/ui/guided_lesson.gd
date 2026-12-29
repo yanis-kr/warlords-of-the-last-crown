@@ -112,16 +112,17 @@ static func _question(ui) -> Dictionary:
     return _tap(choices.find_children("*", "Button", true, false).back(), "Close this to go on.")
 
 static func _exchange(panel, lesson: Tutorial, id: String) -> Dictionary:
+    if id == "share" and panel.open_question() == panel.moves.question and panel.moves.question.title == panel.tr("Tired troops"):
+        return _tap(panel.moves.question.get_ok_button(), "Your archers walked today, so the other hero can go less far until tomorrow. That is fine here.")
     if panel.open_question() != null:
         return _tap(panel.question_buttons()[1], "This is not part of the lesson. Go back.")
     if panel.halves[1].is_garrison():
         return _tap(panel.done_button, "Here troops move between the city and your hero. Go back.")
-    var mine: int = 0 if lesson.game.factions[1].armies.get(panel.halves[0].side, {}) == lesson.army() else 1
+    var mine: int = 0 if lesson.game.factions[1].armies.get(panel.halves[0].army_id, {}) == lesson.army() else 1
     if id == "share":
         if panel.chosen.get("troop", "") == "archers":
-            for place: Button in panel.halves[1 - mine].troops.find_children("*", "Button", false, false):
-                return _tap(place, "Now tap a place of the other hero. Dragging works as well.")
-        for source: Dictionary in panel.halves[mine].sources:
+            return _tap(panel.halves[1 - mine].lane.figure, "Now tap the other hero, or any green place. Dragging works as well.")
+        for source: Dictionary in panel.halves[mine].lane.sources:
             if source.item.get("troop", "") == "archers":
                 return _tap(source.control, "Heroes who meet exchange troops and artifacts. Tap your archers.")
     return _tap(panel.done_button, "Artifacts change hands in the same way. Go back to the map.")

@@ -91,6 +91,7 @@ func _run_tests() -> void:
     preload("res://tests/management_query_acceptance.gd").run(check)
     preload("res://tests/movement_ring_acceptance.gd").run(check)
     preload("res://tests/meeting_acceptance.gd").run(check)
+    preload("res://tests/hero_lanes_acceptance.gd").run(check)
     preload("res://tests/exchange_limits_acceptance.gd").run(check)
     preload("res://tests/army_merge_split_acceptance.gd").run(check)
     preload("res://tests/shared_square_acceptance.gd").run(check)
@@ -2794,8 +2795,9 @@ func _test_main_scene() -> void:
         "capital controls open in place of the map")
     var capital_gate: Vector2i = instance.state.factions[1].capital.tile
     instance.troop_panel.city_button.pressed.emit()
-    instance.settlement_management.garrison_requested.emit("")
-    instance.exchange_panel._move({"kind": "troop", "side": capital_gate, "troop": "spearmen"}, {})
+    instance.settlement_management.lanes.manage_button.pressed.emit()
+    instance.exchange_panel.choose_troop(capital_gate, "spearmen")
+    instance.exchange_panel.moves._drop(instance.exchange_panel.halves[0].side, "")
     instance.exchange_panel.done_button.pressed.emit()
     instance.settlement_management.back_button.pressed.emit()
     check(instance.troop_panel.summary.text.contains("Garrison room 0 / 30")
@@ -3058,14 +3060,6 @@ func _test_adjacent_army_transfer() -> void:
         and source.troops.giant_eagles == 1 and target.troops.giant_eagles == 2,
         "airborne donors retain a flyer when giving troops to an adjacent friendly army")
 
-func _tap_hero_card(tabs: Control, moved: float) -> void:
-    for pressed: bool in [true, false]:
-        var event := InputEventMouseButton.new()
-        event.button_index = MOUSE_BUTTON_LEFT
-        event.pressed = pressed
-        event.global_position = tabs.transfer_button.get_global_rect().end + Vector2(4, 4 if pressed else 4 + moved)  # beside the button
-        tabs._card_input(event)
-
 func _touch_press() -> InputEventScreenTouch:
     var press := InputEventScreenTouch.new()
     press.pressed = true
@@ -3085,32 +3079,23 @@ func _test_settlement_visiting_hero_tabs_scene() -> void:
     var shared_troops: Dictionary = army.troops.duplicate(true)
     var panel = instance.settlement_management
     panel.open(game, game.factions[1].capital.tile)
-    var tabs = panel.hero_tabs
-    check(tabs.visible and tabs.tabs.get_child_count() == 3, "settlement exposes three visiting hero tabs")
-    panel._refresh()
-    var visiting_icon: Texture2D = tabs.tabs.get_child(0).icon
+    var lanes = panel.lanes
+    var tabs: Array = lanes.tabs.row.get_children()
+    check(lanes.is_visible_in_tree() and tabs.size() == 4 and tabs[3].text == "All", "the city shows a tab for each visiting hero, and one for all")
     var human_busts: Array = ArtAssets.HERO_CLASSES.map(func(hero_class: String) -> Texture2D:
         return ArtAssets.hero_portrait({"class": hero_class}, "Human"))
-    check(game.factions[1].civilization == "Human" and visiting_icon != null and visiting_icon in human_busts,
+    check(game.factions[1].civilization == "Human" and tabs[0].icon != null and tabs[0].icon in human_busts,
         "a Human hero visiting a settlement keeps the Human portrait")
     game.factions[1].capital.civilization = "Human"
+    lanes.choose(71)
+    check(lanes.shown == 71 and lanes.hero_lane.heading.text == "Mira" and lanes.garrison_lane.is_garrison(),
+        "a tab shows that hero above the garrison")
     panel._refresh()
-    tabs.tabs.get_child(1).pressed.emit()
-    check(tabs.details.text.contains("Mira") and tabs.details.text.contains("Sentinel")
-        and tabs.details.text.contains("Boots of the Windwalker"), "selected visiting hero shows personal details and equipment")
-    panel._refresh()
-    check(tabs.selected_id == 71 and army.troops == shared_troops, "refresh preserves hero selection and the shared troop roster")
-    tabs.tabs.get_child(2).pressed.emit()
-    check(tabs.details.text.contains("Rowan") and not tabs.details.text.contains("Boots of the Windwalker"),
-        "hero tabs keep equipment specific to the selected hero")
-    # A card tap opens and closes the full sheet even when a lone visitor leaves no tab row (review finding).
-    _tap_hero_card(tabs, 0.0)
-    check(tabs.details.visible, "tapping the visiting hero card opens the full hero sheet")
-    _tap_hero_card(tabs, 0.0)
-    check(not tabs.details.visible, "tapping the card again closes the sheet")
-    var card_open: bool = tabs.details_open
-    _tap_hero_card(tabs, 60.0)
-    check(tabs.details_open == card_open, "A drag that starts on the hero card scrolls and leaves the card as it is")
+    check(lanes.shown == 71 and army.troops == shared_troops, "refresh keeps the hero chosen and the troops as they are")
+    lanes.choose("all")
+    check(lanes.hero_lane.sources.is_empty() and lanes.hero_lane.leadership.text == "Leadership %d" % (
+        Movement.leadership_used(army.troops) + Movement.leadership_used(game.factions[1].capital.garrison)),
+        "All sums the heroes and the garrison and lets nothing be taken")
     # Opened from the tab strip, Build offers the building cards; arriving from a plot opens that building's details.
     panel.tabs.current_tab = 2
     check(panel.build_tab.is_visible_in_tree() and not panel.scene.visible and not panel.building_sheet.visible,
@@ -3124,7 +3109,7 @@ func _test_settlement_visiting_hero_tabs_scene() -> void:
     panel.tabs.current_tab = 0
     army.tile = Vector2i(-1, -1)
     panel._refresh()
-    check(tabs.tabs.get_child_count() == 0 and tabs.details.text.contains("No visiting heroes"),
+    check(not lanes.tabs.visible and not lanes.hero_lane.visible and lanes.garrison_lane.is_visible_in_tree(),
         "a remote settlement does not expose the selected army's heroes")
     instance.free()
 
@@ -3272,7 +3257,8 @@ func _test_settlement_management_engine_scene() -> void:
     army.tile = Vector2i(-1, -1)
     panel.tabs.current_tab = 0
     panel._refresh()
-    check(panel.strip.is_visible_in_tree() and panel.strip.instruction.text == "No army visiting" and not panel.hero_tabs.visible,
+    check(panel.lanes.garrison_lane.is_visible_in_tree() and panel.lanes.hint.text.begins_with("No hero is in the city")
+        and not panel.lanes.tabs.visible and not panel.lanes.hero_lane.visible,
         "a garrison without a visitor stays in view")
     panel.tabs.current_tab = 1
     city.owner = 2
@@ -3323,12 +3309,13 @@ func _test_settlement_management_engine_scene() -> void:
         check(fits, "settlement header and footer stay visible at %s" % viewport_size)
         responsive.tabs.current_tab = 1
         await process_frame
+        await process_frame
         var recruitment_fits := view.encloses(responsive.recruit_tab.footer.get_global_rect())
         var recruit = responsive.recruit_tab
-        for action: Button in [recruit.select_button, recruit.recruit_button, recruit.garrison_side, recruit.hero_side]:
+        for action: Button in [recruit.select_button, recruit.recruit_button, responsive.lanes.manage_button]:
             if action.is_visible_in_tree():
                 recruitment_fits = recruitment_fits and view.encloses(action.get_global_rect()) and action.size.y >= 44
-        check(recruitment_fits, "embedded recruitment actions stay visible at %s" % viewport_size)
+        check(recruitment_fits, "embedded recruitment actions stay visible at %s: footer %s, lanes %s" % [viewport_size, recruit.footer.get_global_rect(), responsive.lanes.get_global_rect()])
         for tab in [2, 3]:
             responsive.tabs.current_tab = tab
             await process_frame
@@ -3381,8 +3368,8 @@ func _test_garrison_relay() -> void:
     check(game.add_scenario_army(1, Scenario.create_warlord_army(3, capital.tile, {})),
         "second hero can visit the vacated capital")
     game.select_army(1, game.army_id_at(1, capital.tile))
-    check(game.transfer_at_capital(1, "spearmen", 10, true) and game.movement_left(1) == 32,
-        "original garrison troops can be withdrawn at their full allowance")
+    check(game.transfer_at_capital(1, "spearmen", 10, true) and game.movement_left(1) == 16,
+        "garrison troops who were joined by tired ones are as tired as they are")
     check(game.transfer_at_capital(1, "spearmen", 2, true) and game.movement_left(1) == 16
         and capital.garrison.is_empty(), "garrison relay carries the donor's spent fraction")
 
@@ -3411,7 +3398,7 @@ func _test_formation_scene() -> void:
     check(game.army_ids_at(1, ally_tile) == ([1, ally_id] as Array[int]) and board.selected,
         "a second tap walks onto the other hero's square")
     check(instance.exchange_panel.visible and not instance.board.is_visible_in_tree()
-        and instance.exchange_panel.halves[0].side == 1 and instance.exchange_panel.halves[1].side == ally_id,
+        and instance.exchange_panel.halves[0].army_id == 1 and instance.exchange_panel.halves[1].army_id == ally_id,
         "arriving at another own hero opens the exchange of the two armies")
     instance.exchange_panel.done_button.pressed.emit()
     check(not instance.exchange_panel.visible and instance.board.is_visible_in_tree() and board.selected
@@ -3473,8 +3460,8 @@ func _test_formation_scene() -> void:
         and not instance.split_panel.visible and whole.keys().all(func(troop: String) -> bool:
             return game.factions[1].armies[ids[0]].troops.get(troop, 0) + game.factions[1].armies[ids[1]].troops.get(troop, 0) == whole[troop]),
         "Split leaves two armies on the same square with all the troops between them")
-    check(instance.exchange_panel.visible and instance.exchange_panel.halves[0].side == ids[0]
-        and instance.exchange_panel.halves[1].side == ids[1], "the exchange opens after a split to adjust the shares")
+    check(instance.exchange_panel.visible and instance.exchange_panel.halves[0].army_id == ids[0]
+        and instance.exchange_panel.halves[1].army_id == ids[1], "the exchange opens after a split to adjust the shares")
     instance.exchange_panel.finished.emit()
     check(instance.merge_here_button.is_visible_in_tree(), "the two armies can walk away or merge again")
     instance.free()
@@ -5848,12 +5835,13 @@ func _test_kingdom_overview() -> void:
     overview.targets.select(1)
     overview.action.pressed.emit()
     var recruitment = instance.settlement_management.recruit_tab
-    var garrison_room: String = recruitment.garrison_side.accessibility_name
+    var dock = instance.settlement_management.lanes
+    var garrison_room: String = dock.garrison_lane.leadership.text
     recruitment.rows["spearmen"].most.pressed.emit()
     var rival_spearman: Texture2D = recruitment.rows["spearmen"].portrait.texture
-    check(recruitment.is_visible_in_tree() and not recruitment.hero_side.visible and not recruitment.recruit_button.disabled
+    check(recruitment.is_visible_in_tree() and not dock.hero_lane.visible and not recruitment.recruit_button.disabled
         and recruitment.quantities == {"spearmen": 12} and recruitment.recruit_button.text == "Recruit 12 · 120 gold"
-        and garrison_room.contains("Room 10/30")
+        and garrison_room == "Leadership 10 / 30"
         and rival_spearman == ArtAssets.troop_portrait("spearmen"),
         "central recruitment offers a legal maximum and disables remote army recruitment")
     recruitment.recruit_button.pressed.emit()
@@ -6945,10 +6933,10 @@ func _test_adventure_carousel() -> void:
         "A-1 regression: Campaign (save, load) stays reachable from the menu while a hero is selected")
     check(instance.settlement_management.find_child("CityBack", true, false) != null
         and instance.settlement_management.find_child("CityBack", true, false).accessibility_name == "Back to map"
-        and instance.settlement_management.find_child("TransferTroops", true, false) != null
+        and instance.settlement_management.find_child("ManageArmies", true, false) != null
         and instance.settlement_management.find_child("CityInfoBar", true, false) != null
         and instance.settlement_management.find_child("ConstructionStatus", true, false) != null,
-        "V-1 regression: City Details has a way back to the map, treasury and income, construction status and Transfer troops")
+        "V-1 regression: City Details has a way back to the map, treasury and income, construction status and Manage for the armies")
     check(instance.settlement_management.find_child("BuildingSheet", true, false) != null,
         "V-4 regression: building screens use the sheet card")
     check(group_heading.text == "Army 7 · 2 heroes"

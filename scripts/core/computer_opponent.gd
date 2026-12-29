@@ -398,7 +398,7 @@ static func _form_column(game: GameState, army_id: int) -> void:
         return
     var limit := mini(game.leadership(army), Movement.leadership_used(army.troops) + _deployable(game, city))
     for troop: String in city.garrison.keys():
-        var count := _garrison_share(army.troops, city.garrison, troop, limit)
+        var count := mini(_garrison_share(army.troops, city.garrison, troop, limit), game.room_for(army, troop))
         if count > 0:
             game.transfer_at_capital(p, troop, count, true)
 
@@ -1068,9 +1068,8 @@ static func _settlement_threatened(game: GameState, gate: Vector2i) -> bool:
 # The visible site identifies its troop type. Do not inspect reserves remotely.
 static func _can_shop(game: GameState, tile: Vector2i) -> bool:
     var army := game.selected_army(game.player)
-    var free := game.leadership(army) - Movement.leadership_used(army.troops)
     for troop: String in game.locations[tile].get("production", {}):
-        if Movement.TROOPS[troop].leadership <= free \
+        if game.room_for(army, troop) > 0 \
                 and GameState.Production.NEUTRAL_LINES[troop].price <= game.factions[game.player].gold:
             return true
     return false

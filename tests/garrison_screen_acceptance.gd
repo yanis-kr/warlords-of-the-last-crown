@@ -34,58 +34,72 @@ static func run(check: Callable, tree: SceneTree) -> void:
     var management = instance.settlement_management
     instance._show_settlement_management(gate, false)
     await Exchange._settle(tree)
-    # From the city: a tapped stack is chosen already, and nothing has happened yet.
+    # The garrison and the visitor stand at the bottom of the city; troops change hands right there.
+    var lanes = management.lanes
     var before: Dictionary = game.snapshot()
-    await Items._tap(tree, management.strip.tiles.get_child(0))
-    check.call(panel.visible and not management.visible and panel.halves[0].side == id and panel.halves[1].is_garrison()
-        and panel.chosen.get("troop") == "spearmen" and panel.shell.heading.text == "Garrison" and game.snapshot() == before,
-        "a tapped garrison stack opens the garrison beside the visiting army, chosen, and spends nothing")
-    var other = panel.halves[1]
-    check.call(other.troops.get_child_count() == 6 and other.leadership.text == "Room 10 / 30"
-        and not other.slots.is_visible_in_tree() and not other.backpack.is_visible_in_tree() and not other.movement.is_visible_in_tree(),
-        "the garrison shows six places and its capacity, and no equipment")
-    var now: Dictionary = game.exchange_quote(game.player, gate, id, "spearmen", 10)
-    check.call(panel.message.text.begins_with("10 Spearmen · each takes %d leadership · Attack " % Movement.TROOPS.spearmen.leadership), "a chosen stack shows its values: %s" % panel.message.text)
-    check.call(now.movement_left < now.movement_now and panel.halves[0].movement.text.contains("then"),
-        "slower troops show the movement the army would have left")
-    await Items._tap(tree, panel.halves[0].troops.get_child(1))
-    check.call(army.troops == {"cavalry": 2, "spearmen": 10} and city.garrison.is_empty() and panel.message.text.contains("went to"),
-        "a green place takes the whole stack")
-    # Back by drag, with their origins; the city takes no more than its capacity.
+    check.call(lanes.garrison_lane.troops.get_child_count() == 7 and lanes.hero_lane.troops.get_child_count() == 7
+        and lanes.garrison_lane.leadership.text == "Leadership 10 / 30" and lanes.hero_lane.leadership.text == "Leadership 6 / %d" % game.leadership(army),
+        "both lanes have seven places and name the leadership the same way")
+    check.call(is_equal_approx(lanes.hero_lane.cell("cavalry").ring.mp, 16.0) and is_equal_approx(lanes.hero_lane.figure.ring.mp, 12.0)
+        and is_equal_approx(lanes.garrison_lane.cell("spearmen").ring.mp, 8.0) and lanes.garrison_lane.figure.ring.is_empty(),
+        "every picture wears the frame of its own moves")
+    await Items._tap(tree, lanes.garrison_lane.cell("spearmen"))
+    check.call(management.visible and lanes.garrison_lane.cell("spearmen").chosen and lanes.hero_lane.figure.target and game.snapshot() == before
+        and lanes.hint.text.contains("10 Spearmen, 8 moves left"), "a tap chooses troops and spends nothing: %s" % lanes.hint.text)
+    await Items._tap(tree, lanes.hero_lane.figure)
+    check.call(army.troops == {"cavalry": 2, "spearmen": 10} and city.garrison.is_empty() and lanes.hint.text.contains("went to"),
+        "a second tap on the hero gives him the whole stack")
     army.troop_origins.spearmen = {"Human": 4, "Neutral": 6}
-    panel.refresh()
-    await Items._drag(tree, Exchange._source(panel.halves[0], "troop", "spearmen"), other, 0.0)
+    management._refresh()
+    await Exchange._settle(tree)
+    await Items._drag(tree, lanes.hero_lane.cell("spearmen"), lanes.garrison_lane.figure, 0.0)
     check.call(city.garrison == {"spearmen": 10} and game.garrison_origins(city).spearmen == {"Human": 4, "Neutral": 6}
-        and panel.message.text == "10 Spearmen went to the garrison.", "dragged back, the troops keep their origin: %s" % panel.message.text)
+        and lanes.hint.text == "10 Spearmen went to the garrison.", "dragged back, the troops keep their origin: %s" % lanes.hint.text)
+    # Tired troops who join fresh ones: asked first, and then all are tired.
+    Exchange._fill(army, {"spearmen": 5})
+    army.movement_spent = Vector2i(1, 2)
+    management._refresh()
+    await Exchange._settle(tree)
+    await Items._drag(tree, lanes.hero_lane.cell("spearmen"), lanes.garrison_lane.cell("spearmen"), 0.0)
+    var asked = management.open_question()
+    check.call(asked != null and asked.title == "Tired troops" and lanes.moves.words.text.contains("The garrison's Spearmen go from 8 to 4 moves.")
+        and city.garrison.spearmen == 10, "tired troops ask before they join the garrison: %s" % lanes.moves.words.text)
+    asked.get_ok_button().pressed.emit()
+    await Exchange._settle(tree)
+    check.call(city.garrison.spearmen == 15 and is_equal_approx(lanes.garrison_lane.cell("spearmen").ring.mp, 4.0), "then the whole stack is as tired")
+    army.movement_spent = Vector2i(0, 1)
+    # Two taps on the hero, or Manage, open the screen for all armies.
+    lanes.hero_lane.tapped.emit("@")
+    lanes.hero_lane.tapped.emit("@")
+    await Exchange._settle(tree)
+    check.call(panel.visible and not management.visible and panel.halves[0].army_id == id and panel.halves[1].is_garrison()
+        and panel.shell.heading.text == "Armies here", "two taps on the hero open the management screen")
+    panel.finished.emit()
+    await Exchange._settle(tree)
+    await Items._tap(tree, lanes.manage_button)
+    check.call(panel.visible and panel.halves[0].army_id == id and panel.halves[1].is_garrison(), "so does Manage")
+    var other = panel.halves[1]
+    check.call(not other.pack.visible and other.facts.text.begins_with("Garrison troops stay"), "a garrison has no artifacts")
+    _garrison(city, {"spearmen": 25})
     Exchange._fill(army, {"spearmen": 30})
     panel.refresh()
-    await Items._drag(tree, Exchange._source(panel.halves[0], "troop", "spearmen"), other, 0.0)
-    check.call(city.garrison.spearmen == 30 and army.troops.spearmen == 10 and panel.message.text.contains("20 Spearmen went")
-        and panel.message.text.contains("10 stayed: The garrison needs 10 more room"), "a full garrison says why the rest stayed: %s" % panel.message.text)
-    # Divide asks how many here too.
-    var listed: Array[Button] = [panel.divide_button]
-    instance.semantic_controls = listed
-    instance._activate_semantic_control([0])
-    check.call(panel.divide_button.button_pressed, "Divide switches on from the list for assistive tools too")
-    await Items._drag(tree, Exchange._source(other, "troop", "spearmen"), panel.halves[0], 0.0)
-    check.call(panel.division.visible and city.garrison.spearmen == 30, "Divide asks before troops leave the garrison")
-    panel.division_quantity.value = 3
-    panel.division.get_ok_button().pressed.emit()
     await Exchange._settle(tree)
-    check.call(city.garrison.spearmen == 27 and army.troops.spearmen == 13, "and moves the chosen number")
-    # What the hero carries can still be put on, but not given to a garrison.
-    await Items._tap(tree, Exchange._source(panel.halves[0], "id", "guard_shield"))
-    check.call(not other.zones[["troops", null]].get_node("mark").visible, "a garrison takes no artifact")
-    await Items._drag(tree, Exchange._source(panel.halves[0], "id", "guard_shield"), other, 0.0)
-    check.call(army.heroes[0].backpack == ["guard_shield"], "one dropped there stays in the backpack")
-    check.call(panel.message.text == "Only a hero can carry artifacts.", "and the line says why: %s" % panel.message.text)
+    await Items._drag(tree, Exchange._source(panel.halves[0], "troop", "spearmen"), other.lane.figure, 0.0)
+    check.call(panel.moves.words.text.contains("Only 5 of 30 can go to the garrison."), "a filling garrison says how many can go: %s" % panel.moves.words.text)
+    panel.moves.quantity.value = 3
+    panel.moves.question.get_ok_button().pressed.emit()
+    await Exchange._settle(tree)
+    check.call(city.garrison.spearmen == 28 and army.troops.spearmen == 27, "and takes the chosen number")
+    await Items._tap(tree, panel._plans.second)
+    panel.moves.question.get_ok_button().pressed.emit()
+    await Exchange._settle(tree)
+    check.call(city.garrison.spearmen == 30 and army.troops.spearmen == 25, "All to the garrison sends what fits")
     # The engine refuses an offer that has gone stale.
-    var batches := {"spearmen": {"Human": 1}}
-    var offer: Dictionary = game.preview_garrison_transfer(game.player, id, gate, false, batches)
+    var offer: Dictionary = game.preview_lanes(game.player, gate, army.heroes[0].id, [{"spearmen": 29}, {"spearmen": 26}])
     city.garrison.spearmen -= 1
     city.garrison_origins.spearmen.Human -= 1
     before = game.snapshot()
-    check.call(game.transfer_garrison(game.player, id, gate, false, batches, offer).get("reason") == "state_changed" and game.snapshot() == before,
+    check.call(offer.available and game.change_lanes(game.player, offer).get("reason") == "state_changed" and game.snapshot() == before,
         "a garrison that changed since the preview refuses the transfer")
     await _sizes(check, tree, instance, game, army, gate)
     await _visitors(check, tree, instance, game, army, id, gate)
@@ -102,7 +116,7 @@ static func run(check: Callable, tree: SceneTree) -> void:
     hero_screen.city_button.pressed.emit()
     check.call(management.visible and not hero_screen.visible and management.gate == gate
         and management.back_button.accessibility_name == "Back to hero", "it opens that city, whose header names the way back")
-    management.garrison_requested.emit("")
+    management.lanes.manage_button.pressed.emit()
     check.call(panel.visible and not management.visible and panel.halves[1].is_garrison(), "the garrison is one tap further")
     panel.done_button.pressed.emit()
     check.call(management.visible and not hero_screen.visible and management.back_button.accessibility_name == "Back to hero", "Done leads back to the city")
@@ -138,12 +152,13 @@ static func run(check: Callable, tree: SceneTree) -> void:
     instance._show_settlement_management(gate, false)
     await Exchange._settle(tree)
     before = game.snapshot()
-    await Items._tap(tree, management.strip.tiles.get_child(0))
-    check.call(panel.visible and not panel.halves[0].visible and not panel.divide_button.visible
-        and panel.message.text.begins_with("No hero is in the city"), "without a visitor the garrison can be looked at")
-    await Items._tap(tree, other.troops.get_child(0))
-    await Items._drag(tree, other.troops.get_child(0), panel.message, 0.0)
-    check.call(game.snapshot() == before and panel.message.text.begins_with("No hero is in the city"), "and nothing moves")
+    check.call(not lanes.hero_lane.visible and not lanes.tabs.visible and lanes.hint.text.begins_with("No hero is in the city"), "without a visitor the garrison lane says so")
+    await Items._tap(tree, lanes.garrison_lane.cell("archers"))
+    check.call(game.snapshot() == before and lanes.hint.text.contains("No hero is here to take them"), "and nothing can take its troops: %s" % lanes.hint.text)
+    instance._open_garrison(gate)
+    await Exchange._settle(tree)
+    check.call(panel.visible and not panel.halves[0].visible and not panel.commands.visible and panel.message.text.begins_with("No hero is in the city"),
+        "the garrison can be looked at from afar")
     # The city falls while it is shown.
     city.owner = 2
     panel.refresh()
@@ -165,20 +180,11 @@ static func _sizes(check: Callable, tree: SceneTree, instance: Node, game, army:
         panel.finished.emit()
         instance._open_garrison(gate)
         await Exchange._settle(tree, 8)
-        var view: Rect2 = instance.get_viewport_rect()
-        var bar: VScrollBar = panel.shell.content.get_v_scroll_bar()
-        check.call(view.encloses(panel.done_button.get_global_rect()) and view.encloses(panel.message.get_global_rect())
-            and bar.max_value <= bar.page + 0.5, "the garrison fits without scrolling at %s" % size)
-        var small := []
-        for half: Control in panel.halves:
-            for button: Button in half.find_children("*", "Button", true, false):
-                if button.is_visible_in_tree() and minf(button.size.x, button.size.y) + 0.5 < UiStyle.touch_px(panel):
-                    small.append([button.accessibility_name, button.size])
-        check.call(small.is_empty(), "every picture is at least 44 pt at %s: %s" % [size, small])
+        Exchange._fixed(check, instance, panel, size)
     Exchange._size(tree, Vector2i(390, 844))
     await Exchange._settle(tree)
 
-## Several armies in the city: the portraits choose which one stands beside the garrison. Meet Hero leads from the city to the other.
+## Several armies in the city: a tab for each hero, and one for all of them with the garrison.
 static func _visitors(check: Callable, tree: SceneTree, instance: Node, game, army: Dictionary, id: int, gate: Vector2i) -> void:
     var panel = instance.exchange_panel
     var management = instance.settlement_management
@@ -187,35 +193,34 @@ static func _visitors(check: Callable, tree: SceneTree, instance: Node, game, ar
     _garrison(city, {"archers": 3})
     var extra: int = Exchange._army(game, "Ranger", "Rowan", gate, {"cavalry": 1})
     var rowan: Dictionary = game.factions[game.player].armies[extra]
+    var hero: int = rowan.heroes[0].id
     game.select_army(game.player, id)
     panel.finished.emit()
     check.call(management.visible and not instance.board_and_controls.visible, "Done leads back to the city")
     await Exchange._settle(tree)
-    management.hero_tabs.transfer_button.pressed.emit()
+    var lanes = management.lanes
+    lanes.choose("all")
+    check.call(lanes.hero_lane.leadership.text == "Leadership 11" and lanes.hero_lane.troops.get_children().filter(func(place: Button) -> bool: return place.count > 0).size() == 3,
+        "All sums both heroes and the garrison: %s" % lanes.hero_lane.leadership.text)
+    lanes.choose(army.heroes[0].id)
     await Exchange._settle(tree)
-    check.call(panel.partners.visible and panel._partner_row.get_child_count() == 2 and panel.halves[0].side == id, "two armies in the city stand in the title row")
-    for portrait: Button in panel._partner_row.get_children():
-        if portrait.accessibility_name == "Exchange with Rowan":
-            await Items._tap(tree, portrait)
-            break
-    check.call(panel.halves[0].side == extra and panel.halves[1].is_garrison(), "a tapped portrait chooses the visiting army")
-    await Items._drag(tree, Exchange._source(panel.halves[1], "troop", "archers"), panel.halves[0], 0.0)
-    check.call(rowan.troops.get("archers") == 3 and army.troops == {"spearmen": 2}, "the troops go to that army alone")
+    # Chosen troops wait while another hero's tab is opened: hero to garrison to hero, or straight across.
+    await Items._tap(tree, lanes.hero_lane.cell("spearmen"))
+    await Items._tap(tree, lanes.tabs.button_for(hero))
+    await Items._tap(tree, lanes.hero_lane.figure)
+    check.call(rowan.troops == {"cavalry": 1, "spearmen": 2} and army.troops.is_empty() and rowan.movement_spent.x == 0, "troops go straight from one hero to another")
+    await Items._tap(tree, lanes.garrison_lane.cell("archers"))
+    await Items._tap(tree, lanes.hero_lane.cell("cavalry"))
+    check.call(rowan.troops == {"spearmen": 2, "archers": 3} and city.garrison == {"cavalry": 1}, "different troops change places")
+    lanes.manage_button.pressed.emit()
+    await Exchange._settle(tree)
+    check.call(panel.halves[0].side == hero and panel.halves[1].is_garrison() and panel.halves[1].tabs.row.get_child_count() == 2, "Manage opens with the hero shown in the city")
+    panel._show_tab(army.heroes[0].id, 1)
+    check.call(panel.halves[1].army_id == id and panel.join_button.visible, "below stands the other hero, who can be joined")
     panel.done_button.pressed.emit()
     await Exchange._settle(tree)
-    check.call(management.hero_tabs.meet_button.is_visible_in_tree(), "Meet Hero stands on the city screen while another hero is in reach")
-    management.can_meet = false
-    management._refresh()
-    check.call(not management.hero_tabs.meet_button.visible, "the tutorials do not offer it")
-    management.can_meet = true
-    management._refresh()
-    management.hero_tabs.meet_button.pressed.emit()
-    check.call(panel.visible and not panel.halves[1].is_garrison() and panel.shell.heading.text == "Exchange", "it opens the two heroes")
-    panel.done_button.pressed.emit()
-    check.call(management.visible and not panel.visible, "and leads back to the city")
     game.factions[game.player].armies.erase(extra)
     management._refresh()
-    check.call(not management.hero_tabs.meet_button.visible, "alone in the city there is nobody to meet")
 
 ## The tutorial's step for the two dragons, by its own words: Open City, the Dragons, the green row, and back.
 static func _tutorial(check: Callable, tree: SceneTree) -> void:
@@ -243,14 +248,11 @@ static func _tutorial(check: Callable, tree: SceneTree) -> void:
     instance.troop_panel.city_button.pressed.emit()
     await Exchange._settle(tree)
     check.call(city.visible and instance.tutorial_hint.text == "Tap the Dragons in the garrison.", "in the city it says what to tap: %s" % instance.tutorial_hint.text)
-    city.strip.stack_pressed.emit("dragons")
-    await Exchange._settle(tree)
-    var panel = instance.exchange_panel
-    check.call(panel.visible and panel.chosen.get("troop") == "dragons" and instance.tutorial_hint.text.contains("green row"),
-        "beside the garrison the dragons are chosen: %s" % instance.tutorial_hint.text)
-    await Items._tap(tree, panel.halves[0].troops.get_child(1))
-    check.call(game.factions[1].armies[ranger].troops.get("dragons") == 2, "one more tap brings both dragons: %s" % panel.message.text)
-    panel.done_button.pressed.emit()
+    await Items._tap(tree, city.lanes.garrison_lane.cell("dragons"))
+    check.call(city.lanes.moves.chosen.get("troop") == "dragons" and instance.tutorial_hint.text.contains("green place"),
+        "then where they go: %s" % instance.tutorial_hint.text)
+    await Items._tap(tree, city.lanes.hero_lane.figure)
+    check.call(game.factions[1].armies[ranger].troops.get("dragons") == 2, "one more tap brings both dragons: %s" % city.lanes.hint.text)
     city.back_button.pressed.emit()
     instance.troop_panel.finished.emit()
     check.call(instance.board_and_controls.visible and not instance.tutorial_hint.text.contains("Dragons"), "the way back leads on: %s" % instance.tutorial_hint.text)

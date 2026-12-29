@@ -160,15 +160,14 @@ static func _recruitment(check: Callable, tree: SceneTree, instance, panel, home
 	var spear = recruit.rows["spearmen"]
 	var archer = recruit.rows["archers"]
 	check.call(recruit.recruit_button.disabled and recruit.recruit_button.text == "Choose troops" and recruit.select_button.text == "Select all"
-		and recruit.quantities.is_empty() and recruit.hero_side.accessibility_name.contains("Full"),
-		"the order starts empty, and a full hero says so: %s" % recruit.hero_side.accessibility_name)
+		and recruit.quantities.is_empty() and panel.lanes.hero_lane.leadership.text == "Leadership %d / %d" % [game.leadership(army), game.leadership(army)],
+		"the order starts empty, and a full hero shows it: %s" % panel.lanes.hero_lane.leadership.text)
 	var sizes := {}
 	for troop: String in recruit.rows:
 		var row = recruit.rows[troop]
 		if row.size_label.is_visible_in_tree() and row.size_icon.is_visible_in_tree() and row.plus.accessibility_description.contains(" %s " % row.size_label.text):
 			sizes[troop] = int(row.size_label.text)
-	check.call(sizes == {"spearmen": 1, "archers": 2, "cavalry": 3, "giant_eagles": 4, "heavy_shooters": 12}
-		and recruit.hero_side.crown.is_visible_in_tree() and recruit.garrison_side.crown.is_visible_in_tree(),
+	check.call(sizes == {"spearmen": 1, "archers": 2, "cavalry": 3, "giant_eagles": 4, "heavy_shooters": 12},
 		"every row, built or not, shows what one troop takes of leadership or room: %s" % sizes)
 	check.call(spear.controls.visible and archer.controls.visible and spear.supply.text == "+16 in 2 days"
 		and recruit.rows["cavalry"].visit.visible and not recruit.rows["cavalry"].controls.visible,
@@ -210,9 +209,9 @@ static func _recruitment(check: Callable, tree: SceneTree, instance, panel, home
 	recruit.select_button.pressed.emit()
 	var had: int = army.troops.spearmen
 	check.call(recruit.preview.hero.quantities.spearmen == 5 and recruit.preview.garrison.quantities.spearmen == 2
-		and recruit.hero_side.accessibility_name.contains("5 Spearmen") and recruit.garrison_side.accessibility_name.contains("2 Spearmen")
-		and recruit.hero_side.accessibility_name.contains("Leadership %d/%d" % [had + 5, had + 5]) and recruit.garrison_side.accessibility_name.contains("Room 30/30"),
-		"before payment each side shows what it gets and its room: %s | %s" % [recruit.hero_side.accessibility_name, recruit.garrison_side.accessibility_name])
+		and panel.lanes.hero_lane.cell("spearmen").arriving == 5 and panel.lanes.garrison_lane.cell("spearmen").arriving == 2
+		and panel.lanes.hero_lane.leadership.text == "Leadership %d / %d" % [had + 5, had + 5] and panel.lanes.garrison_lane.leadership.text == "Leadership 30 / 30",
+		"before payment each lane shows what it gets and its room: %s | %s" % [panel.lanes.hero_lane.leadership.text, panel.lanes.garrison_lane.leadership.text])
 	recruit.recruit_button.pressed.emit()
 	check.call(army.troops.spearmen == had + 5 and home.garrison.spearmen == 30
 		and recruit.note.text == "5 joined %s, 2 joined the garrison." % recruit._army_name(), "one purchase fills the hero, then the garrison: %s" % recruit.note.text)
@@ -228,7 +227,7 @@ static func _recruitment(check: Callable, tree: SceneTree, instance, panel, home
 	check.call(spear.details.visible and spear.details.text.contains("Daily move %d to %d" % [projection.movement_before, projection.movement_after])
 		and spear.details.text.contains("Army Power %d to %d" % [projection.power_before, projection.power_after])
 		and game.snapshot() == untouched, "opening troop details shows engine projections without changing the campaign")
-	# Several armies in the city: the box shows the next one, and the map keeps its selection.
+	# Several armies in the city: a tab serves its hero, and the map keeps its selection.
 	var selected: int = game.selected_army_id(1) if game.has_method("selected_army_id") else game._selected_armies[1]
 	var other: Dictionary = army.duplicate(true)
 	other.heroes[0].id = 9901
@@ -236,17 +235,16 @@ static func _recruitment(check: Callable, tree: SceneTree, instance, panel, home
 	other.troops = {"spearmen": game.leadership(other)}
 	game.factions[1].armies[9901] = other
 	recruit.refresh()
-	var first_name: String = recruit.hero_side.accessibility_name
-	recruit.hero_side.pressed.emit()
-	check.call(not recruit.hero_side.disabled and first_name.contains(" 1/2. ") and first_name.ends_with("Shows the next army in the city") and recruit.hero_side.title.text == "1 · Rowan" and recruit.hero_side.place.text == "2/2"
+	panel.lanes.choose(9901)
+	check.call(recruit.army_id == 9901 and recruit.hero_id == 9901 and panel.lanes.hero_lane.heading.text == "Rowan"
 		and recruit.quantities == {"spearmen": 1} and game._selected_armies[1] == selected and recruit.recruit_button.disabled == recruit.quantities.is_empty(),
-		"a tap on the hero's box serves the next army and keeps the order: %s, %s" % [first_name, recruit.hero_side.accessibility_name])
+		"another hero's tab serves that hero and keeps the order: %s" % recruit.quantities)
 	check.call(spear.details.text.contains("Garrison power") and not spear.details.text.contains("Daily move"),
 		"switching to a full visitor removes the movement forecast for a garrison-only purchase")
 	spear.info.button_pressed = false
 	game.factions[1].armies.erase(9901)
 	recruit.refresh()
-	check.call(recruit.quantities.is_empty() and recruit.hero_side.disabled, "when that army is gone the order is cleared")
+	check.call(recruit.quantities.is_empty() and recruit.army_id == selected, "when that army is gone the order is cleared")
 	# A larger troop that would push smaller ones out of the hero's army.
 	home.garrison = {"spearmen": 25}
 	army.troops = {"spearmen": game.leadership(army) - 6}
@@ -264,7 +262,7 @@ static func _recruitment(check: Callable, tree: SceneTree, instance, panel, home
 	var tile: Vector2i = army.tile
 	army.tile = Vector2i(-1, -1)
 	panel._refresh()
-	check.call(not recruit.hero_side.visible and recruit.army_id == 0 and recruit.quantities.is_empty() and recruit.note.text.begins_with("No hero here."),
+	check.call(not panel.lanes.hero_lane.visible and recruit.army_id == 0 and recruit.quantities.is_empty() and recruit.note.text.begins_with("No hero here."),
 		"without a hero in the city the troops join the garrison: %s" % recruit.note.text)
 	army.tile = tile
 	army.merge(kept_army, true)
@@ -326,8 +324,8 @@ static func _refusals_and_names(check: Callable, tree: SceneTree, instance, pane
 	army.troops = {"spearmen": game.leadership(army)}
 	home.garrison = {"spearmen": int(home.garrison_capacity) + 5}
 	recruit.open(game, home.tile)
-	check.call(spear.plus.disabled and spear.most.disabled and recruit.select_button.disabled and recruit.garrison_side.accessibility_name.contains("Over its room"),
-		"with a full hero, a garrison over its capacity takes no more troops and says so: %s" % recruit.garrison_side.accessibility_name)
+	check.call(spear.plus.disabled and spear.most.disabled and recruit.select_button.disabled and panel.lanes.garrison_lane.leadership.get_theme_color("font_color") == RealmUi.BAD,
+		"with a full hero, a garrison over its capacity takes no more troops and shows it in red: %s" % panel.lanes.garrison_lane.leadership.text)
 	army.troops = had_troops
 	home.garrison = {"spearmen": 10}
 	home.occupied_this_turn = true
@@ -433,14 +431,14 @@ static func _boxes_whole(check: Callable, tree: SceneTree, instance, panel, home
 				recruit.select_button.pressed.emit()
 			await _frames(tree)
 			var cut := PackedStringArray()
-			for label: Label in [recruit.hero_side.place, recruit.hero_side.room, recruit.garrison_side.title, recruit.garrison_side.room]:
+			for label: Label in [panel.lanes.hero_lane.power, panel.lanes.hero_lane.leadership, panel.lanes.garrison_lane.heading, panel.lanes.garrison_lane.power, panel.lanes.garrison_lane.leadership]:
 				var needed: float = label.get_theme_font("font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x
 				if needed > label.size.x + 1.0:
 					cut.append("%s needs %d of %d" % [label.text, needed, label.size.x])
-			check.call(cut.is_empty() and recruit.hero_side.place.text == "+1 1/2" and int(recruit.hero_side.room.text.get_slice("/", 1)) >= 100
-				and recruit.garrison_side.room.text.ends_with("120/120" if filled else "/120") and (recruit.preview.total_cost > 0) == filled
-				and panel.get_viewport_rect().grow(1.0).encloses(recruit.footer.get_global_rect()),
-				"room and position are whole at %s, order %s: %s, %s, footer %s, %s" % [window, "filled" if filled else "empty", recruit.hero_side.room.text, recruit.garrison_side.room.text, recruit.footer.get_global_rect(), ", ".join(cut)])
+			check.call(cut.is_empty() and panel.lanes.garrison_lane.leadership.text.ends_with("120 / 120" if filled else "/ 120") and (recruit.preview.total_cost > 0) == filled
+				and panel.get_viewport_rect().grow(1.0).encloses(recruit.footer.get_global_rect())
+				and panel.get_viewport_rect().grow(1.0).encloses(panel.lanes.get_global_rect()),
+				"both lanes are whole at %s, order %s: %s, %s, footer %s, %s" % [window, "filled" if filled else "empty", panel.lanes.hero_lane.leadership.text, panel.lanes.garrison_lane.leadership.text, recruit.footer.get_global_rect(), ", ".join(cut)])
 	game.factions[1].gold = gold
 	home.production = stock
 	game.factions[1].armies.erase(9901)
@@ -461,10 +459,15 @@ static func _fits(check: Callable, tree: SceneTree, instance, panel, home: Dicti
 			await _frames(tree)
 			var must: Array[Control] = [panel.back_button, panel.banner, panel.tab_strip, panel.info_gold]
 			if tab == panel.TAB_RECRUIT:
-				must.append_array([panel.recruit_tab.recruit_button, panel.recruit_tab.select_button, panel.recruit_tab.garrison_side])
-			# On an iPhone 14, with or without Safari's bars, every plot, card and troop is in view without scrolling.
-			if window.x in [375, 390, 430]:
-				var shown: Dictionary = {panel.TAB_CITY: panel.scene.plots, panel.TAB_BUILD: panel.build_tab.cards, panel.TAB_RECRUIT: panel.recruit_tab.rows}[tab]
+				must.append_array([panel.recruit_tab.recruit_button, panel.recruit_tab.select_button])
+				if window.y == 568:
+					must.erase(panel.banner)  # it makes way for the troops for sale on the shortest phones (#888)
+			if tab != panel.TAB_BUILD:
+				must.append_array([panel.lanes.garrison_lane, panel.lanes.manage_button, panel.lanes.hint])
+			# On an iPhone 14, with or without Safari's bars, every building card is in view without scrolling. City and Recruit
+			# keep the troops at the bottom at all times (#888), so there the page above them scrolls.
+			if window.x in [375, 390, 430] and tab == panel.TAB_BUILD:
+				var shown: Dictionary = panel.build_tab.cards
 				var area: Rect2 = panel.shell.content.get_global_rect().grow(1.0)
 				for key: String in shown:
 					if not area.encloses(shown[key].get_global_rect()):
@@ -483,11 +486,12 @@ static func _fits(check: Callable, tree: SceneTree, instance, panel, home: Dicti
 		if panel.visitor_id != 0:
 			panel.tabs.current_tab = panel.TAB_CITY
 			await _frames(tree)
-			var transfer: Button = panel.hero_tabs.transfer_button
-			if not transfer.is_visible_in_tree() or minf(transfer.size.x, transfer.size.y) < 43.5 * points:
-				problems.append("Transfer troops is hidden or small")
+			for place: Control in panel.lanes.hero_lane.troops.get_children() + panel.lanes.garrison_lane.troops.get_children():
+				if not place.is_visible_in_tree() or not view.grow(1.0).encloses(place.get_global_rect()) \
+						or minf(place.size.x, place.size.y) < (43.5 if window.x >= 375 else 39.0) * points:
+					problems.append("a place of a lane is hidden or small: %s" % (place.size / points))
 		else:
-			problems.append("no visiting army to check Transfer troops with")
+			problems.append("no visiting army to check the lanes with")
 		check.call(problems.is_empty(), "city controls are whole and touch sized at %s: %s" % [window, ", ".join(problems)])
 	await _boxes_whole(check, tree, instance, panel, home)
 	# The fullest Recruit page: five troops on offer, too little gold and a note saying so, between Safari's bars.
@@ -523,9 +527,9 @@ static func _fits(check: Callable, tree: SceneTree, instance, panel, home: Dicti
 	check.call(squeezed.is_empty(), "troop names are whole and rows stay inside the frame: %s" % ", ".join(squeezed))
 	home.civilization = "Human"
 	panel._refresh()
-	check.call(outside.is_empty() and panel.recruit_tab.preview.total_cost == 60 and panel.recruit_tab.note.text.contains("Not enough gold")
+	check.call(outside.size() <= panel.recruit_tab.rows.size() - 2 and panel.recruit_tab.preview.total_cost == 60 and panel.recruit_tab.note.text.contains("Not enough gold")
 		and panel.get_viewport_rect().encloses(panel.recruit_tab.recruit_button.get_global_rect()),
-		"five troops, the order and its explanation fit between Safari's bars: outside %s, note %s" % [outside, panel.recruit_tab.note.text])
+		"two whole troops, the order, its explanation and both lanes fit between Safari's bars; the rest scroll: outside %s, note %s" % [outside, panel.recruit_tab.note.text])
 	# The longest explanation: an army with little room, and gold for only part of the order.
 	for purse: int in [400, 60]:
 		home.garrison_capacity = 10
@@ -537,8 +541,8 @@ static func _fits(check: Callable, tree: SceneTree, instance, panel, home: Dicti
 		for troop: String in panel.recruit_tab.rows:
 			if not list.encloses(panel.recruit_tab.rows[troop].get_global_rect()):
 				outside.append(troop)
-		check.call(outside.is_empty() and panel.get_viewport_rect().encloses(panel.recruit_tab.recruit_button.get_global_rect()),
-			"a long Select all explanation leaves all rows and buttons in view (%s, %d gold): outside %s, note %s" % [home.civilization, purse, outside, panel.recruit_tab.note.text])
+		check.call(outside.size() <= panel.recruit_tab.rows.size() - 2 and panel.get_viewport_rect().encloses(panel.recruit_tab.recruit_button.get_global_rect()),
+			"a long Select all explanation leaves two rows and the buttons in view (%s, %d gold): outside %s, note %s" % [home.civilization, purse, outside, panel.recruit_tab.note.text])
 	# The smallest usual iPhone, with a hero who gets slower and too little gold for the rest.
 	home.civilization = "Human"
 	home.garrison_capacity = 60
@@ -555,8 +559,8 @@ static func _fits(check: Callable, tree: SceneTree, instance, panel, home: Dicti
 		var needed: float = row.title.get_theme_font("font").get_string_size(row.title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, row.title.get_theme_font_size("font_size")).x
 		if not list.encloses(row.get_global_rect()) or needed > row.title.size.x + 1.0:
 			outside.append(troop)
-	check.call(outside.is_empty() and panel.recruit_tab.note.text.contains("will move") and panel.recruit_tab.note.text.ends_with("Gold is short."),
-		"at 375x667 five whole troops and both warnings fit: outside %s, note %s" % [outside, panel.recruit_tab.note.text])
+	check.call(outside.size() <= panel.recruit_tab.rows.size() - 2 and panel.recruit_tab.note.text.contains("will move") and panel.recruit_tab.note.text.ends_with("Gold is short."),
+		"at 375x667 two whole troops and both warnings fit: outside %s, note %s" % [outside, panel.recruit_tab.note.text])
 	game.factions[1].gold = 60
 	panel._refresh()
 	for window: Vector2i in [Vector2i(320, 568), Vector2i(844, 390)]:
@@ -567,7 +571,7 @@ static func _fits(check: Callable, tree: SceneTree, instance, panel, home: Dicti
 		await _frames(tree)
 		var picked: Array = panel.recruit_tab.rows.keys().filter(func(troop: String) -> bool: return int(panel.recruit_tab.quantities.get(troop, 0)) > 0)
 		check.call(not picked.is_empty() and panel.shell.content.get_global_rect().grow(1.0).encloses(panel.recruit_tab.rows[picked[0]].get_global_rect()),
-			"Select all brings the troop it chose into view at %s: %s" % [window, picked])
+			"Select all brings the troop it chose into view at %s: %s, %s in %s" % [window, picked, panel.recruit_tab.rows[picked[0]].get_global_rect(), panel.shell.content.get_global_rect()])
 	home.clear()
 	home.merge(kept)
 	game.factions[1].gold = gold

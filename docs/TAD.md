@@ -32,6 +32,7 @@ All numerical balancing parameters must be configurable. Established gameplay de
 | v0.7 | Mobile-first safe-area layouts, persistent selection, remote encounter inspection, improved combat and settlement presentation, immediate hero recruitment and migration, and deterministic player-driven regression. Unchanged v0.6 rules carry forward. |
 | v0.8 | Owner-approved unified hero, army and settlement management, explicit meetings and multi-hero splits, authoritative military strength, safe leadership artifact operations, navigation and opportunity handling. |
 | v0.9 proposal | Map-first mobile adventure interface, persistent hero focus, contextual management, direct carousel navigation, safe movement and turn flows, retained reports, responsive layouts and complete multi-day browser acceptance. No gameplay expansion. |
+| v0.19 clarification | Owner decision (#888): each hero leads their own troops within their own leadership; troops of one type share the movement of the most tired in a garrison; hero and garrison lanes at the bottom of the city. See sections 6.5, 9.8, 9.9 and 15.2. |
 | v0.14 clarification | Owner decision (#599): armies of one faction may share a tile. Merge is offered there, and Split is offered to an army with two or more heroes. See section 41.2. |
 
 **Approval state:** This document is a proposal under review. Do not use it as authorization for production implementation until the owner approves and merges the documentation PR. The detailed v0.9 interaction rules, architecture review, backlog reconciliation and post-approval migration checklist are in [TAD v0.9: Adventure Interface and Player Experience](tad-v09-adventure-interface.md).
@@ -418,6 +419,8 @@ Troop transfers through city garrisons must not reset previously consumed moveme
 
 The implementation must preserve sufficient movement state to prevent troop-relay exploits.
 
+A garrison keeps one movement state for each troop type (#888): when fresh and tired troops of one type come together there, all of them have the moves of the tired ones until the next day. The interface asks before a transfer that costs any troops remaining moves, whether tired troops join them or they join tired ones, in a garrison or an army. The same rule applies to computer opponents. In saves from before this rule, the troops of a type that is held in several states take the most tired one.
+
 The authoritative v0.8 transfer and separation contracts, including edge cases, are specified in [the management implementation design](tad-v08-management.md).
 
 ## 6.6 Mobile armies
@@ -800,7 +803,9 @@ Leadership increases through:
 - Artifacts.
 - Permanent exploration improvements.
 
-Existing troops are not automatically destroyed if involuntary changes reduce leadership capacity.
+Each hero leads their own troops within their own leadership, also in a combined army (#888). Heroes do not lend each other leadership, so a troop that needs more than any one hero has cannot join, however many heroes travel together.
+
+Existing troops are not automatically destroyed if involuntary changes reduce leadership capacity. An army from an older save, or a hero whose leadership fell, keeps its troops and only cannot receive more.
 
 An overcapacity army cannot recruit or receive additional troops.
 
@@ -810,11 +815,11 @@ Players cannot intentionally create overcapacity armies through recruitment, tra
 
 A combined army can contain a maximum of three heroes.
 
-Ordinary troops form a shared army pool.
+The army travels and fights as one: its troops are the sum of what its heroes lead, and its movement is that of its slowest and most tired member. Each hero leads their own troops (#888, section 9.8); this replaces the shared pool of earlier versions.
 
 | Attribute | Combination |
 |---|---|
-| Leadership | Sum |
+| Leadership | Each hero's own; the army's total is only a sum for display |
 | Army attack bonus | Highest applicable |
 | Army defense bonus | Highest applicable |
 | Movement bonus | Highest applicable |
@@ -825,7 +830,7 @@ Ordinary troops form a shared army pool.
 
 Heroes retain their individual equipment, experience, class and attributes.
 
-When separating heroes, players redistribute ordinary troops while respecting leadership, terrain, occupancy and movement restrictions.
+A hero who leaves takes their own troops along. Before or after, players redistribute ordinary troops while respecting leadership, terrain, occupancy and movement restrictions. Casualties are taken from the heroes in proportion to what each led of that type. The troops of a fallen hero pass to the survivors.
 
 ## 9.10 Scouting and enemy information
 
@@ -1347,6 +1352,18 @@ Players can:
 Transfers are free but must respect leadership, garrison and movement restrictions.
 
 Players are responsible for defending their settlements.
+
+### Lanes (owner decision, #888)
+
+The City and Recruit tabs always show two lanes at the bottom: the chosen visiting hero above, the garrison below. Each lane has seven places, the hero or the castle and six troops, and names power and leadership, used and available, in the same way. Tabs choose the hero; All shows every troop in the city together with the total power, only to look at. Without a hero the garrison's lane remains and says so.
+
+- The frame of each picture shows its own remaining movement, in the colors and segments of the map.
+- Tap troops, then a place in the other lane. A free place, the hero or the castle, and troops of the same type take them; troops of another type change places when both leaderships allow it. Chosen troops stay chosen when another hero's tab opens. Dragging does the same.
+- Hold troops, then choose the place, to decide how many go. When not all fit, the same question opens at the most that do. A swap that does not fit moves nothing and says why.
+- Two taps on troops show their details. Two taps on the hero, or Manage, open the management screen, Armies here.
+- A line in the lanes always names what can be done, or what just happened.
+
+Armies here shows two lanes, each with tabs for every hero in reach and the garrison. It offers Split evenly, Split by leadership, All to either side, Fast troops to one side and Swap everything, and shows the result of each before it happens. Heroes join or part there, and artifacts are exchanged below. The same screen serves heroes who meet on the map.
 
 There is no mandatory minimum garrison.
 
@@ -3300,7 +3317,7 @@ Keep the predefined beginner Practice Campaign distinct from the Continue-driven
 
 Use shared responsive components and safe-area geometry in portrait and landscape. Legend, settlement, kingdom, hero and cinematic combat screens fill the available phone safe area; results use nearly all of it. Attack confirmation keeps essential known information and actions visible without scrolling at supported minimum viewports; secondary details may expand or scroll. Simple confirmations may be smaller. Keep primary actions visible and target approximately 44 CSS points, adapting to available space and accessibility needs.
 
-Settlement management visually separates garrison, the visiting shared army, unpurchased reserves, construction and Tavern. Graphical troop slots show portraits and quantities. Support drag-and-drop and an accessible select-source/tap-destination equivalent, including partial quantities. Show leadership, garrison capacity, prices and reasons for invalid moves. Transfers are atomic, legal, conserve troops and never reset movement; disbanding is a separate explicitly confirmed command. Up to three hero tabs display portraits, attributes, artifacts and bonuses while referencing the one actual shared army, never duplicated inventories.
+Settlement management visually separates garrison, the visiting shared army, unpurchased reserves, construction and Tavern. Graphical troop slots show portraits and quantities. Support drag-and-drop and an accessible select-source/tap-destination equivalent, including partial quantities. Show leadership, garrison capacity, prices and reasons for invalid moves. Transfers are atomic, legal, conserve troops and never reset movement; disbanding is a separate explicitly confirmed command. Up to three hero tabs display portraits, attributes, artifacts and bonuses while referencing the one actual army, never duplicated inventories.
 
 Use original illustrated building cards to distinguish constructed, available, in-progress and locked buildings. Show purpose, cost, duration, production, economic effects and prerequisites. A city panorama is a later enhancement, not a dependency for functional management. Investigate the reported Orc-city distortion against actual footprint, anchor, scaling, aspect and perspective; keep engine gates and footprint and fog-safe partial visibility intact. Target Heroes of Might and Magic I (1995) as the minimum artistic reference and Heroes II (1996) as aspirational, using classic games for quality and interaction only, with original or appropriately licensed assets and provenance.
 
@@ -3318,13 +3335,13 @@ These owner-approved rules extend the earlier sections. The [implementation desi
 
 A mobile army contains one to three living heroes and may have no ordinary troops. One hero displays its name; a combined army displays `Army N`, with the lowest available positive N unique among the faction's currently combined armies. The two-hero remainder of a three-hero split retains the combined name whichever side departs; adding a third hero retains it. A combined name disappears when no combined group remains. Persistent IDs remain independent of display names and follow existing merge and split lifecycles. See the linked design for collisions, death, resurrection, orders and save migration. Custom names are deferred.
 
-Each army has one shared troop inventory and one authoritative military strength indicator, distinct from leadership, count, movement and outcome prediction. Use the existing combat power formula with the documented display scale and information restrictions. Army Management shows name, strength, leadership used/capacity, exact movement remaining/maximum, scouting, commander bonuses and shared troops. Selectable hero portraits show name, class, title, level/XP, personal attack/defense/HP, leadership, abilities, equipped artifacts, backpack and pending level choices. Hero selection never duplicates the shared pool. Offer contextual Merge, Split and Exchange with explanations when disabled, and previous/next army without closing. Open this same screen from map, sidebar, Kingdom Overview, settlement and applicable exchange screens.
+Each army has one authoritative total of troops, the sum of what each hero leads (section 9.9, #888), and one authoritative military strength indicator, distinct from leadership, count, movement and outcome prediction. Use the existing combat power formula with the documented display scale and information restrictions. Army Management shows name, strength, leadership used/capacity, exact movement remaining/maximum, scouting, commander bonuses and troops. Selectable hero portraits show name, class, title, level/XP, personal attack/defense/HP, leadership, abilities, equipped artifacts, backpack and pending level choices. Hero selection never duplicates troops. Offer contextual Merge, Split and Exchange with explanations when disabled, and previous/next army without closing. Open this same screen from map, sidebar, Kingdom Overview, settlement and applicable exchange screens.
 
 ## 41.2 Meetings, exchanges and splits
 
-Ordinary selection never implicitly merges. Explicit Meet approaches a legal adjacent tile, then opens the two-sided interface when successful. Exchange troops or artifacts without extra movement, including when exhausted, subject to ownership, capacity, locality, artifact and fatigue rules. Merge is separate and preserves movement fatigue. Cancel keeps the armies independent and retains movement already spent. Direct hero transfers between existing armies are unsupported; membership changes through Merge and Split only.
+Ordinary selection never implicitly merges. Explicit Meet approaches a legal adjacent tile, then opens the two-sided interface when successful. Exchange troops or artifacts without extra movement, including when exhausted, subject to ownership, capacity, locality, artifact and fatigue rules. Merge is separate and preserves movement fatigue. Cancel keeps the armies independent and retains movement already spent. Direct hero transfers between existing armies are unsupported; membership changes through Merge and Split only, also when they are called Join and Part (#888). Merging needs no shared capacity, because every hero keeps their own troops and limit.
 
-Split into two nonempty hero groups at a time. For three heroes select one or two departing heroes. Suggest approximately leadership-proportional troop allocation, with Auto-balance, Fill Left, Fill Right and manual adjustment. Preview strength, capacity, movement and composition, then choose an affordable legal departure tile and confirm atomically. Preserve origins, artifacts, individual progression, flight legality and fatigue. If no legal distribution or departure exists, explain and disable confirmation. Separating three individual heroes requires two legal operations.
+Split into two nonempty hero groups at a time. For three heroes select one or two departing heroes. Departing heroes take their own troops along (#888); the lanes that open afterwards allow every adjustment. Preview strength, capacity, movement and composition, then choose an affordable legal departure tile and confirm atomically. Preserve origins, artifacts, individual progression, flight legality and fatigue. If no legal distribution or departure exists, explain and disable confirmation. Separating three individual heroes requires two legal operations.
 
 ### Shared tiles (owner decision, #599)
 

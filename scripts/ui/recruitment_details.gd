@@ -4,19 +4,22 @@ const Battle = preload("res://scripts/core/battle.gd")
 const Movement = preload("res://scripts/core/movement.gd")
 const MovementFormat = preload("res://scripts/core/movement_format.gd")
 
-func describe(troop: String) -> String:
-    var stats: Dictionary = Battle.TROOPS[troop]
-    var pace: Dictionary = Movement.TROOPS[troop]
-    var roles := {
+## One sentence on what these troops are good for.
+func role(troop: String) -> String:
+    return {
         "spearmen": tr("Low-cost defense for gates and armies."),
         "archers": tr("More attack than Spearmen, with less protection."),
         "cavalry": tr("Fast ground troops for long marches."),
         "giant_eagles": tr("Fly over mountains and water with an all-flying force."),
         "heavy_shooters": tr("Heavy firepower at a slow marching pace."),
         "dragons": tr("Powerful flying troops for high-leadership armies."),
-    }
+    }.get(troop, "")
+
+func describe(troop: String) -> String:
+    var stats: Dictionary = Battle.TROOPS[troop]
+    var pace: Dictionary = Movement.TROOPS[troop]
     return tr("Attack %d · Defense %d · HP %d\nMove %d · Leadership %d") % [
-        stats.attack, stats.defense, stats.hp, pace.points, pace.leadership] + "\n" + roles[troop]
+        stats.attack, stats.defense, stats.hp, pace.points, pace.leadership] + "\n" + role(troop)
 
 func stack(line: Dictionary) -> String:
     return tr("Stack alone · %d power · %d leadership") % [line.stack_power, line.stack_leadership]

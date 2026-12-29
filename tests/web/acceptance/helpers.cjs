@@ -207,11 +207,11 @@ async function passTurn(s) {
   if ((await visibleControls(s)).some(c => c.name === 'Continue')) await press(s, 'Continue', { wait: 1500 });
   await expect(s.region.getByRole('button', { name: 'Menu', exact: true })).toBeVisible({ timeout: 15000 });
 }
-// The city fills the screen with three tabs: City (the illustrated town, the garrison and Transfer troops), Build (the
-// building cards) and Recruit (TAD v0.13 section 7.1). A finished Barracks opens Recruit and a finished Tavern opens the
+// The city fills the screen with three tabs: City (the illustrated town), Build (the
+// building cards) and Recruit (TAD v0.13 section 7.1). The troops of the visiting heroes and the garrison stand below City and Recruit. A finished Barracks opens Recruit and a finished Tavern opens the
 // Tavern page. Buildings are touched where the game says it draws them, so every tap is a real, strict touch at any size.
 const BUILD_CARD = / · (Built|Locked|\d+ days? left|From Day \d+|\d+ gold short|Available)/;
-const TAB_MARKER = { Troops: /^Transfer troops$/, Recruitment: /^(Choose troops|Recruit \d+ · \d+ gold)$/, Construction: BUILD_CARD, Tavern: /^Hire .+ · \d+ gold$/ };
+const TAB_MARKER = { Troops: /^Manage the armies here$/, Recruitment: /^(Choose troops|Recruit \d+ · \d+ gold)$/, Construction: BUILD_CARD, Tavern: /^Hire .+ · \d+ gold$/ };
 const PLOTS = { Recruitment: 'Barracks', Construction: 'Market', Tavern: 'Tavern' };
 
 // The centre of the one enabled control whose name matches, in CSS pixels.
@@ -270,6 +270,13 @@ async function gesture(page, steps) {
   }, steps);
 }
 
+// One finger rests on a control without moving, long enough to count as a hold.
+async function hold(s, pattern, { wait = 800 } = {}) {
+  const [x, y] = await pointOf(s, pattern);
+  await gesture(s.page, [['touchstart', [[1, x, y]], wait], ['touchend', [[1, x, y]], 400]]);
+  await s.page.waitForTimeout(500);
+}
+
 async function pinch(page, fromHalf, toHalf) {
   // Two fingers start `fromHalf` px either side of the centre and end `toHalf` px away (smaller = pinch in = zoom out).
   const y = 420, cx = 195;
@@ -324,5 +331,5 @@ async function sweep(page, [x1, y1], [x2, y2], { sweeps = 9, sweepMs = 600 } = {
   return { done };
 }
 
-module.exports = { expectTouchSize, gesture, pinch, drag, sweep, openCity, touchRegions, PLOTS, BUILD_CARD, pointOf, touch, plotPoint, openCityTab, closeCity, passTurn, OUT, MAP, START_TILE, sizeOf, centeredTap, absoluteTap, tileXY, start, visibleControls, press, settlementText,
+module.exports = { expectTouchSize, gesture, hold, pinch, drag, sweep, openCity, touchRegions, PLOTS, BUILD_CARD, pointOf, touch, plotPoint, openCityTab, closeCity, passTurn, OUT, MAP, START_TILE, sizeOf, centeredTap, absoluteTap, tileXY, start, visibleControls, press, settlementText,
   authoritative, saveToSlot, readSave, shot, strictTap, screenDiff };

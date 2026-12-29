@@ -83,7 +83,7 @@ static func _orders(check: Callable, instance, home: Dictionary, annex: Dictiona
     city.recruit_tab.recruit_button.pressed.emit()
     check.call(annex.garrison.get("spearmen", 0) == there + 1 and annex.production.spearmen.reserve == 4 and home == home_before
         and game.factions[1].gold < gold, "a purchase goes to the city on the screen only")
-    city.garrison_requested.emit("")
+    city.lanes.manage_button.pressed.emit()
     check.call(instance.exchange_panel.halves[1].side == annex.tile, "the garrison opened is that of the city on the screen")
     instance.exchange_panel.done_button.pressed.emit()
     city.recruit_tab.rows.spearmen.plus.button_down.emit()

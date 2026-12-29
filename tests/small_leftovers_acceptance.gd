@@ -117,11 +117,15 @@ static func _part_of_a_stack(check: Callable, tree: SceneTree, css: Vector2) -> 
         await Menu._frames(tree, 8)
         var panel = main.exchange_panel
         var before: Vector2 = panel.halves[0].global_position
-        panel.choose_troop(id, "heavy_shooters")
+        var limit: Dictionary = panel.moves.most(army.heroes[0].id, other.heroes[0].id, "heavy_shooters")
+        panel.choose_troop(army.heroes[0].id, "heavy_shooters")
+        panel.moves._drop(other.heroes[0].id, "")
         await Menu._frames(tree)
-        var text: String = panel.message.text
-        check.call(text.contains("Attack ") and text.contains("Health ") and text.contains("more leadership") and (free == 0 or text.contains("%d can go" % free)),
-            "%s: %d of 12 can go, and the line names their strength: %s" % [css, free, text])
+        var text: String = panel.message.text if free == 0 else panel.moves.words.text
+        check.call(limit.max == free and (panel.open_question() != null) == (free > 0)
+            and text.contains("more leadership for one of them" if free == 0 else "Only %d of 12 can go to Mira." % free),
+            "%s: %d of 12 can go, and the screen says so: %s" % [css, free, text])
+        panel.moves.question.hide()
         var lines: float = panel.message.get_line_count() * panel.message.get_line_height()
         check.call(Rect2(Vector2.ZERO, main.size).encloses(panel.message.get_global_rect()) and lines <= panel.message.size.y + 1.0,
             "%s: the whole line is on the screen (%d lines, %s)" % [css, panel.message.get_line_count(), panel.message.get_global_rect()])

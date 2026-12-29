@@ -177,16 +177,14 @@ test('@acceptance shared square, Merge, Split, capture and garrison transfer nev
   const openTransfer = async () => {
     await H.press(s, (await names()).find(n => /^Eastford/.test(n)), { wait: 1500 });
     await H.press(s, 'Manage Eastford', { wait: 1500 });
-    await H.press(s, 'Transfer troops', { wait: 1200 });
   };
   await test.step('the hero leaves troops in the garrison and moves on at once', async () => {
     const before = await H.authoritative(s);
     await openTransfer();
-    await touch(/^Aldric: Spearmen · 14 \(Human 14\)$/, 'the army\'s Spearmen', 60);
+    await touch(/^Aldric: 14 Spearmen, /, 'the army\'s Spearmen', 60);
     await H.shot(s, 'v014-10-garrison-transfer');
-    await touch(/^Garrison, troops: empty$/, 'the garrison');
+    await touch(/^Garrison$/, 'the garrison');
     await H.shot(s, 'v014-11-garrisoned');
-    await touch(/^Done$/, 'Done');
     await H.closeCity(s);
     await select(WARLORD);
     await step('West');
@@ -201,9 +199,8 @@ test('@acceptance shared square, Merge, Split, capture and garrison transfer nev
     await select(WARLORD);
     await step('East');
     await openTransfer();
-    await touch(/^Garrison: Spearmen · 14 \(Human 14\)$/, 'the garrison\'s Spearmen', 60);
-    await touch(/^Aldric, troops: empty$/, 'the army');
-    await touch(/^Done$/, 'Done');
+    await touch(/^Garrison: 14 Spearmen, /, 'the garrison\'s Spearmen', 60);
+    await touch(/^Aldric, [\d.]+ moves left$/, 'the army');
     await H.closeCity(s);
     await select(WARLORD);
     await step('West');

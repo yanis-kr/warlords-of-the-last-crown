@@ -42,9 +42,29 @@ owner gets `unavailable` and no numbers. The examples are in
 * `exchange_quote(actor, from, to, troop, quantity)` answers for one number:
   `available`, `reason` (`invalid_quantity` for none or more than there are; otherwise
   the preview's own answer), the receiving army's `movement_now` and `movement_left`, and
-  the `batches` to pass on to the preview and transfer. A garrison gives its fresh
-  troops first. When a garrison receives, both movement values are 0.
+  the `batches` to pass on to the preview and transfer. A garrison holds
+  each troop type in one movement state (#888). When a garrison receives, both movement values are 0.
 * `can_exchange(actor, first_id, second_id)` is true when each army is in contact
   with the other by its own movement, so that goods can go both ways. It is used to
   offer Meet Hero. It does not look at mandatory decisions: a transfer still answers
   `mandatory_decision` while one is open.
+
+## Lanes (#888)
+
+A side is a hero's ID or the gate of an own city. `tests/hero_lanes_acceptance.gd` has the examples.
+
+* `lane(actor, side)` returns what one side holds: `troops`, `used`, `capacity`, `power`,
+  `movement` (what each troop and the `hero` have left), the `hero` and the `army` ID.
+  It is empty for a side that the actor may not see.
+* `heroes_at(actor, tile)` lists the heroes there, by army and place in it.
+* `preview_lanes(actor, first, second, after)` checks a complete new distribution between two
+  sides, two dictionaries in `after`, and changes nothing. No troop may appear or vanish. It
+  returns `available` and `reason`; for `capacity` also `side` and `shortfall`. `tired` lists who
+  would lose remaining moves, because tired troops join them or because they join tired ones
+  (`moving` names the side they leave); the interface asks about that first.
+* `change_lanes(actor, accepted)` carries out exactly that preview, or answers `state_changed`.
+* `HeroLanes.plan(kind, first, second)` proposes a distribution: `even`, `leadership`, `first`,
+  `second`, `fast` or `swap`.
+
+`army.troops` stays the authoritative total. `army.hero_troops` says who leads what, only while
+an army has two or more heroes.

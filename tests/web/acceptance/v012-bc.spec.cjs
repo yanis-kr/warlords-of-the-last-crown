@@ -11,12 +11,14 @@ test('@acceptance v0.12 B: city Troops screen, hero card and Journal legend', as
   test.setTimeout(300000);
   const s = await H.start(page, request, testInfo);
 
-  await test.step('The Troops screen shows the hero portrait card and the transfer controls', async () => {
+  await test.step('The Troops screen shows the hero and the garrison with their troops', async () => {
     await H.openCity(s);
     await H.openCityTab(s, 'Troops');
     await H.shot(s, 'v012b-01-city-troops');
     const seen = await names(s);
-    expect(seen).toContain('Transfer troops');
+    expect(seen).toContain('Manage the armies here');
+    expect(seen.some(n => /^Aldric, [\d.]+ moves left$/.test(n || '')), `the hero's lane: ${seen}`).toBe(true);
+    expect(seen).toContain('Garrison');
     for (const c of await H.touchRegions(s)) {
       if (c.disabled || !c.w || !c.h) continue;
       expect(c.h, `${c.name} touch height`).toBeGreaterThanOrEqual(43.5);

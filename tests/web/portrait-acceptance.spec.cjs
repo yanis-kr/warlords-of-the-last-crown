@@ -3,7 +3,7 @@ const { chooseSaveSlot, restoreSlot } = require('./helpers/menu.cjs');
 const { test, expect } = require('./helpers/test.cjs');
 const { openGame, startSmallCampaign, tapAndExpectScreenChange } = require('./helpers/portrait.cjs');
 const { controlNames, tapControl } = require('./helpers/menu.cjs');
-const { readSave } = require('./acceptance/helpers.cjs');
+const { drag, readSave } = require('./acceptance/helpers.cjs');
 
 const END_TURN = [353, 23];
 const CONFIRM_END = /^End Turn$/;
@@ -161,6 +161,7 @@ test('@extended @settlement @mobile city scene Tavern hire returns to the capita
   await tap(page, CITY_CARD, 700);
   await tap(page, CITY_CARD, 100);
   await tap(page, CITY_CARD, 1500);
+  await drag(page, [195, 400], [195, 250]);  // the lanes stay at the bottom (#888), so the lower buildings are a swipe away
   await tap(page, TAVERN_PLOT, 1200);
   await testInfo.attach('city-tavern.png', { body: await page.screenshot(), contentType: 'image/png' });
   await tap(page, HIRE_HERO, 1200);
@@ -290,8 +291,8 @@ test('@extended @settlement @mobile city Recruitment tab buys troops for the her
   await expect(region).toContainText('Spearmen. Each takes 1 leadership or garrison room');
   await expect(region).toContainText('Each takes 12 leadership or garrison room');
   await tap(page, /^Select all$/, 400);
-  await expect(region.locator('button[aria-label^="1 · "]')).toHaveAttribute('aria-label', /Leadership \d+\/\d+\. .*\d+ Spearmen/);
-  await expect(region.locator('button[aria-label^="2 · Garrison"]')).toHaveAttribute('aria-label', /Room \d+\/\d+\. /);
+  await expect(region.locator('button[aria-label^="Aldric: "][aria-label*=" joining"]').first()).toHaveAttribute('aria-label', /\d+ Spearm[ae]n, \d+ joining/);
+  await expect(region).toContainText(/Leadership \d+ \/ \d+/);
   await tap(page, /^Recruit \d+ · \d+ gold$/, 1200);
   expect(await changed(page, afterArmy, await page.screenshot({ clip: STOCK }))).toBeGreaterThan(200);
   await testInfo.attach('city-recruitment-bought.png', { body: await page.screenshot(), contentType: 'image/png' });
