@@ -2,7 +2,7 @@
 // Emulated browsers, not physical devices. Taps and clicks are real input at the place the game draws; none is repeated.
 const { test, expect } = require('@playwright/test');
 const { openGame } = require('../helpers/portrait.cjs');
-const { controlNames, tapControl } = require('../helpers/menu.cjs');
+const { closeFirstTip, controlNames, tapControl } = require('../helpers/menu.cjs');
 const { gesture } = require('../acceptance/helpers.cjs');
 
 test('@platform a campaign opens, moves and manages on this screen', async ({ page, request, hasTouch }, testInfo) => {
@@ -62,6 +62,7 @@ test('@platform a campaign opens, moves and manages on this screen', async ({ pa
   await fits('new campaign');
   await press('Start Campaign', 1500);
   await press('Skip Introduction', 2500);
+  await closeFirstTip(page, frame, { mouse });
   await fits('map');
   await shot('map');
 

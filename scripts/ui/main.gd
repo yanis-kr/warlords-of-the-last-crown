@@ -27,6 +27,7 @@ const Sounds = preload("res://scripts/ui/sounds.gd")
 const Music = preload("res://scripts/ui/music.gd")
 const GainNotice = preload("res://scripts/ui/gain_notice.gd")
 const NewDayReport = preload("res://scripts/ui/new_day_report.gd")
+const DailyTips = preload("res://scripts/ui/daily_tips.gd")
 const AttackConfirmation = preload("res://scripts/ui/attack_confirmation.gd")
 const NeutralOfferConfirmation = preload("res://scripts/ui/neutral_offer_confirmation.gd")
 const RecruitmentPanel = preload("res://scripts/ui/recruitment_panel.gd")
@@ -289,6 +290,7 @@ var battle_report: BattleReport
 var pending_capture: Dictionary = {}
 var new_day_report: NewDayReport
 var presented_daily_turn_scope := Vector2i(-1, -1)
+var opening_day := false  # a campaign has just begun and its first player has not seen day 1 yet
 var pending_end_turn_scope := Vector2i(-1, -1)
 var pending_end_turn_state
 var attack_confirmation: AttackConfirmation
@@ -1129,6 +1131,9 @@ func _ready() -> void:
     new_day_report.settlement_selected.connect(_report_open_settlement)
     new_day_report.hero_selected.connect(_report_open_hero)
     new_day_report.sighting_selected.connect(_report_sighting_location)
+    new_day_report.tips_hidden.connect(func() -> void:
+        DailyTips.save(false, start_menu.preference_path)
+        _defer_web_semantics_sync())
     layout.add_child(new_day_report)
     new_day_report.hide()
     attack_confirmation = AttackConfirmation.new()
@@ -4278,12 +4283,29 @@ func _accept_handoff() -> void:
             hint = "Crown Relic recovered. Ancient Forge uncovered."
     _focus_campaign_region()
     _refresh(hint)
+    if not _open_day_report():
+        menu_backdrop.hide()
+        board_and_controls.show()
+
+## The Kingdom Report of the day that begins, or false when there is nothing to show. Day 1 has no news: it opens with
+## its tip alone (#889), or not at all when tips are off.
+func _open_day_report() -> bool:
+    var tip: String = DailyTips.for_day(state.day, state.scenario_id) if tutorial == null and guided == null \
+        and DailyTips.enabled(start_menu.preference_path) else ""
+    var opening := opening_day
+    opening_day = false
     var receipt: Dictionary = state.daily_report(state.player, false)
     var receipt_scope: Vector2i = receipt.get("turn", Vector2i(-1, -1))
     # The first day may have nothing to report yet.
     var nothing_yet: bool = state.day == 1 and receipt.get("gold_received", 0) == 0 and receipt.get("events", []).is_empty() and receipt.get("sightings", []).is_empty()
     var falls: Array = state.eliminations(state.player, handoff.visible, true)
-    if not receipt.is_empty() and (not nothing_yet or not falls.is_empty()) and receipt_scope != presented_daily_turn_scope:
+    var news: bool = not receipt.is_empty() and (not nothing_yet or not falls.is_empty())
+    # The player who opens a campaign has no receipt at all; one who resumes day 1 has read the tip already.
+    var tip_only: bool = not news and not tip.is_empty() and state.day == 1 and (opening or not receipt.is_empty())
+    if receipt.is_empty() and tip_only:
+        receipt_scope = state.turn_scope()
+        receipt = {"turn": receipt_scope}
+    if (news or tip_only) and receipt_scope != presented_daily_turn_scope:
         presented_daily_turn_scope = receipt_scope
         var settlement_names := {}
         for settlement: Dictionary in state.owned_settlements(state.player):
@@ -4298,11 +4320,12 @@ func _accept_handoff() -> void:
         var context := _report_context(receipt, settlement_names)
         context.proclamations = falls.map(_proclamation)
         context.forging = state.crown_forgers(state.player)
+        context.tip = tip
+        context.tip_only = tip_only
         new_day_report.open(receipt, state.faction_label(state.player), settlement_names, hero_names, context)
         _defer_web_semantics_sync()
-    else:
-        menu_backdrop.hide()
-        board_and_controls.show()
+        return true
+    return false
 
 ## What the Kingdom Report shows beside the engine's receipt, read from the state as it is now.
 func _report_context(receipt: Dictionary, settlement_names: Dictionary) -> Dictionary:
@@ -4914,6 +4937,7 @@ func _resume_campaign(startup: bool, path: String) -> void:
     state = saved.state
     device_seat = 0
     read_turn = Vector2i(-1, -1) if saved.awaiting_handoff else state.turn_scope()
+    opening_day = false
     opening_rival_turn = false
     _mark_progress()
     if unconfirmed_slots.has(path):
@@ -5522,13 +5546,16 @@ func _begin_first_turn() -> void:
     opens_with_handoff = false
     device_seat = 0
     read_turn = Vector2i(-1, -1)
+    opening_day = true
+    presented_daily_turn_scope = Vector2i(-1, -1)
     opening_rival_turn = state.is_computer_turn()
     if pass_first or state.is_computer_turn():
         _fit_panels()
         _begin_handoff()
     else:
         device_seat = state.player
-        board_and_controls.show()
+        if not _open_day_report():
+            board_and_controls.show()
 
 ## With an army selected, tapping a friend it can walk to plans that walk instead of switching to the friend (#599).
 func _can_join_friend(army: Dictionary, tile: Vector2i) -> bool:

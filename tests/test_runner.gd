@@ -12,6 +12,7 @@ const SmallCampaignAcceptance = preload("res://tests/small_campaign_acceptance.g
 const StandardCampaignAcceptance = preload("res://tests/standard_campaign_acceptance.gd")
 const LargeCampaignAcceptance = preload("res://tests/large_campaign_acceptance.gd")
 const ReducedMotion = preload("res://scripts/ui/reduced_motion.gd")
+const DailyTips = preload("res://scripts/ui/daily_tips.gd")
 const AiDifficultyAcceptance = preload("res://tests/ai_difficulty_acceptance.gd")
 const Scenario = GameState.Scenario
 const Movement = preload("res://scripts/core/movement.gd")
@@ -33,6 +34,7 @@ func _initialize() -> void:
     call_deferred("_run_tests")
 
 func _run_tests() -> void:
+    DailyTips.override = 0  # day 1 opens on the map; daily_tips_acceptance.gd turns them on
     preload("res://tests/artifact_marker_acceptance.gd").run(check)
     preload("res://tests/v012_milestone_a_acceptance.gd").run(check)
     await preload("res://tests/v012_report_layout_acceptance.gd").run(check, self)
@@ -72,6 +74,7 @@ func _run_tests() -> void:
     await preload("res://tests/small_texts_acceptance.gd").run(check, self)
     await preload("res://tests/v015_maps_acceptance.gd").run(check, self)
     await preload("res://tests/hot_seat_acceptance.gd").run(check, self)
+    await preload("res://tests/daily_tips_acceptance.gd").run(check, self)
     await preload("res://tests/hero_view_acceptance.gd").run(check, self)
     preload("res://tests/v012_artifact_combat_acceptance.gd").run(check)
     preload("res://tests/v012_visit_audit_acceptance.gd").run(check)

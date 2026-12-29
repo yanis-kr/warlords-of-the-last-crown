@@ -135,6 +135,10 @@ test('@fast @turn Hot Seat: two players take turns on one phone and the map is h
     await expect(map).toBeHidden();
     await testInfo.attach(`hot-seat-pass-${player}.png`, { body: await page.screenshot(), contentType: 'image/png' });
     await tapControl(page, frame, 'Ready', { wait: 1500 });
+    await expect.poll(names, 'day 1 opens with a tip for each player').toEqual(expect.arrayContaining(['Hide tips', 'Continue']));
+    await expect(map).toBeHidden();
+    await testInfo.attach(`hot-seat-tip-${player}.png`, { body: await page.screenshot(), contentType: 'image/png' });
+    await tapControl(page, frame, 'Continue', { wait: 1500 });
     await expect(map).toBeVisible();
     await testInfo.attach(`hot-seat-map-${player}.png`, { body: await page.screenshot(), contentType: 'image/png' });
     await tapControl(page, frame, 'End Turn', { wait: 1200 });

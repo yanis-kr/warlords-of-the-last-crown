@@ -3390,6 +3390,10 @@ All seats may know every kingdom's identity, exact controlled city count (includ
 
 Treasury itemizes the actual credit, including the stipend only when settlement income is positive, equipped income sources by bearer and any rounding or difficulty adjustment. Journal names are frozen at payment. Cities lists completed buildings only.
 
+### Tip of the day (#889)
+
+Each daily report shows one short tip, after urgent news, battles and heroes and before the treasury. Day 1 has no news, so a new campaign opens with its tip alone. The day and the map decide the tip: five opening tips in order, then the general ones in turn. Tips name only what the map has and read their numbers from the rules. They are presentation: not in saves, not in the Journal, and unknown to computer players. Hide tips on the card, or Tips in Settings, turns them off on this device; day 1 then opens on the map. The tutorials show none.
+
 ## Roadside Watchtowers (#755)
 
 New campaigns outside the tutorial place towers on spurs off frontier roads. Islands have short causeways, mountain pockets a single opening. Only flying armies can enter across the surrounding barrier. Both variants have the same rules. Older saves retain their original maps and their empty towers.
