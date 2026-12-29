@@ -146,10 +146,10 @@ static func _next_only(game, check: Callable, tree: SceneTree, css: Vector2) -> 
     tree.process_frame.disconnect(drawn)
     check.call(hidden.is_empty(), "%s: no list lies over the card, not even for one frame %s" % [css, hidden.keys()])
     var lesson: Dictionary = game.state.snapshot()
-    game._open_campaign_menu()
+    game._refresh()
     game._save_campaign(false, func(_message: String) -> void: pass)
-    check.call(not game.reward_panel.visible and game.state.snapshot() == lesson and not FileAccess.file_exists(SAVE),
-        "%s: no campaign menu and no saving in the lesson" % css)
+    check.call(not game.save_row.visible and not game.main_menu_button.visible and game.state.snapshot() == lesson and not FileAccess.file_exists(SAVE),
+        "%s: no saving in the lesson" % css)
     check.call(lost.is_empty(), "%s: what to tap is on the screen, and neither the card nor a list covers it%s" % [css, lost])
     check.call(game.guided.finished and numbers.size() == Scenario.STEPS.size() and game.state.winner == 1,
         "%s: Next alone finishes every step (%d taps, step %s)" % [css, taps, game.guided.current().get("id", "end")])

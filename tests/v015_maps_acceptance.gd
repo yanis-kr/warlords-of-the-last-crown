@@ -45,17 +45,19 @@ static func _campaign_heading(check: Callable, tree: SceneTree, css: Vector2, ma
     for step in 4:
         await tree.process_frame
     game.state.match_seed = _widest_seed()
-    game._open_campaign_menu(false, "Campaign saved on this device.")
-    for step in 2:
+    game.campaign_introduction.hide()
+    game.board_and_controls.show()
+    game._refresh()
+    game.actions_button.pressed.emit()
+    for step in 4:
         await tree.process_frame
-    var title: Label = game.reward_choices.get_child(0)
     var name := "%s at %dx%d with seed %d" % [Choices.MAPS[map], css.x, css.y, game.state.match_seed]
     var bounds: Rect2 = game.get_viewport_rect()
-    check.call(bounds.encloses(game.reward_choices.get_global_rect()) and bounds.encloses(title.get_global_rect()),
-        "%s: the Campaign menu fits, menu %s in %s" % [name, game.reward_choices.get_global_rect(), bounds])
-    check.call(title.get_line_count() == title.get_visible_line_count() and title.get_line_count() <= 2
-        and (map == 0 or title.text.contains(str(game.state.match_seed))),
-        "%s: the whole heading is shown, in %d lines" % [name, title.get_line_count()])
+    var frame_area: Rect2 = game.command_frame.frame.get_global_rect()
+    check.call(game.command_frame.visible and bounds.encloses(frame_area), "%s: the menu fits, %s in %s" % [name, frame_area, bounds])
+    var seed_area: Rect2 = game.seed_label.get_global_rect()
+    check.call(not game.seed_label.visible if map == 0 else game.seed_label.text.contains(str(game.state.match_seed))
+        and seed_area.position.x >= frame_area.position.x and seed_area.end.x <= frame_area.end.x, "%s: the whole seed is shown" % name)
     game.queue_free()
     frame.queue_free()
     tree.root.size = window
@@ -219,12 +221,6 @@ static func _kingdoms(check: Callable, tree: SceneTree, game, name: String) -> v
     const Save = preload("res://scripts/core/campaign_save.gd")
     game.campaign_path = "user://test-kingdoms-%d.save" % Time.get_ticks_usec()
     check.call(Save.write(game.state, false, game.campaign_path) == OK, "create a resume entry")
-    game._open_campaign_menu(false, "Campaign saved on this device.")
-    await tree.process_frame
-    await tree.process_frame
-    check.call(game.get_viewport_rect().encloses(game.reward_choices.get_global_rect()), "%s: Campaign fits" % name)
-    check.call(game.reward_choices.find_child("Kingdoms", true, false) == null, "%s: the kingdoms are under World, not Campaign (#801)" % name)
-    game._close_reward()
     game.world_button.pressed.emit()
     for tick in 5:
         await tree.process_frame

@@ -93,7 +93,7 @@ test('@acceptance artifacts and improvement sites on the showcase campaign', asy
     let names = (await H.visibleControls(s)).map(c => c.name);
     expect(names, `the visit choice must open on arrival at ${site}`).toContain('Visit with Aldric');
     await H.press(s, 'Visit with Aldric', { wait: 1200 });
-    if ((await H.visibleControls(s)).some(c => c.name === 'Campaign')) await H.press(s, 'Menu', { wait: 700 });  // close the drawer if it stayed open
+    if ((await H.visibleControls(s)).some(c => c.name === 'Resume')) await H.press(s, 'Resume', { wait: 700 });  // close the drawer if it stayed open
   };
   const before = await hero();
   const stat = h => ({ scouting: h.scouting, xp: h.experience ?? h.xp, leadership: h.leadership, hp: h.hp ?? h.max_hp, tile: h.army && h.army.tile });

@@ -122,24 +122,21 @@ async function saveToSlot(s, wait = 800) {
   if (!slot.endsWith('Empty')) await press(s, 'Replace Save', { wait });
 }
 
-// Drives the ordinary Menu > Campaign > Save Campaign flow and returns the decoded, browser-confirmed snapshot.
+// Drives the ordinary Menu > Save Campaign flow and returns the decoded, browser-confirmed snapshot.
 // The menu buttons are activated through the game's accessibility mirror so a layout shift cannot change which
 // button is hit; the save itself is the game's real browser save.
 async function authoritative(s) {
   const before = await readSave(s.frame);
-  // The Campaign entry is hidden while a hero is selected, so deselect first (the dial's Clear is enabled only then).
+  // Callers expect nothing to be selected afterwards (the dial's Clear is enabled only while something is).
   const controls = await visibleControls(s);
   if (controls.some(c => c.name === 'Clear' && !c.disabled)) await press(s, 'Clear', { wait: 600 });
   await press(s, 'Menu', { wait: 900 });
-  await press(s, 'Campaign', { wait: 1000 });
   await saveToSlot(s);
   await expect.poll(async () => { const now = await readSave(s.frame); return Boolean(now) && (!before || now.stamp !== before.stamp); },
     { timeout: 15000, message: 'Save Campaign did not produce a new confirmed save' }).toBe(true);
   const after = await readSave(s.frame);
-  await press(s, 'Back', { wait: 1000 });
-  const open = (await visibleControls(s)).map(c => c.name);
-  if (open.includes('Close')) await press(s, 'Close', { wait: 700 }); // the action drawer is still open after Back
-  await expect(s.region.getByRole('button', { name: /Capital/ }).first()).toBeVisible({ timeout: 10000 });
+  // Back on the map: Menu is listed only when nothing covers it. The capital may have fallen.
+  await expect.poll(async () => (await visibleControls(s)).map(c => c.name), { timeout: 10000 }).toContain('Menu');
   const c = after.state.campaign;
   const mine = c.factions[String(c.player)];
   const heroes = Object.values(mine.armies).flatMap(a => a.heroes.map(h => ({ ...h, army: a })));

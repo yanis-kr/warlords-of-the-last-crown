@@ -68,10 +68,10 @@ async function seedAndResumeRouteConsent(page, { request, fixtureBytes, testInfo
   await expect(adventure.getByRole('button', { name: /Capital/ }).first()).toBeVisible({ timeout: 40000 });
 
   await tapControl(page, frame, 'Menu');
-  await tapControl(page, frame, 'Campaign');
   await tapControl(page, frame, 'Save Campaign', { wait: 600 });
   await chooseSaveSlot(page, frame);
   await expect(frame.locator('html')).toHaveAttribute('data-campaign-save', 'confirmed');
+  await expect(adventure.getByRole('status'), 'a screen reader hears that the save worked').toHaveText('Campaign saved on this device.');
 
   // Replace only the save bytes; keep the game's ordinary IDBFS metadata and path.
   const fixtureData = Array.from(fixtureBytes);

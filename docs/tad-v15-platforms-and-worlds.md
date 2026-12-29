@@ -265,11 +265,13 @@ The card of the Guided Tutorial stays usable below a blocking window.
 
 ### 9.5 The menu (#688)
 
-The menu is a blocking window. It opens at the upper left, by its button, in the Raven Crown style, with a fixed header and Close. A tap outside closes it. Every command can be reached and pressed, the last one included, and a drag that begins on a command scrolls and presses nothing.
+The menu is a blocking window. It opens at the upper left, by its button, in the Raven Crown style, with a fixed header and Resume, which closes it. A tap outside closes it. Every command can be reached and pressed, the last one included, and a drag that begins on a command scrolls and presses nothing.
 
 On a phone it is nearly as wide as the screen and as tall as its content or the visible height allows. On iPad and desktop it is a panel of about 360 points under the button.
 
 **A command closes the menu.** Coming back from the screen it opened leads to the map, not to the menu.
+
+**One menu, one tap.** Everything a player looks for while playing is in this menu; there is no second Campaign screen. Resume stays in the header and is the gold button. Save Campaign, Load Campaign, Settings and the Game Guide come first and never need scrolling on a phone held upright; then the places, the orders, the Journal and Main Menu, and on seeded maps the seed. Saving asks for a slot, says on the map that it worked and leaves the player there; a save that failed offers to try again. A failed autosave is told beside Save. Main Menu with unsaved progress offers Save and Leave (default), Leave Without Saving and Cancel. New Campaign is on the main menu. A lesson has Settings and the guide, but no saving, and keeps its own way out. `menu_acceptance.gd` checks it.
 
 **The game ends where the visible page ends.** When the browser shows less of the page than it laid out, for example under its own controls, `web/bootstrap.js` makes the game that much shorter (`visualViewport`). While the page is zoomed in, the height stays as it is.
 
@@ -334,7 +336,7 @@ What a hero can do where it stands is offered by buttons beside the movement dia
 | Previous, Next, or a city on the large world map | That city, same tab |
 | Back in a city | Map, hero screen or Kingdom Report, wherever the player came from |
 | Menu button | Opens the menu |
-| Close, Escape or a tap outside the menu | Closes it and nothing else |
+| Resume, Escape or a tap outside the menu | Closes it and nothing else |
 
 **Older rules this replaces**
 
