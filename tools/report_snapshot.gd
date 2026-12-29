@@ -15,6 +15,7 @@ func _run() -> void:
         quit(2)
         return
     var height := int(args[1]) if args.size() > 1 else 844
+    load("res://scripts/ui/daily_tips.gd").override = 0  # day 1 opens on the map
     var instance = load("res://scenes/main.tscn").instantiate()
     instance.css_window_override = Vector2(390, height)
     instance.campaign_path = "user://report-snapshot-%d.save" % height

@@ -71,14 +71,16 @@ static func general(scenario_id: String) -> Array[String]:
         _tr("Special places improve each hero once. Bring your other heroes there too."),
         _tr("Cavalry moves %d points a day, twice as far as Spearmen. An army of Cavalry alone is good for quick strikes.") % Movement.TROOPS.cavalry.points,
         _tr("City Walls make every defender harder to hurt and give the garrison more room."),
-        _tr("More leadership means more troops. Choose it at a level up when your hero has no room left."),
+        _tr("More leadership means more troops. If your hero has no room left, choose it when a level up offers it."),
         _tr("An army on a watchtower sees farther. Leave troops there to keep watch and report enemies on the road."),
         _tr("Up to %d heroes can share an army. Each leads their own troops, but only the best bonus of each kind counts.") % Game.ARMY_HERO_LIMIT,
         _tr("One Crown relic is buried. Obelisks show where. Digging needs a full day's movement, so arrive the day before."),
         _tr("A fallen hero is not lost. Send another hero to the place where they fell and pay to bring them back."),
         _tr("Dragons guard their own lair. Come late, with a large army, %d gold and a hero with %d leadership to spare.")
             % [Production.NEUTRAL_LINES.dragons.price, Movement.TROOPS.dragons.leadership],
-        _tr("Watch for news that a rival is forging the Crown. Taking one relic from them stops it."),
+        _tr("Watch for news that a rival is forging the Crown. Taking one relic from them stops it.")
+            if scenario_id == Game.EXTRA_SMALL else
+            _tr("The Crown is forged at the Ancient Forge by one hero with all its relics. Don't let a rival hero gather them."),
     ]
     if scenario_id in GOLD_MAPS:
         tips.insert(6, _tr("Piles of gold lie away from the roads. Some are guarded, so bring a few troops."))

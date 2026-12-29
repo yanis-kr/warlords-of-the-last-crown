@@ -290,7 +290,7 @@ var battle_report: BattleReport
 var pending_capture: Dictionary = {}
 var new_day_report: NewDayReport
 var presented_daily_turn_scope := Vector2i(-1, -1)
-var opening_day := false  # a campaign has just begun and its first player has not seen day 1 yet
+var opening_day := false  # a campaign has just begun and its first player has not started day 1 yet
 var pending_end_turn_scope := Vector2i(-1, -1)
 var pending_end_turn_state
 var attack_confirmation: AttackConfirmation
@@ -4300,7 +4300,7 @@ func _open_day_report() -> bool:
     var nothing_yet: bool = state.day == 1 and receipt.get("gold_received", 0) == 0 and receipt.get("events", []).is_empty() and receipt.get("sightings", []).is_empty()
     var falls: Array = state.eliminations(state.player, handoff.visible, true)
     var news: bool = not receipt.is_empty() and (not nothing_yet or not falls.is_empty())
-    # The player who opens a campaign has no receipt at all; one who resumes day 1 has read the tip already.
+    # The player who opens a campaign has no receipt at all; one who resumes in the middle of day 1 has read the tip.
     var tip_only: bool = not news and not tip.is_empty() and state.day == 1 and (opening or not receipt.is_empty())
     if receipt.is_empty() and tip_only:
         receipt_scope = state.turn_scope()
@@ -4937,7 +4937,7 @@ func _resume_campaign(startup: bool, path: String) -> void:
     state = saved.state
     device_seat = 0
     read_turn = Vector2i(-1, -1) if saved.awaiting_handoff else state.turn_scope()
-    opening_day = false
+    opening_day = saved.awaiting_handoff and state.day == 1  # closed before the first player got past the tip
     opening_rival_turn = false
     _mark_progress()
     if unconfirmed_slots.has(path):

@@ -14,6 +14,7 @@ static func run(check: Callable, tree: SceneTree) -> void:
     _preference(check)
     DailyTips.override = -1  # the saved choice decides, as in the game
     await _first_player(check, tree)
+    await _unread(check, tree)
     await _computer_first(check, tree)
     await _hot_seat(check, tree)
     await _tutorials(check, tree)
@@ -48,6 +49,8 @@ static func _facts(check: Callable) -> void:
         check.call(text.contains("Piles of gold") == names.has(Game.GoldPiles.NAME), "%s: gold piles are named where they lie" % map)
         check.call(names.has("Dragon Lair") and game.locations.values().any(func(site: Dictionary) -> bool: return site.get("fragment", false))
             and not game._towers.is_empty(), "%s has the lair, obelisks and watchtowers of the tips" % map)
+        check.call(text.contains("news that a rival is forging") == (map == Game.EXTRA_SMALL)
+            and text.contains("Ancient Forge") == (map != Game.EXTRA_SMALL), "%s: the Crown is forged the way the tip says" % map)
     var start: Dictionary = Game.new().factions[1]
     var hire: int = start.capital.production.spearmen.reserve * Game.Production.LINES.spearmen.price
     check.call(start.gold >= hire + Game.Construction.BUILDINGS["Archery Range"].cost and start.capital.buildings.has("Barracks"),
@@ -162,6 +165,21 @@ static func _first_player(check: Callable, tree: SceneTree) -> void:
     instance._restart_campaign(Game.EXTRA_SMALL, 1)
     check.call(_only_tip(instance), "so does the same campaign started again")
     _leave(instance)
+
+## Closed before Continue: the campaign's first autosave opens with the tip that was not read.
+static func _unread(check: Callable, tree: SceneTree) -> void:
+    for players in [1, 2]:
+        var instance = await _scene(tree)
+        var choices := Choices.new()
+        choices.players = players
+        instance._start_chosen_campaign(choices)
+        instance._write_campaign(true, func(_message: String) -> void: pass, null, instance.campaign_path)
+        instance.new_day_report.hide()
+        instance._resume_campaign(false, instance.campaign_path)
+        if instance.handoff.visible:
+            instance.ready_button.pressed.emit()
+        check.call(instance.state.player == 1 and _only_tip(instance), "%d player(s): a first tip that was not read is shown on resuming" % players)
+        _leave(instance)
 
 static func _computer_first(check: Callable, tree: SceneTree) -> void:
     var instance = await _scene(tree)
