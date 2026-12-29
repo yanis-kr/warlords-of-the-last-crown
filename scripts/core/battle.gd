@@ -35,6 +35,7 @@ static func resolve(attacker: Dictionary, defender: Dictionary, battle_seed: int
     var attacking := _combatants(attacker)
     var defending := _combatants(defender)
     var rounds: Array[Dictionary] = []
+    var first := _first_strike(attacking, defending)
     while not attacking.is_empty() and not defending.is_empty():
         var attacker_multiplier := rng.randf_range(0.8, 1.2)
         var defender_multiplier := rng.randf_range(0.8, 1.2)
@@ -46,6 +47,10 @@ static func resolve(attacker: Dictionary, defender: Dictionary, battle_seed: int
             }
         var attack_raw := _attack(attacking, at_settlement, detail.get("attacker_attack")) * attacker_multiplier
         var defense_raw := _attack(defending, false, detail.get("defender_attack")) * defender_multiplier
+        if rounds.is_empty() and first > 0:
+            defense_raw = 0.0
+        elif rounds.is_empty() and first < 0:
+            attack_raw = 0.0
         if record_details:
             _record_troops(attacking, detail.attacker_attack, attacker_multiplier)
             _record_troops(defending, detail.defender_attack, defender_multiplier)
@@ -62,6 +67,8 @@ static func resolve(attacker: Dictionary, defender: Dictionary, battle_seed: int
             "attacker_loss": attacker_loss,
             "defender_loss": defender_loss,
         }
+        if rounds.is_empty() and first != 0:
+            round.first_strike = "attacker" if first > 0 else "defender"
         if not detail.is_empty():
             detail.attacker_left = _round_roster(attacking)
             detail.defender_left = _round_roster(defending)
@@ -85,11 +92,11 @@ static func resolve_encounter(attacker: Dictionary, defender: Dictionary, battle
     var result := resolve(attacker, defender, battle_seed, walls, at_settlement, record_details)
     if result.is_empty():
         return {}
-    if not ground and not Movement.can_fly(result.attacker.troops):
+    if not ground and not Movement.holds_air(result.attacker.troops, result.attacker.heroes):
         _strand_heroes(result.attacker)
         if result.outcome == Outcome.ATTACKER_WINS and result.attacker.heroes.is_empty():
             result.outcome = Outcome.MUTUAL_ELIMINATION
-    if not ground and not Movement.can_fly(result.defender.troops):
+    if not ground and not Movement.holds_air(result.defender.troops, result.defender.heroes):
         _strand_heroes(result.defender)
         if result.outcome == Outcome.DEFENDER_WINS and result.defender.troops.is_empty():
             result.outcome = Outcome.MUTUAL_ELIMINATION
@@ -151,9 +158,17 @@ static func estimate(attacker: Dictionary, defender: Dictionary, wall_defense :=
         return "Undefended"
     var ours := _ranks(attackers, 0, at_settlement, false)
     var theirs := _ranks(defenders, wall_defense, false, at_settlement)
-    if attacking >= defending * 1.25 and _wins(ours, theirs, -1.0):
+    var first := _first_strike(attackers, defenders)
+    if attacking >= defending * 1.25 and _wins(ours, theirs, -1.0, first):
         return "Favorable"
-    return "Even" if _wins(ours, theirs, 1.0) else "Risky"
+    return "Even" if _wins(ours, theirs, 1.0, first) else "Risky"
+
+## 1 when only the attacker strikes first, -1 when only the defender does; two such heroes cancel each other out (#892).
+static func _first_strike(attackers: Array[Dictionary], defenders: Array[Dictionary]) -> int:
+    var leads := func(units: Array[Dictionary]) -> int:
+        return int(units.any(func(unit: Dictionary) -> bool:
+            return unit.has("hero") and Heroes.milestone_bonus(unit.hero, "first_strike") > 0))
+    return leads.call(attackers) - leads.call(defenders)
 
 ## An army as [count, attack of one, raw damage one takes] in the order in which it falls. Heroes fall last, so the bonus they
 ## give holds for as long as there are troops.
@@ -175,7 +190,7 @@ static func _ranks(units: Array[Dictionary], wall_defense: int, siege_attack: bo
 ## the defender's as far the other way. The luck of single rounds evens out, so over n rounds the sum moves by its root.
 const LUCK := 0.1155  # the standard deviation of a round's multiplier, which lies evenly between 0.8 and 1.2
 
-static func _wins(attacker: Array[Array], defender: Array[Array], luck: float) -> bool:
+static func _wins(attacker: Array[Array], defender: Array[Array], luck: float, first_strike := 0) -> bool:
     var sides := [attacker.duplicate(true), defender.duplicate(true)]
     var hurt := [0.0, 0.0]  # what the first of each side has taken already
     var first := [0, 0]
@@ -187,6 +202,8 @@ static func _wins(attacker: Array[Array], defender: Array[Array], luck: float) -
         for side in 2:
             for index in range(first[side], sides[side].size()):
                 blows[side] += sides[side][index][0] * sides[side][index][1]
+        if rounds == 1 and first_strike != 0:
+            blows[1 if first_strike > 0 else 0] = 0.0
         for side in 2:
             var raw: float = blows[1 - side] * (1.0 + (-shift if side == 0 else shift)) + hurt[side]
             while first[side] < sides[side].size():
@@ -360,17 +377,19 @@ static func _survivors(units: Array[Dictionary]) -> Dictionary:
     return result
 
 static func save_casualties(original: Dictionary, survivors: Dictionary) -> Dictionary:
-    if not survivors.heroes.any(func(hero: Dictionary) -> bool:
-            return Heroes.milestone_bonus(hero, "casualty_recovery") > 0):
+    var percent := 0
+    for hero: Dictionary in survivors.heroes:
+        percent = maxi(percent, int(Heroes.milestone_bonus(hero, "casualty_recovery")))
+    if percent == 0:
         return {}
     var saved := {}
     var losses := 0
     for troop: String in TROOPS:
         var remaining: int = survivors.troops.get(troop, 0)
         var lost: int = original.troops.get(troop, 0) - remaining
-        # Every fifth casualty in the existing troop order is saved.
+        # Counted over all casualties in the existing troop order: at 20% every fifth one is saved.
         @warning_ignore("integer_division")
-        var count := (losses + lost) / 5 - losses / 5
+        var count := (losses + lost) * percent / 100 - losses * percent / 100
         losses += lost
         if count > 0:
             saved[troop] = count

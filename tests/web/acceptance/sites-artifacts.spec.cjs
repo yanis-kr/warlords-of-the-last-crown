@@ -87,22 +87,20 @@ test('@acceptance artifacts and improvement sites on the showcase campaign', asy
     if (card && !(await H.visibleControls(s)).some(c => c.name === direction)) await H.press(s, card, { wait: 700 });
     await H.press(s, direction, { wait: 1200 });
   };
-  // Arriving at a site stops the hero; the player then taps Visit and chooses the hero (Aldric) to receive the bonus.
-  const visit = async site => {
-    // v0.12 (#538): arriving at a site opens the visit choice itself; the Menu path remains as a fallback.
-    let names = (await H.visibleControls(s)).map(c => c.name);
-    expect(names, `the visit choice must open on arrival at ${site}`).toContain('Visit with Aldric');
-    await H.press(s, 'Visit with Aldric', { wait: 1200 });
-    if ((await H.visibleControls(s)).some(c => c.name === 'Resume')) await H.press(s, 'Resume', { wait: 700 });  // close the drawer if it stayed open
+  // Arriving at a site improves every hero of the army at once; nothing is asked (#892).
+  const unasked = async site => {
+    const names = (await H.visibleControls(s)).map(c => c.name);
+    expect(names.filter(n => /^Visit/.test(n || '')), `${site} must not ask who visits`).toEqual([]);
   };
   const before = await hero();
   const stat = h => ({ scouting: h.scouting, xp: h.experience ?? h.xp, leadership: h.leadership, hp: h.hp ?? h.max_hp, tile: h.army && h.army.tile });
   const start = stat(before.h);
+  const mira = stat((await hero('Mira')).h);
 
   await step('Fountain of Endurance is already visited: walking onto it changes no hero attribute', async () => {
     for (const d of ['Move North East', 'Move North East', 'Move North']) await go(d);
-    // The Fountain was already used by Aldric; arrival offers it to Mira, which this step declines.
-    if ((await H.visibleControls(s)).some(c => c.name === 'Back')) await H.press(s, 'Back', { wait: 900 });
+    // The Fountain was already used by Aldric; only Mira gains from it.
+    await unasked('Fountain of Endurance');
     const { h, a } = await hero();
     expect(a.tile).toEqual({ x: before.a.tile.x + 2, y: before.a.tile.y - 3 });
     expect({ ...stat(h), tile: undefined }).toEqual({ ...start, tile: undefined });
@@ -110,25 +108,27 @@ test('@acceptance artifacts and improvement sites on the showcase campaign', asy
   });
   await step("Ranger's Lodge adds +1 scouting once", async () => {
     await go('Move East');
-    await visit("Ranger's Lodge");
+    await unasked("Ranger's Lodge");
     const { h } = await hero();
     expect(h.scouting).toBe(start.scouting + 1);
+    expect((await hero('Mira')).h.scouting).toBe(mira.scouting + 1);
     await H.shot(s, '64-site-lodge');
   });
   await step('Library adds +200 experience once', async () => {
     await go('Move East');
-    await visit('Library');
     // Enough experience for a level: the question opens by itself (#726).
     await expect.poll(async () => (await H.visibleControls(s)).map(c => c.name), { timeout: 15000 }).toContain('Decide Later');
     await H.shot(s, '65-level-up-at-once');
     await H.press(s, 'Decide Later', { wait: 900 });
+    if ((await H.visibleControls(s)).some(c => c.name === 'Decide Later')) await H.press(s, 'Decide Later', { wait: 900 });  // Mira read here too
+    await unasked('Library');
     const { h } = await hero();
     expect(stat(h).xp).toBeGreaterThanOrEqual((start.xp || 0) + 200);
     await H.shot(s, '65-site-library');
   });
   await step("Warrior's Academy adds +5 leadership once", async () => {
     await go('Move East');
-    await visit("Warrior's Academy");
+    await unasked("Warrior's Academy");
     const { h } = await hero();
     expect(h.leadership).toBe(start.leadership + 5);
     await H.shot(s, '66-site-academy');

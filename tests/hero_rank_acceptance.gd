@@ -8,7 +8,9 @@ static func run(check: Callable, tree: SceneTree) -> void:
     var hero: Dictionary = Game.Heroes.create(1, "Warlord", "Aldric")
     check.call(HeroRankSheet.together(hero).is_empty(), "no rank, no bonuses")
     hero.level = 20
-    check.call(Array(HeroRankSheet.together(hero)) == ["+45% leadership", "+15% troop attack", "+25% troop attack against settlements"],
+    check.call(Array(HeroRankSheet.together(hero)) == [
+        "+85% leadership", "+75% troop attack", "+25% troop attack against settlements", "+25% troop defense",
+        "First strike: enemies deal no damage in the first round"],
         "equal bonuses of several ranks are added up: %s" % [HeroRankSheet.together(hero)])
     for hero_class: String in Game.Heroes.MILESTONES:
         var known := Game.Heroes.create(2, hero_class, "X")
@@ -42,8 +44,8 @@ static func run(check: Callable, tree: SceneTree) -> void:
             await tree.process_frame
         var sheet: HeroRankSheet = panel.rank_sheet
         var said := "\n".join(sheet.visible_text())
-        check.call(sheet.visible and panel.open_question() == sheet and said.contains("+15% leadership\n+15% troop attack")
-            and said.contains("Captain · +15% leadership · Earned at level 5") and said.contains("Field Marshal · +25% troop attack against settlements · Comes at level 15"),
+        check.call(sheet.visible and panel.open_question() == sheet and said.contains("+15% leadership\n+25% troop attack")
+            and said.contains("Captain · +15% leadership and +10% troop attack · Earned at level 5") and said.contains("Field Marshal · +40% leadership, +20% troop attack and +10% troop defense · Comes at level 15"),
             "the window lists the bonuses now, the earned and the coming ranks at %s" % window)
         var colors := []
         for row: Node in sheet.rows.get_children():

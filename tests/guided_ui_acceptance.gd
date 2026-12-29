@@ -22,7 +22,7 @@ static func run(check: Callable, tree: SceneTree) -> void:
     await _with_game(tree, Vector2(390, 664), _question_open.bind(check, tree))
     await _with_game(tree, Vector2(390, 664), _question_after_the_end.bind(check, tree))
     await _with_game(tree, Vector2(390, 664), _burial_site.bind(check, tree))
-    for case: Array in [["castle", 8], ["castle", 16], ["join", 2], ["ring", 2], ["obelisks", 2], ["forge", 0]]:
+    for case: Array in [["castle", 8], ["castle", 16], ["join", 2], ["ring", 2], ["obelisks", 2], ["dig", 2]]:
         await _with_game(tree, Vector2(390, 664), _tired.bind(check, tree, case[0], case[1]))
     await _with_game(tree, Vector2(390, 664), _wandering.bind(check, tree, 101))  # once ended there with no movement left
     for luck in int(OS.get_environment("WANDER")) if OS.has_environment("WANDER") else 2:

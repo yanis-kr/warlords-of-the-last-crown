@@ -15,15 +15,15 @@ static func run(check: Callable) -> void:
 static func _audit_map(check: Callable) -> void:
     var game := GameState.new()
     var counts := {"chest": 0, "fragment": 0, "improvement": 0, "neutral_encounter": 0,
-        "production": 0, "artifact": 0, "guarded": 0}
+        "production": 0, "artifact": 0, "tome": 0, "guarded": 0}
     for site: Dictionary in game.locations.values():
         for key: String in counts:
             if site.has(key) and (key != "guarded" or site.guarded):
                 counts[key] += 1
     check.call(game.map_size == Vector2i(24, 24) and game.factions.size() == 2
         and game.terrain.size() == 576 and Scenario.crown_relics().size() == 3
-        and counts == {"chest": 8, "fragment": 4, "improvement": 4, "neutral_encounter": 10,
-            "production": 2, "artifact": 8, "guarded": 14},
+        and counts == {"chest": 10, "fragment": 4, "improvement": 4, "neutral_encounter": 10,
+            "production": 2, "artifact": 8, "tome": 6, "guarded": 14},
         "Extra Small map has the audited location and artifact counts")
     for faction_id in [1, 2]:
         var start: Vector2i = game.factions[faction_id].capital.tile

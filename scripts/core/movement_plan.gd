@@ -38,7 +38,7 @@ func _init(known: Dictionary, occupancy: Dictionary, landmarks: Dictionary, army
             if not terrain.has(tile) or tile == source or access.get(tile) in [Access.BLOCKED, Access.WALL]:
                 continue
             var air := not Movement.is_ground_passable(terrain, tile)
-            if air and (not flies or not landmarks[id].flying):
+            if air and (not (flies or Movement.crosses(relief)) or not landmarks[id].flying):
                 continue
             zones.get_or_add(tile, []).append(id)
             safe[tile] = Access.BLOCKED

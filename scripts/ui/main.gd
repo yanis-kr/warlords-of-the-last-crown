@@ -127,6 +127,7 @@ var guided_done := ""  # what the last step achieved
 var guided_went_back := false  # a step could not be finished: the card keeps offering to start again
 var guided_resumed := false  # only then the card offers to start again
 var guided_reveal_until := 0  # a new screen may scroll while it opens; after that the player scrolls
+var guided_reveal_frame := 0  # and at least until this frame: a slow device draws only a few in that time
 var guided_next := {}  # GuidedLesson.next: what to tap and why
 var guided_presses := []  # what Next tapped in this step
 var pre_lesson_state: GameState
@@ -1348,14 +1349,14 @@ func _open_site() -> void:
         _picture_reward(ArtAssets.site("fallen_hero"))
         _add_reward_choice("Resurrect Hero", _open_resurrection)
         if artifact_id.is_empty():
-            _add_reward_choice("Visit %s" % visit.name, _open_improvement)
+            _add_reward_choice("Visit %s" % visit.name, _visit_improvement)
         else:
             _add_reward_choice("Collect Artifact", _open_artifact_site.bind(artifact_id))
         _add_reward_choice("Back", _close_reward)
     elif has_marker:
         _open_resurrection()
     elif artifact_id.is_empty():
-        _open_improvement()
+        _visit_improvement()
     else:
         _open_artifact_site(artifact_id)
 
@@ -1431,26 +1432,13 @@ func _collect_artifact(campaign, actor: int, scope: Vector2i, army_id: int, tile
         _show_gain(ArtAssets.artifact_icon(artifact_id), tr(item.name), [tr(item.description),
             GainNotice.holder_line(state.selected_army(actor).get("heroes", []), artifact_id)])
 
-func _open_improvement() -> void:
-    var visit: Dictionary = state.improvement_visit(state.player)
-    if visit.is_empty() or visit.heroes.is_empty():
-        return
-    _show_reward("%s: %s" % [visit.name, visit.description])
-    var site: Dictionary = state.locations[state.selected_army(state.player).tile]
-    var attribute := str(site.improvement.get("picture", site.improvement.get("attribute", "")))
-    _picture_reward(ArtAssets.site(TerrainBoard.IMPROVEMENT_SITE_KEYS.get(attribute, "")))
-    for hero: Dictionary in visit.heroes:
-        _add_reward_choice("Visit with %s" % hero.name, _visit_improvement.bind(hero.id, visit.description)).name = "VisitWith%d" % visit.heroes.find(hero)
-    _add_reward_choice("Back", _close_reward)
+var site_news := []  # where and when a place last gave something, for _offer_site_reward
 
-func _visit_improvement(hero_id: int, description: String) -> void:
-    var visit: Dictionary = state.improvement_visit(state.player)
-    var picture := reward_picture.texture
-    if state.visit_improvement(state.player, hero_id):
-        _close_reward(description)
-        for hero: Dictionary in state.selected_army(state.player).get("heroes", []):
-            if hero.id == hero_id:
-                _show_gain(picture, tr(visit.name), ["%s: %s" % [hero.name, tr(description)], _level_up_line(hero)])
+## Arriving applies the bonus by itself. This is for heroes who came to stand here in another way, such as by a merge.
+func _visit_improvement() -> void:
+    if state.visit_with_all(state.player):
+        _close_reward()
+        _show_gold_found()
 
 func _show_reward(heading: String, framed := true) -> void:
     _hide_start_menu()
@@ -1530,7 +1518,8 @@ func _after_movement(hint: String, original_army_id := 0) -> void:
     if not _play_interception():
         _offer_site_reward()
 
-## A gold pile is taken in passing: the usual card says how much, and nothing has to be answered (#745).
+## A gold pile is taken in passing: the usual card says how much, and nothing has to be answered (#745). So are an Ancient
+## Tome and a place that improves heroes, for everyone in the army (#892).
 ## While a window covers the map the news waits; closing the window brings it.
 func _show_gold_found() -> void:
     if not board_and_controls.visible or reward_panel.visible:
@@ -1538,6 +1527,13 @@ func _show_gold_found() -> void:
     var gold: int = state.take_gold_found(state.player)
     if gold > 0:
         _show_gain(ArtAssets.site("gold_pile"), tr("+%d gold") % gold, [tr("Treasury %d") % state.factions[state.player].gold])
+    for gain: Dictionary in state.take_site_gains(state.player):
+        var army: Dictionary = state.selected_army(state.player)
+        site_news = [army.get("tile", TerrainBoard.NO_FOCUS), state.day]
+        var heroes: Array = army.get("heroes", []).filter(func(hero: Dictionary) -> bool: return gain.heroes.has(hero.id))
+        var lines := [tr(gain.description), ", ".join(heroes.map(func(hero: Dictionary) -> String: return hero.name))]
+        lines.append_array(heroes.map(_level_up_line))
+        _show_gain(ArtAssets.site(TerrainBoard.IMPROVEMENT_SITE_KEYS.get(gain.picture, "")), tr(gain.name), lines)
 
 # Standing on a chest or a relic asks the player straight away; "Later" keeps the
 # site for the Visit action in the drawer.
@@ -1551,14 +1547,15 @@ func _offer_site_reward() -> void:
     if not state.available_artifact(state.player).is_empty():
         _open_site()
     elif not state.improvement_visit(state.player).get("heroes", []).is_empty():
-        _open_improvement()
+        _visit_improvement()
     elif not state.neutral_recruitment_site(state.player).is_empty():
         _open_neutral_recruitment()
     elif _offer_watchtower():
         return
     else:
         var note: String = state.site_feedback(state.player)
-        if not note.is_empty():
+        # Nobody who has just gained something here is told that everybody has been here before.
+        if not note.is_empty() and site_news != [state.selected_army(state.player).get("tile"), state.day]:
             _refresh(note)
 
 ## A hero that comes to a tower is asked at once which troops stay there (#775). Once per visit:
@@ -3498,8 +3495,8 @@ func _open_level_up(hero_id: int = 0) -> void:
             news += line_break + tr("and becomes %s") % tr(rank.title)
         _show_reward(hero.name + line_break + news)
         _picture_reward(HeroPresentation.portrait(hero, state.factions[state.player].civilization), 150 if guided == null else 84)
-        if guided != null and small:
-            reward_picture.hide()  # the smallest phone also has to show the lesson card
+        if small and (guided != null or not rank.is_empty()):
+            reward_picture.hide()  # the smallest phone also has to show the lesson card, or what the rank gives
         if not level_news.is_empty():
             _add_level_line(level_news)
         if not rank.is_empty():
@@ -4939,6 +4936,7 @@ func _lock_save_choices() -> void:
 ## Nothing gained by one player or campaign is shown to the next.
 func _forget_gains() -> void:
     pending_capture = {}
+    site_news = []
     GainNotice.dismiss(map_shell)
 
 func _resume_campaign(startup: bool, path: String) -> void:
@@ -5400,7 +5398,7 @@ func _guided_sync() -> void:
             _defer_web_semantics_sync()
         return
     var next := GuidedLesson.next(self, guided)
-    if Time.get_ticks_msec() < guided_reveal_until:
+    if Time.get_ticks_msec() < guided_reveal_until or Engine.get_process_frames() < guided_reveal_frame:
         _guided_reveal(next)
     if next == guided_next and guided_bar.shows(guided.current(), guided_done):
         return
@@ -5412,17 +5410,22 @@ func _guided_sync() -> void:
         board.tutorial_target = next.get("tile", TerrainBoard.NO_FOCUS)
         board.queue_redraw()
         guided_reveal_until = Time.get_ticks_msec() + 700
+        guided_reveal_frame = Engine.get_process_frames() + 3 * GUIDED_SYNC_FRAMES
         _guided_reveal(next)
     _defer_web_semantics_sync()
 
 ## Brings what the lesson asks for into view.
 func _guided_reveal(next: Dictionary) -> void:
     if next.has("tile"):
-        var seen: Vector2 = board.tile_screen_rect(next.tile).size
-        if minf(seen.x, seen.y) < board._cell_size() - 1.0 or guided_target_covered():  # out of sight, or cut off at the edge
-            board.look_at_tile(next.tile)
-            if guided_target_covered():  # on a low map the card with the last gain reaches the middle
-                board.look_at_tile(next.tile + Vector2i.UP)
+        if not _guided_in_sight(next.tile):
+            # The card with the last gain can reach the middle, and at the edge of the map the view cannot go further up: then sideways.
+            for aside: Vector2i in [Vector2i.ZERO, Vector2i.UP, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.LEFT * 2, Vector2i.RIGHT * 2,
+                    Vector2i.LEFT * 4, Vector2i.RIGHT * 4, Vector2i.ZERO]:
+                board.look_at_tile(next.tile + aside)
+                if _guided_in_sight(next.tile):
+                    return
+            if _guided_covers(GainNotice.current(map_shell), next.tile):  # on a phone it is about as wide as the map
+                GainNotice.dismiss(map_shell)
     elif next.has("control"):
         var parent: Node = next.control.get_parent()
         while parent != null and parent != self:
@@ -5430,11 +5433,18 @@ func _guided_reveal(next: Dictionary) -> void:
                 parent.ensure_control_visible(next.control)
             parent = parent.get_parent()
 
+## Whether the whole square is on the screen and nothing lies over it.
+func _guided_in_sight(tile: Vector2i) -> bool:
+    var seen: Vector2 = board.tile_screen_rect(tile).size
+    return minf(seen.x, seen.y) >= board._cell_size() - 1.0 and not guided_target_covered(tile)
+
 ## Whether the hero list, the city list or the card with the last gain lies over the square the lesson asks for.
-func guided_target_covered() -> bool:
-    var target: Rect2 = board.tile_screen_rect(guided_next.tile) if guided_next.has("tile") else Rect2()
-    return target.has_area() and [hero_column, city_column, GainNotice.current(map_shell)].any(func(cover: Control) -> bool:
-        return cover != null and cover.is_visible_in_tree() and cover.get_global_rect().intersects(target.grow(-1.0)))
+func guided_target_covered(tile: Vector2i = guided_next.get("tile", TerrainBoard.NO_FOCUS)) -> bool:
+    return [hero_column, city_column, GainNotice.current(map_shell)].any(_guided_covers.bind(tile))
+
+func _guided_covers(cover: Control, tile: Vector2i) -> bool:
+    var target: Rect2 = board.tile_screen_rect(tile)
+    return target.has_area() and cover != null and cover.is_visible_in_tree() and cover.get_global_rect().intersects(target.grow(-1.0))
 
 ## Where the coach points: the square or the button the lesson asks for next.
 func _guided_target_rect() -> Rect2:
@@ -6135,6 +6145,8 @@ func _known_protected_reward_labels(guardian: Vector2i) -> Array[String]:
                 kind = tr("Treasure chest")
             GameState.Landmark.GOLD:
                 kind = tr("Gold pile")
+            GameState.Landmark.TOME:
+                kind = tr("Ancient Tome")
             GameState.Landmark.RECRUITMENT:
                 kind = tr("Recruitment site")
         var tile: Vector2i = reward.tile

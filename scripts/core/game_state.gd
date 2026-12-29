@@ -6,7 +6,7 @@ const SmallScenario = preload("res://scripts/core/small_scenario.gd")
 const SeededSmallScenario = preload("res://scripts/core/seeded_small_scenario.gd")
 const StandardScenario = preload("res://scripts/core/standard_scenario.gd")
 const LargeScenario = preload("res://scripts/core/large_scenario.gd")
-const MAP_GENERATOR_VERSION := 6
+const MAP_GENERATOR_VERSION := 7
 const EXTRA_SMALL := "extra_small"
 const SMALL := "small"
 const SEEDED_SMALL := "seeded_small"
@@ -22,6 +22,7 @@ const MovementFormat = preload("res://scripts/core/movement_format.gd")
 const Guardians = preload("res://scripts/core/guardians.gd")
 const Watch = preload("res://scripts/core/scout_towers.gd")
 const GoldPiles = preload("res://scripts/core/gold_piles.gd")
+const Treasures = preload("res://scripts/core/treasures.gd")
 const LairMountains = preload("res://scripts/core/lair_mountains.gd")
 const MovementPlan = preload("res://scripts/core/movement_plan.gd")
 const Movement = preload("res://scripts/core/movement.gd")
@@ -40,7 +41,7 @@ const FactionSetup = preload("res://scripts/core/faction_setup.gd")
 const TileAccess = Movement.TileAccess
 
 enum Visibility { UNEXPLORED, EXPLORED, VISIBLE }
-enum Landmark { OTHER, FRAGMENT, IMPROVEMENT, ARTIFACT, CHEST, RECRUITMENT, GOLD }  # saved as numbers: add at the end
+enum Landmark { OTHER, FRAGMENT, IMPROVEMENT, ARTIFACT, CHEST, RECRUITMENT, GOLD, TOME }  # saved as numbers: add at the end
 enum ChestReward { GOLD, EXPERIENCE }
 enum CampaignOutcome { ONGOING, STEEL, CROWN, STEEL_AND_CROWN, DRAW }
 const AiDifficulty = FactionSetup.AiDifficulty
@@ -134,6 +135,7 @@ var _next_army_id: int
 var _predictions := {}  # derived from the state on demand; never saved
 var _next_hero_id: int
 var _gold_found := {}  # for the screen, right after the move; never saved
+var _site_gains := []  # what places on the way gave to heroes, told like _gold_found
 
 func _init(first_player: int = 1, initial_seed: int = 1, initial_scenario := EXTRA_SMALL) -> void:
     match_seed = initial_seed
@@ -351,8 +353,20 @@ func restore_snapshot(data: Dictionary, migrate_army_numbers := true, migrate_fo
     _record_falls(0, true)
     if scenario_id == EXTRA_SMALL:
         _name_founders()  # saves from before the founders had names
+    _offer_due_levels()
     _evaluate_xs_crown()
     return true
+
+## Saves from before levels needed less experience (#892): whoever has enough by now may choose at once.
+func _offer_due_levels() -> void:
+    var heroes := []
+    for faction: Dictionary in factions.values():
+        for army: Dictionary in faction.armies.values():
+            heroes.append_array(army.heroes)
+    for marker: Dictionary in fallen_heroes.values():
+        heroes.append(marker.hero)
+    for hero: Dictionary in heroes:
+        Heroes.offer_due_level(hero, match_seed)
 
 ## Saves from before heroes led their own troops: settle the shares once, so they no longer depend on leadership.
 func settle_hero_troops() -> void:
@@ -670,6 +684,7 @@ func end_turn(acting_player: int) -> bool:
     last_interceptions = []
     _daily_receipt = {}
     _gold_found = {}
+    _site_gains = []
     actions.reset()
     var seats := factions.keys()
     seats.sort()
@@ -872,6 +887,10 @@ func reset(first_player: int, next_scenario := "", seats: Array = []) -> bool:
             Watch.guard(watches, match_seed)
         if selected_scenario in [SEEDED_SMALL, STANDARD, LARGE]:
             GoldPiles.place(layout, cells, rules, match_seed, Watch.approaches(watches).keys())
+        if selected_scenario != TUTORIAL:
+            # The drawn maps are the same in every campaign, and so are their treasures.
+            Treasures.place(layout, cells, rules, 0 if selected_scenario in [EXTRA_SMALL, SMALL] else match_seed,
+                Watch.approaches(watches).keys())
     if cells.is_empty() or not Guardians.valid(layout, cells, true) \
             or not Footprints.valid_positions(layout, cells) or not _valid_opening(layout, cells, selected_scenario):
         return false
@@ -1803,7 +1822,7 @@ func neutral_offer(acting_player: int, tile: Vector2i) -> Dictionary:
         restriction = "Not enough leadership"
     elif price > factions[player].gold:
         restriction = "Not enough gold"
-    elif not _can_stop_at(tile, combined):
+    elif not _can_stop_at(tile, combined, army.heroes):
         restriction = "Cannot land with these troops"
     var cost := Movement.army_step_cost(terrain, army.tile, tile, army, _wall_access)
     return {"target": tile, "army": _selected_armies[player], "start": army.tile, "cost": cost,
@@ -2015,7 +2034,7 @@ func _after_combat(tile: Vector2i, result: Dictionary) -> void:
 func _rival_holds_zone(tile: Vector2i, ground: bool) -> bool:
     var rival := _army_faction_at(tile, player)
     return rival != 0 and settlement_at(tile).is_empty() \
-        and (ground or Movement.can_fly(factions[rival].armies[defending_army_id(rival, tile)].troops))
+        and (ground or _army_holds_air(factions[rival].armies[defending_army_id(rival, tile)]))
 
 ## Everyone known to attack an army that steps onto this square: guardians, and rival armies in sight.
 func known_interceptors(acting_player: int, tile: Vector2i) -> Array[Vector2i]:
@@ -2251,8 +2270,8 @@ func _resurrection_restriction(army: Dictionary, cost: int) -> String:
     if _army_faction_at(army.tile, player) != 0 or _is_hostile_settlement(player, army.tile) \
             or locations.get(army.tile, {}).get("guarded", false):
         return "Hostile forces occupy this tile"
-    if not _can_stop_at(army.tile, army.troops):
-        return "This tile requires a flying army"
+    if not _can_stop_at(army.tile, army.troops, army.heroes):
+        return "This army cannot stay on this tile"
     if army.heroes.size() >= ARMY_HERO_LIMIT:
         return "This army is full"
     if active_hero_count(player) + _pending_heroes(player).size() >= faction_hero_limit():
@@ -2331,7 +2350,7 @@ func add_scenario_army(faction_id: int, army: Dictionary) -> bool:
     if count > faction_hero_limit() or army.heroes.size() > ARMY_HERO_LIMIT \
             or used < 0 or not HeroLanes.within(army.heroes, HeroLanes.of(army), {}):
         return false
-    if not _is_free_army_tile(faction_id, army.tile, army.troops):
+    if not _is_free_army_tile(faction_id, army.tile, army.troops, army.heroes):
         return false
     var stored := army.duplicate(true)
     stored.erase("combined_number")
@@ -2375,7 +2394,7 @@ func preview_merge(actor: int, source_id: int, destination_id: int) -> Dictionar
     if used < 0:
         result.reason = "invalid_quantity"
         return result
-    if locations.get(destination.tile, {}).get("guarded", false) or not _can_stop_at(destination.tile, troops):
+    if locations.get(destination.tile, {}).get("guarded", false) or not _can_stop_at(destination.tile, troops, heroes):
         result.reason = "terrain"
         return result
     var number: int = destination.get("combined_number", source.get("combined_number", 0))
@@ -2499,8 +2518,8 @@ func preview_split(actor: int, source_id: int, departing_hero_ids: Array, troop_
         return result
     # Splitting in place is free: both armies stay on the square, equally tired.
     var in_place: bool = destination == source.tile
-    if not _can_stop_at(source.tile, retained_troops) \
-            or not (_can_stop_at(destination, counts) if in_place else _is_free_army_tile(actor, destination, counts)):
+    if not _can_stop_at(source.tile, retained_troops, retained_heroes) \
+            or not (_can_stop_at(destination, counts, departing_heroes) if in_place else _is_free_army_tile(actor, destination, counts, departing_heroes)):
         result.reason = "terrain"
         return result
     if not in_place:
@@ -2658,8 +2677,13 @@ func suggest_split_distribution(actor: int, source_id: int, departing_hero_ids: 
                     allocation[troop] = quantity
                 expanded[key] = allocation
         totals = expanded
-    var retained_has_ground := not Movement.is_ground_passable(terrain, source.tile)
-    var departing_has_ground := not Movement.is_ground_passable(terrain, destination)
+    # A side with a Master of the Wild may stay over water with any troops (#892).
+    var retained_heroes: Array = source.heroes.filter(func(hero: Dictionary) -> bool: return hero.id not in departing_hero_ids)
+    var departing_heroes: Array = source.heroes.filter(func(hero: Dictionary) -> bool: return hero.id in departing_hero_ids)
+    var retained_has_ground := not Movement.is_ground_passable(terrain, source.tile) \
+        and not Movement.crosses(Movement.terrain_relief(retained_heroes))
+    var departing_has_ground := not Movement.is_ground_passable(terrain, destination) \
+        and not Movement.crosses(Movement.terrain_relief(departing_heroes))
     for encoded: Vector3i in totals:
         var used: int = encoded.x
         var mask: int = encoded.y
@@ -2750,11 +2774,15 @@ func _store_army(faction_id: int, army: Dictionary) -> void:
     factions[faction_id].armies[_next_army_id] = army
     _next_army_id += 1
 
-func _can_stop_at(tile: Vector2i, troops: Dictionary) -> bool:
-    return not is_wall(tile) and terrain.has(tile) and (Movement.is_ground_passable(terrain, tile) or Movement.can_fly(troops))
+func _army_holds_air(army: Dictionary) -> bool:
+    return Movement.holds_air(army.troops, army.heroes)
 
-func _is_free_army_tile(faction_id: int, tile: Vector2i, troops: Dictionary) -> bool:
-    return not _hostile_watch(faction_id, tile) and _can_stop_at(tile, troops) and not _is_hostile_settlement(faction_id, tile) \
+func _can_stop_at(tile: Vector2i, troops: Dictionary, heroes: Array) -> bool:
+    return not is_wall(tile) and terrain.has(tile) \
+        and (Movement.is_ground_passable(terrain, tile) or Movement.holds_air(troops, heroes))
+
+func _is_free_army_tile(faction_id: int, tile: Vector2i, troops: Dictionary, heroes := []) -> bool:
+    return not _hostile_watch(faction_id, tile) and _can_stop_at(tile, troops, heroes) and not _is_hostile_settlement(faction_id, tile) \
         and _army_faction_at(tile) == 0 \
         and not locations.get(tile, {}).get("guarded", false)
 
@@ -2947,7 +2975,7 @@ func preview_troops(actor: int, source_id: int, target_id: int, batches: Diction
     var target_used := Movement.leadership_used(target_troops)
     if source_used < 0 or target_used < 0 or HeroLanes.arrange(target, target_troops).is_empty():
         return {"available": false, "reason": "capacity"}
-    if not _can_stop_at(source.tile, source_troops) or not _can_stop_at(target.tile, target_troops):
+    if not _can_stop_at(source.tile, source_troops, source.heroes) or not _can_stop_at(target.tile, target_troops, target.heroes):
         return {"available": false, "reason": "terrain"}
     TroopRoster.remove(source_roster, batches)
     return {"available": true, "reason": "", "source": source_id, "target": target_id,
@@ -3037,7 +3065,7 @@ func exchange_limit(actor: int, from: Variant, to: Variant, troop: String, viewe
     if from is int:
         var rest: Dictionary = source.troops.duplicate()
         rest.erase(troop)
-        if not _can_stop_at(factions[actor].armies[from].tile, rest):
+        if not _can_stop_at(factions[actor].armies[from].tile, rest, factions[actor].armies[from].heroes):
             can_leave = held - 1
     if result.reason == "capacity" and result.max == can_leave:
         result.reason = "terrain"
@@ -3178,7 +3206,7 @@ func preview_lanes(actor: int, first: Variant, second: Variant, after: Array, vi
         for share: Dictionary in change.shares.values():
             for troop: String in share:
                 change.troops[troop] = change.troops.get(troop, 0) + share[troop]
-        if not _can_stop_at(armies[army_id].tile, change.troops):
+        if not _can_stop_at(armies[army_id].tile, change.troops, armies[army_id].heroes):
             return {"available": false, "reason": "terrain"}
         if change.spent != armies[army_id].movement_spent:
             var before := Movement.army_remaining(armies[army_id])
@@ -3314,7 +3342,7 @@ func preview_garrison_transfer(actor: int, army_id: int, gate: Vector2i, to_army
     if army_used < 0 or city_used < 0 or HeroLanes.arrange(army, army_troops).is_empty() \
             or city_used > maxi(city.garrison_capacity, Movement.leadership_used(city.garrison)):
         return {"available": false, "reason": "capacity"}
-    if not _can_stop_at(gate, army_troops):
+    if not _can_stop_at(gate, army_troops, []):
         return {"available": false, "reason": "terrain"}
     TroopRoster.remove(source_roster, batches)
     for troop: String in batches:
@@ -4014,7 +4042,7 @@ func disband_troops(acting_player: int, troop: String, quantity: int, hero_id :=
     if not Movement.is_ground_passable(terrain, army.tile):
         var reduced := troops.duplicate()
         _remove_troops(reduced, troop, quantity)
-        if not Movement.can_fly(reduced):
+        if not Movement.holds_air(reduced, army.heroes):
             return false
     var roster := army_origins(army)
     TroopRoster.remove(roster, TroopRoster.select_counts(roster, {troop: quantity}))
@@ -4178,16 +4206,15 @@ func visit_improvement(acting_player: int, hero_id: int) -> bool:
     var visit := improvement_visit(acting_player)
     if visit.is_empty() or not visit.heroes.any(func(hero: Dictionary) -> bool: return hero.id == hero_id):
         return false
-    var tile: Vector2i = selected_army(player).tile
-    var improvement: Dictionary = locations[tile].improvement
-    var hero := _selected_hero(acting_player, hero_id)
-    var visited: Dictionary = hero.get_or_add("visited_improvements", {})
-    visited[tile] = true
-    if improvement.attribute == "experience":
-        Heroes.add_experience(hero, improvement.bonus, match_seed)
-    else:
-        hero[improvement.attribute] = hero.get(improvement.attribute, 0) + improvement.bonus
+    _improve_hero(_selected_hero(acting_player, hero_id), selected_army(player).tile)
     _update_scouting(player)
+    return true
+
+## For heroes who did not arrive by a move, such as one who joined an army that already stands there.
+func visit_with_all(acting_player: int) -> bool:
+    if improvement_visit(acting_player).get("heroes", []).is_empty():
+        return false
+    _use_improvement(player, selected_army(player))
     return true
 
 ## Explains a non-chest, non-artifact site under the selected army so stepping on it never feels
@@ -4515,6 +4542,8 @@ func _observe_landmarks(memory: Dictionary, visible: Dictionary) -> void:
                 kind = Landmark.CHEST
             elif site.has("gold"):
                 kind = Landmark.GOLD
+            elif site.has("tome"):
+                kind = Landmark.TOME
             var observation := {
                 "kind": kind,
                 "guarded": site.get("guarded", false),
@@ -4625,7 +4654,9 @@ func has_fragment(faction_id: int, tile: Vector2i) -> bool:
 func _explore_arrival(faction_id: int, army: Dictionary) -> void:
     _discover_fragment(faction_id, army)
     _collect_gold(faction_id, army.tile)
-    if artifact_bags.has(army.tile) and _can_stop_at(army.tile, army.troops):
+    _read_tome(faction_id, army)
+    _use_improvement(faction_id, army)
+    if artifact_bags.has(army.tile) and _can_stop_at(army.tile, army.troops, army.heroes):
         var recipient := Artifacts.first_hero(army.heroes)
         _take_loot(faction_id, army, recipient, false)
 
@@ -4635,7 +4666,7 @@ func collect_loot(actor: int) -> bool:
     if actor != player or campaign_outcome != CampaignOutcome.ONGOING:
         return false
     var army := selected_army(actor)
-    if army.is_empty() or not artifact_bags.has(army.tile) or not _can_stop_at(army.tile, army.troops):
+    if army.is_empty() or not artifact_bags.has(army.tile) or not _can_stop_at(army.tile, army.troops, army.heroes):
         return false
     _take_loot(actor, army, Artifacts.first_hero(army.heroes), true)
     return true
@@ -4689,6 +4720,49 @@ func take_gold_found(acting_player: int) -> int:
     var found := _gold_found
     _gold_found = {}
     return found.gold if acting_player == player and found.get("faction") == acting_player else 0
+
+## An Ancient Tome teaches every hero of the army that finds it, and is gone (#892).
+func _read_tome(faction_id: int, army: Dictionary) -> void:
+    var site: Dictionary = locations.get(army.tile, {})
+    if not site.has("tome") or Guardians.locked(locations, site):
+        return
+    for hero: Dictionary in army.heroes:
+        Heroes.add_experience(hero, site.tome, match_seed)
+    _note_gain(faction_id, site.name, "+%d XP" % site.tome, "tome", army.heroes)
+    locations.erase(army.tile)
+
+## A place that improves heroes helps every hero of the army who has not been there, without a question (#892).
+func _use_improvement(faction_id: int, army: Dictionary) -> void:
+    var site: Dictionary = locations.get(army.tile, {})
+    if not site.has("improvement") or Guardians.locked(locations, site):
+        return
+    var improved: Array = army.heroes.filter(func(hero: Dictionary) -> bool:
+        return not hero.get("visited_improvements", {}).has(army.tile))
+    if improved.is_empty():
+        return
+    for hero: Dictionary in improved:
+        _improve_hero(hero, army.tile)
+    _update_scouting(faction_id)
+    _note_gain(faction_id, site.name, site.improvement.description,
+        str(site.improvement.get("picture", site.improvement.attribute)), improved)
+
+func _improve_hero(hero: Dictionary, tile: Vector2i) -> void:
+    var improvement: Dictionary = locations[tile].improvement
+    hero.get_or_add("visited_improvements", {})[tile] = true
+    if improvement.attribute == "experience":
+        Heroes.add_experience(hero, improvement.bonus, match_seed)
+    else:
+        hero[improvement.attribute] = hero.get(improvement.attribute, 0) + improvement.bonus
+
+func _note_gain(faction_id: int, place: String, description: String, picture: String, heroes: Array) -> void:
+    _site_gains.append({"faction": faction_id, "name": place, "description": description, "picture": picture,
+        "heroes": heroes.map(func(hero: Dictionary) -> int: return hero.id)})
+
+## What the acting player's heroes have just gained from places, told once.
+func take_site_gains(acting_player: int) -> Array:
+    var found := _site_gains.filter(func(gain: Dictionary) -> bool: return gain.faction == acting_player)
+    _site_gains = []
+    return found if acting_player == player else []
 
 func _is_location_stop(faction_id: int, tile: Vector2i) -> bool:
     if _towers.has(tile) or footprint_cells.has(tile) or (buried_relic_recovered and tile == burial_tile):

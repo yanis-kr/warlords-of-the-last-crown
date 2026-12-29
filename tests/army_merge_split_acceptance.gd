@@ -136,7 +136,7 @@ static func run(check: Callable) -> void:
 	source.troops = {"spearmen": 12}
 	source.troop_origins = Roster.from_counts(source.troops, "Human")
 	source.heroes[1].level = 4
-	source.heroes[1].experience = 1200
+	source.heroes[1].experience = 600
 	source.heroes[1].equipment = {"weapon": Artifacts.SWORD}
 	source.heroes[1].backpack = [Artifacts.RING]
 	var departing_hero_before: Dictionary = source.heroes[1].duplicate(true)

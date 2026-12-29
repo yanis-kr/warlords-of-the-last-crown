@@ -507,6 +507,21 @@
       "anchor": "center"
     },
     {
+      "path": "objects/ancient_tome.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "source": "tools/raven_crown/build_ancient_tome.py",
+      "method": "Book and stone drawn in code at 1024 px with Pillow; Lanczos resize to a centered 118 px safe area.",
+      "usage": "Open book on a low stone (Ancient Tome on the map, #892).",
+      "prompt_summary": "No prompt: drawn shapes only.",
+      "reference": "Original design, no source image.",
+      "license": "Project-original artwork.",
+      "anchor": "center"
+    },
+    {
       "path": "objects/watchtower_mountain.png",
       "size": [
         128,

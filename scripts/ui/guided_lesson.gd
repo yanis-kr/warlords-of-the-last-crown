@@ -113,8 +113,7 @@ static func _question(ui, id: String) -> Dictionary:
             ["TakeGold", "A chest gives gold or experience. Take the gold: it helps to pay for a building."],
             ["PickUp0", "The same hero must carry every Crown Relic. Worn or in the backpack, both count." if id == "ring"
                 else "A hero wears an artifact at once. The Sword makes the whole army stronger."],
-            ["LevelOption0", "Choose what your hero becomes better at, for good."],
-            ["VisitWith0", "Each hero can learn here once. Visit the place."]]:
+            ["LevelOption0", "Choose what your hero becomes better at, for good."]]:
         var button := _named(choices, entry[0])
         if button != null:
             return _tap(button, entry[1])
