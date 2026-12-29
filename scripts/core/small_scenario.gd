@@ -20,6 +20,9 @@ const IMPROVEMENTS := {
     "Fountain of Endurance": Vector2i(22, 15), "Ranger's Lodge": Vector2i(30, 7),
     "Raven Shrine": Vector2i(12, 13),
 }
+## More chests and Ancient Tomes for each kingdom, placed in one half or region and mirrored (#892).
+const TREASURES := {"chests": 4, "tomes": 4}
+const GOLD_REGION := Vector2i(40, 19)
 const GUARDED_RELICS := {Vector2i(10, 17): Artifacts.SWORD, Vector2i(29, 22): Artifacts.RING}
 const EARLY_HAMLET_GARRISONS := [
     {"spearmen": 20}, {"spearmen": 18, "archers": 1},
@@ -59,6 +62,9 @@ static func _north_terrain(tile: Vector2i) -> int:
     if Rect2i(32, 0, 7, 3).has_point(tile):
         return Terrain.SNOW
     return Terrain.GRASSLAND
+
+static func gold_copies(tile: Vector2i) -> Array[Vector2i]:
+    return [tile, _opposite(tile)]
 
 static func _opposite(tile: Vector2i) -> Vector2i:
     return MAP_SIZE - Vector2i.ONE - tile

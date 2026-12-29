@@ -17,11 +17,17 @@ const BURIED_RELIC := Artifacts.HELM
 const FRAGMENT_COUNT := 4
 const GUARDED_RELICS := {Vector2i(8, 10): Artifacts.SWORD, Vector2i(15, 13): Artifacts.RING}
 const FRAGMENT_SITES := [Vector2i(10, 5), Vector2i(13, 18), Vector2i(16, 10), Vector2i(7, 13)]
+## More chests and Ancient Tomes for each kingdom, placed in one half or region and mirrored (#892).
+const TREASURES := {"chests": 1, "tomes": 3}
+const GOLD_REGION := Vector2i(24, 11)
 const CHEST_REWARDS := {
     "Small": {"gold": 150, "experience": 100},
     "Medium": {"gold": 250, "experience": 200},
     "Large": {"gold": 350, "experience": 300},
 }
+
+static func gold_copies(tile: Vector2i) -> Array[Vector2i]:
+    return [tile, MAP_SIZE - Vector2i.ONE - tile]
 
 static func create_map(_seed: int) -> Dictionary:
     return {"terrain": create_terrain(), "locations": create_locations(), "factions": create_factions(),

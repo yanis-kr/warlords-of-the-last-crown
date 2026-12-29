@@ -30,10 +30,10 @@ static func _settle(tree: SceneTree) -> void:
 static func _milestone(check: Callable) -> void:
     var hero := Heroes.create(1, "Warlord", "Aldric")
     hero.level = 4
-    hero.experience = 860
-    check.call(HeroPresentation.next_milestone(hero) == "140 XP to Captain · +15% leadership", "the next rank says what is missing")
-    hero.experience = 1000
-    check.call(HeroPresentation.next_milestone(hero) == "Captain at level 5 · +15% leadership", "with the experience there, only the level is missing")
+    hero.experience = 560
+    check.call(HeroPresentation.next_milestone(hero) == "140 XP to Captain · +15% leadership and +10% troop attack", "the next rank says what is missing")
+    hero.experience = 700
+    check.call(HeroPresentation.next_milestone(hero) == "Captain at level 5 · +15% leadership and +10% troop attack", "with the experience there, only the level is missing")
     hero.level = 20
     check.call(HeroPresentation.next_milestone(hero) == "", "after the last rank there is none")
 

@@ -104,8 +104,7 @@ static func _question(ui) -> Dictionary:
     for entry: Array in [["EndTurnConfirm", "The game reminds you of what is left to do today. End the turn anyway."],
             ["TakeGold", "A chest gives gold or experience. Take the gold: it helps to pay for a building."],
             ["PickUp0", "A hero wears an artifact at once. The Sword makes the whole army stronger."],
-            ["LevelOption0", "Choose what your hero becomes better at, for good."],
-            ["VisitWith0", "Each hero can learn here once. Visit the place."]]:
+            ["LevelOption0", "Choose what your hero becomes better at, for good."]]:
         var button := _named(choices, entry[0])
         if button != null:
             return _tap(button, entry[1])

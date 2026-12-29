@@ -33,6 +33,7 @@ All numerical balancing parameters must be configurable. Established gameplay de
 | v0.8 | Owner-approved unified hero, army and settlement management, explicit meetings and multi-hero splits, authoritative military strength, safe leadership artifact operations, navigation and opportunity handling. |
 | v0.9 proposal | Map-first mobile adventure interface, persistent hero focus, contextual management, direct carousel navigation, safe movement and turn flows, retained reports, responsive layouts and complete multi-day browser acceptance. No gameplay expansion. |
 | v0.19 clarification | Owner decision (#888): each hero leads their own troops within their own leadership; troops of one type share the movement of the most tired in a garrison; hero and garrison lanes at the bottom of the city. See sections 6.5, 9.8, 9.9 and 15.2. |
+| v0.22 clarification | Owner decisions (#892): ranks pay earlier and late ranks more, levels need 30% less experience, more treasure chests, Ancient Tomes, and places that improve heroes help the whole army without asking. See sections 10, 24.1, 24.2 and 24.7. |
 | v0.14 clarification | Owner decision (#599): armies of one faction may share a tile. Merge is offered there, and Split is offered to an army with two or more heroes. See section 41.2. |
 
 **Approval state:** This document is a proposal under review. Do not use it as authorization for production implementation until the owner approves and merges the documentation PR. The detailed v0.9 interaction rules, architecture review, backlog reconciliation and post-approval migration checklist are in [TAD v0.9: Adventure Interface and Player Experience](tad-v09-adventure-interface.md).
@@ -194,7 +195,8 @@ The original hot-seat acceptance fixture uses these settings:
 - Three ultimate artifacts.
 - Six lesser artifacts.
 - Four treasure map discovery locations.
-- Eight treasure chests.
+- Ten treasure chests.
+- Six Ancient Tomes (section 24.7).
 - Four permanent hero improvement locations.
 - Approximately twelve stationary neutral armies.
 - One Eagle Nest.
@@ -269,7 +271,7 @@ The following guarded-object counts are provisional playtest targets, not mandat
 
 | Object | Extra Small count | Proposed guarded |
 |---|---:|---:|
-| Chests | 8 | 5 |
+| Chests | 10 | 5 |
 | Obelisks / fragment discovery sites | 4 | 2 |
 | Lesser artifacts | 6 | 3 |
 | Visible Crown Relics | 2 | 2 |
@@ -277,7 +279,8 @@ The following guarded-object counts are provisional playtest targets, not mandat
 | Permanent improvement sites | 4 | 2 |
 | Eagle Nest | 1 | 1 |
 | Dragon Lair | 1 | 1 |
-| Total | 27 | 16 |
+| Ancient Tomes | 6 | 0 |
+| Total | 35 | 16 |
 
 One group may guard several nearby objects. Not all stationary groups must guard an object. Include unguarded rewards and low-risk exploration near starting capitals; stronger guardians may protect more valuable objectives farther away. Use the existing combat engine to calibrate strength, travel cost and opportunity cost for equivalent starting positions.
 
@@ -858,18 +861,20 @@ Maximum hero level: 20.
 
 Cumulative XP required for level L:
 
-XP = 50 × L × (L − 1)
+XP = 35 × L × (L − 1)
+
+The factor was 50 until #892 (owner, 2026-12-29). A hero in an older save who has enough experience by the new table chooses at once.
 
 | Level | Required XP |
 |---:|---:|
 | 1 | 0 |
-| 2 | 100 |
-| 3 | 300 |
-| 4 | 600 |
-| 5 | 1,000 |
-| 10 | 4,500 |
-| 15 | 10,500 |
-| 20 | 19,000 |
+| 2 | 70 |
+| 3 | 210 |
+| 4 | 420 |
+| 5 | 700 |
+| 10 | 3,150 |
+| 15 | 7,350 |
+| 20 | 13,300 |
 
 Each level-up presents three distinct randomly generated improvement options.
 
@@ -891,37 +896,43 @@ A level-up that raises the army's movement allowance, by the chosen improvement 
 
 Base personal attack, defense and HP do not automatically increase with levels.
 
+Heroes rarely reach level 15 in an ordinary campaign, so most of what the ranks give comes at levels 5 and 10. The later ranks are rare and strong (owner, 2026-12-29, #892). A hero in an older save has the bonuses of this table for the level already reached. The bonuses of all earned ranks add up.
+
 ## 10.1 Warlord milestones
 
 | Level | Title | Ability |
 |---:|---|---|
 | 1 | Warlord | Starting class |
-| 5 | Captain | +15% leadership |
-| 10 | General | +15% army attack |
-| 15 | Field Marshal | +25% army attack against settlements |
-| 20 | Supreme Commander | +30% additional leadership |
+| 5 | Captain | +15% leadership, +10% army attack |
+| 10 | General | +15% army attack, +25% more against settlements |
+| 15 | Field Marshal | +40% leadership, +20% army attack, +10% army defense |
+| 20 | Supreme Commander | First strike, +30% army attack, +15% army defense, +30% leadership |
+
+First strike: in the first round of every battle the enemy deals no damage, in attack and in defense. When both sides have a Supreme Commander, neither strikes first. Forecasts and the one-word estimate include it; Army Power does not.
 
 ## 10.2 Warden milestones
 
 | Level | Title | Ability |
 |---:|---|---|
 | 1 | Warden | Starting class |
-| 5 | Guardian | +15% army defense |
-| 10 | Sentinel | +15% leadership |
-| 15 | Protector | +30% army defense in settlements |
-| 20 | Grand Guardian | Saves one ordinary troop per five lost in a victorious battle |
+| 5 | Guardian | +15% army defense, +10% leadership |
+| 10 | Sentinel | +30% army defense in settlements, 20% of the troops lost in a victory return |
+| 15 | Protector | +40% leadership, +25% army defense, +10% army attack |
+| 20 | Grand Guardian | Another 30% of the lost troops return, +30% army defense, +15% army attack, +30% leadership |
 
-After a victory, if a Grand Guardian survives in the winning force, count the winning side's ordinary troop losses together in the normal casualty order. Save every fifth casualty. If several Grand Guardians survive, apply the recovery once.
+After a victory, if a Warden of level 10 or higher survives in the winning force, count the winning side's ordinary troop losses together in the normal casualty order. At 20% every fifth casualty returns, at 50% every second. If several such Wardens survive, the best one counts, once.
 
 ## 10.3 Ranger milestones
 
 | Level | Title | Ability |
 |---:|---|---|
 | 1 | Ranger | Starting class |
-| 5 | Pathfinder | No forest movement penalty |
-| 10 | Explorer | +2 scouting and +1 movement |
-| 15 | Trailblazer | No hills, snow or swamp movement penalties |
-| 20 | Master of the Wild | +3 additional movement |
+| 5 | Pathfinder | No forest movement penalty, +1 movement |
+| 10 | Trailblazer | No hills, snow or swamp movement penalties |
+| 15 | Explorer | +5 movement, +2 scouting |
+| 20 | Master of the Wild | The whole army crosses mountains and water, +3 movement, +25% leadership |
+
+An army with a Master of the Wild may step onto, stop on and fight over mountains and water with any troops, at the cost of grassland. Ground guardians cannot attack it there, as with a flying army. Roads keep their lower cost, and city walls and watchtower approaches keep their rules. The Ranger cannot leave the others there: a split, merge, exchange or disbanding that would leave walking troops over water without the Ranger is refused. If the Ranger falls in a fight there, the other heroes are lost like the heroes of a flying army that loses its flyers.
 
 Rangers cannot bypass excavation timing requirements.
 
@@ -978,7 +989,7 @@ Resurrection completes immediately and consumes all remaining movement of the re
 
 A resurrected hero cannot independently move until the next faction turn.
 
-Resurrection on mountains or water requires a valid flying army.
+Resurrection on mountains or water requires a flying army or a Master of the Wild (section 10.3).
 
 ---
 
@@ -2025,7 +2036,7 @@ Artifact bags and fallen hero markers are independent.
 
 Resurrection does not restore lost artifacts.
 
-Artifacts stranded above water or mountains require a valid flying army for recovery.
+Artifacts stranded above water or mountains require a flying army or a Master of the Wild (section 10.3) for recovery.
 
 ---
 
@@ -2073,10 +2084,12 @@ Players choose between gold and experience.
 Proposed Extra Small distribution:
 
 - Four small chests.
-- Three medium chests.
+- Five medium chests.
 - One large chest.
 
-Total potential gold: 1,700.
+Total potential gold: 2,200.
+
+Small has 16 chests, Standard 20 and Large 24, all medium, the same number for each kingdom (owner, 2026-12-29, #892). The chests added then lie off the roads, at least two squares from anything else, and in the same places of every kingdom's part of the map. On the drawn maps, Extra Small and Small, they are the same in every campaign.
 
 The small chest next to each Extra Small capital has no guard and opens for the first hero to arrive. A chest that only tells the player to defeat a distant army is not placed near a starting capital (owner, 2026-12-22).
 
@@ -2094,6 +2107,8 @@ Examples:
 
 Improvement locations help the hero's troops or give experience; none raises the hero's personal attack, defense or HP (owner, 2026-12-22). On Extra Small: Warrior's Academy +5 leadership, Ranger's Lodge +1 scouting, Library +200 XP, Fountain of Endurance +5 percentage points troop defense (it was +5 hero HP; heroes keep HP gained before the change). Small, Standard and Large have the same four places for every kingdom, two near home and two farther out; computer rivals make a detour for one they have scouted (#720). They also have a Raven Shrine near home, +50 XP (#729); Extra Small does not.
 
+Whoever arrives benefits at once, without a question: every hero of the army who has not been there yet (owner, 2026-12-29, #892). A card names the place, the bonus and the heroes. A hero who joins an army that already stands there uses Visit, which also asks nothing.
+
 Each hero can benefit from a particular permanent improvement location only once.
 
 Eligibility uses persistent hero identity.
@@ -2110,6 +2125,7 @@ Death and resurrection do not reset eligibility.
 | Each later capture by the same faction, even undefended (#827) | 25 |
 | Library visit | 200 |
 | Raven Shrine visit | 50 |
+| Ancient Tome, each hero of the army | 200 |
 
 Conquest XP is shared by surviving capturing heroes separately from ordinary combat XP. Entering a friendly settlement grants neither reward.
 
@@ -2178,6 +2194,10 @@ Small has 6, Standard 18 and Large 24 small piles of gold for every kingdom. The
 - Each pile takes the emptiest of twelve squares drawn at random, at least 3 squares from any other site, gate or pile, never on a road. Guards stand at least 4 squares away from those, and never within reach of a road or of the buried relic; the squares around their reach are open ground, so nobody has to fight them to pass. On a very full map one or two of a kingdom's guarded piles may find no such place; their gold then lies open.
 - Computer rivals: Normal and Hard pick up an open pile they have seen within 3 squares on the way to anything else, and go farther only when nothing better is in sight. They set out for a guarded pile only when the estimate is Favorable, and do not walk into the reach of guards at a Risky one, except on the way to the Forge with all relics. Easy takes a pile only by chance.
 - Campaigns saved earlier keep their map without piles.
+
+## 24.7 Ancient Tomes
+
+An Ancient Tome gives experience and nothing else (owner, 2026-12-29, #892). The first army to walk onto it reads it at once: every hero of that army gains 200 XP, and the tome is gone. Tomes are about half as many as the chests: 6 on Extra Small, 8 on Small, 12 on Standard and 12 on Large, the same number for each kingdom. They have no guards and are placed like the chests added with them (section 24.1). Computer rivals on Normal and Hard make for a tome they have scouted, as for a chest.
 
 ---
 
@@ -3396,7 +3416,7 @@ Each daily report shows one short tip, after urgent news, battles and heroes and
 
 ## Roadside Watchtowers (#755)
 
-New campaigns outside the tutorial place towers on spurs off frontier roads. Islands have short causeways, mountain pockets a single opening. Only flying armies can enter across the surrounding barrier. Both variants have the same rules. Older saves retain their original maps and their empty towers.
+New campaigns outside the tutorial place towers on spurs off frontier roads. Islands have short causeways, mountain pockets a single opening. Only flying armies, and armies with a Master of the Wild (section 10.3), can enter across the surrounding barrier. Both variants have the same rules. Older saves retain their original maps and their empty towers.
 
 In a new campaign a neutral guard holds every tower (#775): Spearmen, or Spearmen with 2, 4 or 6 Archers, filling 20 leadership. The seed sets one guard for the whole map, so no seat has an easier tower. A guarded tower is entered only by winning an ordinary battle, which is rewarded like any neutral fight. Surviving guards stay with their losses and never recover; a beaten guard never returns. The guard watches for no kingdom and sends no reports.
 

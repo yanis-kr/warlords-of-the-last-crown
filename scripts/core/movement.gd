@@ -103,7 +103,18 @@ static func terrain_relief(heroes: Array) -> int:
             relief |= 1 << Terrain.FOREST
         if Heroes.milestone_bonus(hero, "rough_travel") > 0:
             relief |= (1 << Terrain.HILLS) | (1 << Terrain.SWAMP) | (1 << Terrain.SNOW)
+        if Heroes.milestone_bonus(hero, "wind_travel") > 0:
+            relief |= (1 << Terrain.MOUNTAINS) | (1 << Terrain.WATER)
     return relief
+
+## A Master of the Wild takes any army over mountains and water (#892). Roads stay cheap and towers keep their approach,
+## unlike for an army that flies.
+static func crosses(relief: int) -> bool:
+    return relief & (1 << Terrain.WATER) != 0
+
+## Whether these heroes and troops can stand over water or mountains.
+static func holds_air(troops: Dictionary, heroes: Array) -> bool:
+    return can_fly(troops) or crosses(terrain_relief(heroes))
 
 static func army_step_cost(terrain: Dictionary, from: Vector2i, to: Vector2i, army: Dictionary,
         access := {}) -> int:
@@ -131,11 +142,11 @@ static func step_cost(terrain: Dictionary, from: Vector2i, to: Vector2i, flies :
             or (gates.has(to) and not is_gate_approach(-offset, gates[to])):
         return 0
     var cost: int = GROUND_COSTS[kind]
-    if flies or (cost > UNITS_PER_POINT and relief & (1 << kind)):
+    if flies or ((cost == 0 or cost > UNITS_PER_POINT) and relief & (1 << kind)):
         cost = UNITS_PER_POINT
     if offset.x == 0 or offset.y == 0:
         return cost
-    if not flies and not gates.has(from) and not gates.has(to) \
+    if not flies and not crosses(relief) and not gates.has(from) and not gates.has(to) \
             and _impassable(terrain, from + Vector2i(offset.x, 0), access) \
             and _impassable(terrain, from + Vector2i(0, offset.y), access):
         return 0

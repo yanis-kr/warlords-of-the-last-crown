@@ -25,7 +25,7 @@ static func run(check: Callable) -> void:
     var siege := game.attack_settlement(1, Map.HAMLET)
     var cavalry: Dictionary = warlord.get("troop_origins", {}).get("cavalry", {})
     check.call(siege.get("captured", false) and not warlord.troops.has("spearmen")
-        and not warlord.troops.has("archers") and cavalry.get("Human", 0) < 18
+        and not warlord.troops.has("archers") and cavalry.get("Human", 0) < 21
         and cavalry.size() == 1 and cavalry.Human > 0,
         "Roadwatch consumes infantry first and reduces the shared cavalry stack")
 
@@ -47,9 +47,10 @@ static func run(check: Callable) -> void:
     check.call(game.day == 2 and game.factions[1].gold > gold
         and ranger.heroes[0].class == "Ranger" and Game.Movement.can_fly(ranger.troops),
         "the new turn grants income and a separate flying Ranger army")
+    var saw: int = ranger.heroes[0].scouting
     check.call(game.move_hero(1, Map.EXPERIENCE) and game.claim_chest(1, Game.ChestReward.EXPERIENCE, hero_id)
         and game.move_hero(1, Map.GOLD) and game.claim_chest(1, Game.ChestReward.GOLD)
-        and game.move_hero(1, Map.LODGE) and game.visit_improvement(1, hero_id),
+        and game.move_hero(1, Map.LODGE) and ranger.heroes[0].scouting == saw + 1,
         "the Ranger claims both chest reward types and improves scouting at the lodge")
     for tile: Vector2i in Map.FRAGMENT_SITES:
         check.call(game.move_hero(1, tile) and game.has_fragment(1, tile), "the Ranger discovers an Obelisk")
