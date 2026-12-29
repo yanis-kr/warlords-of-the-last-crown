@@ -265,7 +265,7 @@ The card of the Guided Tutorial stays usable below a blocking window.
 
 ### 9.5 The menu (#688)
 
-The menu is a blocking window. It opens at the upper left, by its button, in the Raven Crown style, with a fixed header and Close. A tap outside closes it. Every command can be reached and pressed, the last one included, and a drag that begins on a command scrolls and presses nothing.
+The menu is a blocking window. It opens at the upper left, by its button, in the Raven Crown style, with a fixed header and Resume, which closes it. A tap outside closes it. Every command can be reached and pressed, the last one included, and a drag that begins on a command scrolls and presses nothing.
 
 On a phone it is nearly as wide as the screen and as tall as its content or the visible height allows. On iPad and desktop it is a panel of about 360 points under the button.
 

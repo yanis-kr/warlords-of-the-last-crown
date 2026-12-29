@@ -409,16 +409,22 @@ static func _campaign_commands(main, check: Callable, tree: SceneTree) -> void:
     dialog.cancel_button.pressed.emit()
     check.call(main.board.is_visible_in_tree() and not menu.visible, "Cancel stays in the campaign")
 
-    # A save that does not work never leads out of the campaign.
-    main._show_save_result("Could not save the campaign.", main._open_main_menu)
-    check.call(dialog.visible and dialog.confirm_button.text == "Try Again" and not menu.visible, "a failed save is told and does not leave")
-    dialog.cancel_button.pressed.emit()
+    # A save that does not work is told and never leads out of the campaign, also when nothing was unsaved: an autosave
+    # can be confirmed while the slot question is open.
+    main._mark_progress()
+    main.campaign_path = "user://no-such-folder/campaign.save"
+    for then: Callable in [Callable(), main._open_main_menu]:
+        main._save_campaign(false, func(message: String) -> void: main._show_save_result(message, then))
+        dialog.choices.get_node("SaveSlot1").pressed.emit()
+        check.call(dialog.visible and dialog.confirm_button.text == "Try Again" and not menu.visible, "a failed save is told and does not leave")
+        dialog.cancel_button.pressed.emit()
+    main.campaign_path = path
     # The browser takes a moment to store a save.
     main.saving_campaign = true
     main._show_save_result("Saving campaign…")
     check.call(dialog.visible and dialog.buttons().is_empty(), "the game waits while the browser stores a save")
     main.saving_campaign = false
-    main._mark_progress()
+    main._note_saved(main._progress_mark())
     main._show_save_result("Campaign saved on this device.")
     check.call(not dialog.visible and main.move_hint.text == "Campaign saved on this device.", "and says on the map when it is done")
 
@@ -438,6 +444,21 @@ static func _campaign_commands(main, check: Callable, tree: SceneTree) -> void:
     main.autosave_warning = "Autosave failed. Please save manually."
     await _open(main, tree)
     check.call(main.save_warning.is_visible_in_tree() and main.save_warning.text == main.autosave_warning, "a failed autosave is told beside Save")
+    # A route on the map has a hint of its own, which must not hide that the save worked.
+    var army: Dictionary = main.state.selected_army(main.state.player)
+    for step: Vector2i in [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP, Vector2i.DOWN]:
+        main._on_tile_pressed(army.tile + step * 2)
+        if main.follow_button.visible:
+            break
+    check.call(main.follow_button.visible and main.move_hint.text != main.SAVED_MESSAGE, "a route is shown")
+    await _open(main, tree)
+    _command(main, "SaveCampaign").pressed.emit()
+    dialog.choices.get_node("SaveSlot1").pressed.emit()
+    if dialog.visible:
+        dialog.confirm_button.pressed.emit()  # the slot is in use
+    check.call(FileAccess.file_exists(path) and main.move_hint.text == main.SAVED_MESSAGE, "a save is confirmed over a route")
+    await _open(main, tree)
+    check.call(not main.save_warning.visible, "a good save answers the autosave warning")
     main.command_frame.hide()
     for slot in [path, main.CampaignSlots.auto_path(path)]:
         DirAccess.remove_absolute(slot)
@@ -462,6 +483,16 @@ static func _lesson(main, check: Callable, tree: SceneTree) -> void:
     check.call(main.start_menu.page == "settings" and not main._guided_target_rect().has_area(), "the lesson points at nothing on Settings")
     await _back(main, tree)
     check.call(main.guided != null and main.board.is_visible_in_tree() and not main.start_menu.visible, "and Back leads to the lesson")
+    # The last step ends the campaign of the lesson, but its card still waits for Finish.
+    var outcome: int = main.state.campaign_outcome
+    main.state.campaign_outcome = GameState.CampaignOutcome.STEEL
+    for id: String in ["Settings", "GameGuide"]:
+        await _open(main, tree)
+        _command(main, id).pressed.emit()
+        await _back(main, tree)
+        check.call(main.board.is_visible_in_tree() and not main.start_menu.visible and not main.reward_panel.visible,
+            "Back from %s leads to a finished lesson" % id)
+    main.state.campaign_outcome = outcome
     await _open(main, tree)
     await _tap(tree, main.guided_bar.exit_button.get_global_rect().get_center())
     await _frames(tree)

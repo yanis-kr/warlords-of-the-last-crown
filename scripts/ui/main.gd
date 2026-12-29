@@ -270,6 +270,8 @@ var start_menu: StartMenu
 var confirm_dialog: ConfirmDialog
 var write_revision := 0  # browser confirmations can arrive after a new campaign starts
 var autosave_warning := ""
+const SAVED_MESSAGE := "Campaign saved on this device."
+var save_worked := false  # the last save the player asked for; unsaved progress alone does not tell (#893)
 var saved_progress := 0  # that campaign as last saved, resumed or started
 var unconfirmed_slots := {}  # path to pending or failed browser write revision
 var opening_rival_turn := false  # the computer has the first turn and the player has not acted yet
@@ -4547,11 +4549,9 @@ func _open_new_campaign_setup() -> void:
 
 ## Back on a screen that was opened over a campaign returns to that campaign, untouched.
 func _return_from_setup() -> void:
-    if state.campaign_outcome != GameState.CampaignOutcome.ONGOING:
-        _show_finished_campaign()
-    else:
-        _hide_start_menu()
-        _close_reward()
+    _hide_start_menu()
+    _close_reward()
+    _show_finished_campaign()  # shows nothing while the campaign goes on, nor over a lesson
 
 func _request_chosen_campaign(choices: CampaignChoices) -> void:
     _protect_autosave(tr("Start a New Campaign?"), tr("Start Campaign"), tr("Start Without Keeping It"),
@@ -4804,6 +4804,7 @@ func _save_campaign(awaiting_handoff: bool, show_feedback: Callable) -> void:
         return
     if saving_campaign:
         return
+    save_worked = false
     var browser: JavaScriptObject
     if OS.has_feature("web"):
         browser = JavaScriptBridge.get_interface("window")
@@ -4815,14 +4816,15 @@ func _save_campaign(awaiting_handoff: bool, show_feedback: Callable) -> void:
         _write_campaign(awaiting_handoff, show_feedback, browser, path)), tr("Back"))
 
 func _write_campaign(awaiting_handoff: bool, show_feedback: Callable, browser: JavaScriptObject, path: String) -> void:
+    save_worked = false
     if CampaignSlots.write(state, awaiting_handoff, path) != OK:
         show_feedback.call("Could not save the campaign.")
         return
     write_revision += 1
     var written := _progress_mark()
     if browser == null:
-        saved_progress = written
-        show_feedback.call("Campaign saved on this device.")
+        _note_saved(written)
+        show_feedback.call(SAVED_MESSAGE)
         return
     unconfirmed_slots[path] = write_revision
     saving_campaign = true
@@ -4830,8 +4832,13 @@ func _write_campaign(awaiting_handoff: bool, show_feedback: Callable, browser: J
     var stored: bool = await _browser_stored(path, browser)
     saving_campaign = false
     if stored:
-        saved_progress = written
-    show_feedback.call("Campaign saved on this device." if stored else "Could not confirm the browser save.")
+        _note_saved(written)
+    show_feedback.call(SAVED_MESSAGE if stored else "Could not confirm the browser save.")
+
+func _note_saved(progress: int) -> void:
+    save_worked = true
+    saved_progress = progress
+    autosave_warning = ""  # the player has done what it asks for
 
 ## Whether the browser itself has the file, not only the game's memory.
 func _browser_stored(path: String, browser: JavaScriptObject) -> bool:
@@ -4900,13 +4907,16 @@ func _show_save_result(message: String, then := Callable()) -> void:
         return
     if confirm_dialog.visible:
         confirm_dialog.done()
-    if _has_unsaved_progress():
+    if not save_worked:
         confirm_dialog.ask(tr("Not Saved"), message, tr("Try Again"), tr("Back"),
             _save_campaign.bind(false, func(again: String) -> void: _show_save_result(again, then)), true)
     elif then.is_valid():
         then.call()
     else:
         _refresh(message)
+        move_hint.text = message  # also where a route or an offer has a hint of its own
+        _sync_adventure_message()
+        _sync_web_semantics()
 
 func _save_at_handoff() -> void:
     _save_campaign(read_turn != state.turn_scope(), _show_handoff_save_feedback)
@@ -6592,7 +6602,8 @@ func _sync_web_semantics() -> void:
         window.set("wotlcOpenAdvancedSetup", semantic_advanced_callback)
     var entries := _semantic_entries()
     var route_status := ""
-    if follow_button.is_visible_in_tree() or (move_hint.is_visible_in_tree() and not board.forecasts.is_empty()):
+    if follow_button.is_visible_in_tree() or (move_hint.is_visible_in_tree() \
+            and (not board.forecasts.is_empty() or move_hint.text == SAVED_MESSAGE)):
         route_status = move_hint.text
     if attack_confirmation.is_visible_in_tree():
         route_status = attack_confirmation.visible_text()
