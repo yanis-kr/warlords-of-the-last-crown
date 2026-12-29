@@ -69,6 +69,7 @@ Local planning items only; ordering follows dependencies, not a commitment to de
 - **Acceptance criteria:** Both controls lead to the first playable turn without adding rules; text matches [presentation](PRESENTATION.md#new-campaign-introduction).
 - **Dependencies:** Items 1 and 4; campaign configuration and playable campaign flow.
 - **Deferred:** Voice, music and animation.
+- **Follow-up:** Six story paintings with captions replace the text ([#898](https://github.com/yanis-kr/warlords-of-the-last-crown/issues/898)).
 
 ### 7. Implement military victory presentation
 

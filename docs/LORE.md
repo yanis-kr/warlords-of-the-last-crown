@@ -4,11 +4,11 @@ This is the authoritative source for the mythology of **Warlords of the Last Cro
 
 ## The legend
 
-Long ago, the First King united the rival kingdoms through the power of a magical Crown.
+Long ago, the First King united the rival kingdoms through the power of a magical Crown. Their realm was the First Kingdom.
 
-After his death, the kingdom fell into war. To prevent the Crown from falling into the wrong hands, its guardians divided its power among legendary relics and scattered them across the land.
+After his death, the kingdom fell into war. To prevent the Crown from falling into the wrong hands, its guardians broke it at the Ancient Forge, sealed its power in legendary relics and scattered them across the land.
 
-Centuries later, rival warlords rise again. Whoever reunites the relics will awaken the Crown and command the ancient powers of the kingdom — powers no mortal army can withstand.
+Centuries later, rival warlords rise again. It is said that one of them will uncover the relics and reforge the Crown. Whoever does will command the ancient powers of the First Kingdom — powers no mortal army can withstand.
 
 Conquer your rivals or reclaim the Crown.
 
@@ -16,12 +16,31 @@ The fate of the kingdom is yours to decide.
 
 ## The Last Crown
 
-The Last Crown does not physically exist at the beginning of a campaign. Its power is distributed among legendary artifacts collectively known as the **Crown Relics**. The buried relic lies at the **Ancient Forge**, which is uncovered when the relic is excavated. A hero who brings the full set to the forge can restore the Last Crown. As the relics resonate, ancient monuments and fortresses stir across the land, and forgotten guardians recognize a new sovereign. The remaining kingdoms yield, and the war ends immediately.
+The Last Crown does not physically exist at the beginning of a campaign. The guardians broke it at the **Ancient Forge**, and its power is distributed among legendary artifacts collectively known as the **Crown Relics**. While it is broken, people call it the **Lost Crown**. Reforged, it is the **Last Crown**.
+
+One relic was buried at the forge itself, which is uncovered when the relic is excavated. A hero who brings the full set to the forge can reforge the Crown. In the smallest realm, Extra Small, the relics answer one another wherever their bearers stand, and no forge is needed.
+
+The Crown is a plain golden band with five tapered points and no gems. Once reforged, it carries glowing golden seams where the pieces were joined. As the relics resonate, ancient monuments and fortresses stir across the land, and forgotten guardians recognize a new sovereign. The remaining kingdoms yield, and the war ends immediately.
 
 See the [Victory of the Crown rules](TAD.md#22-victory-of-the-crown-ultimate-artifact-victory) for the forging action and its conditions.
 
+## The story in six scenes
+
+The illustrated introduction ([#898](https://github.com/yanis-kr/warlords-of-the-last-crown/issues/898)) tells the legend in this order. The captions are in [PRESENTATION.md](PRESENTATION.md#illustrated-introduction-planned).
+
+1. **The First Kingdom.** The First King unites the rival kingdoms under one Crown.
+2. **The fall.** He dies, the lords fight over the Crown, and the First Kingdom burns.
+3. **The breaking of the Crown.** The guardians break it at the Ancient Forge and scatter its power in relics.
+4. **The first relic.** Centuries later, a lone wanderer uncovers the Sword of Dominion in a ruin.
+5. **The war for the relics.** The wanderer, now a warlord, fights through rival armies to reach the others.
+6. **The Crown reforged.** The prophecy: a new ruler remakes the Crown and unites the land.
+
+Scene 6 is a promise, not an event. The campaign decides whether it comes true, and for whom. The future ruler has no name, face or homeland, because it may be any player.
+
 ## World principles
 
+- The realm that fell is always called the **First Kingdom**, not an empire.
+- The raven was the emblem of the First King. Many still carry it.
 - Rival human kingdoms are distinguished by the colors of their banners.
 - Neutral settlements are independent communities that survived the collapse of the First Kingdom.
 - Lesser artifacts are remnants of ancient magical craftsmanship.
@@ -49,6 +68,6 @@ The [TAD map configurations](TAD.md#4-map-configurations) specify the scenario c
 ## Victory terminology
 
 - **Victory of Steel:** military victory by eliminating all rival factions.
-- **Victory of the Crown:** victory by forging the Last Crown at the Ancient Forge with all required Crown Relics on one hero.
+- **Victory of the Crown:** victory by reforging the Last Crown from all required Crown Relics. One hero must carry them to the Ancient Forge. In Extra Small, the kingdom's heroes may hold them between them and forge anywhere.
 
-Both paths are equally legitimate. Their future implementation remains subject to the TAD.
+Both paths are equally legitimate. The TAD governs their rules.
