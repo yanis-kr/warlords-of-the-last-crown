@@ -48,6 +48,7 @@ const AiDifficulty = FactionSetup.AiDifficulty
 
 const ARMY_HERO_LIMIT := 3
 const ReportProjection = preload("res://scripts/core/report_projection.gd")
+const Rumors = preload("res://scripts/core/rumors.gd")
 const REPORT_HISTORY_LIMIT := 32
 const REPORT_HISTORY_BYTES := 128 * 1024
 const FRAGMENT_XP := 100
@@ -104,6 +105,8 @@ var _daily_receipt := {}
 var _towers := {}
 var _sightings := {}
 var _falls := {}
+## Player -> the public totals of every kingdom when that player last ended a turn (#899).
+var _known_kingdoms := {}
 ## Extra Small: the kingdoms forging the Crown -> the day they began (#789).
 var _forging := {}
 var _report_history: Dictionary = {}
@@ -152,6 +155,7 @@ func snapshot() -> Dictionary:
     data.towers = _towers
     data.sightings = _sightings
     data.falls = _falls
+    data.known_kingdoms = _known_kingdoms
     data.forging = _forging
     data.report_history = _report_history
     data.next_report_id = _next_report_id
@@ -274,7 +278,8 @@ func restore_snapshot(data: Dictionary, migrate_army_numbers := true, migrate_fo
     if data.factions.size() != rules.FACTION_COUNT or not data.factions.has(data.player) \
             or not data.factions.has(data._first_player):
         return false
-    if not _valid_falls(data) or not _valid_forging(data) or not Watch.valid(data):
+    if not _valid_falls(data) or not _valid_forging(data) or not Watch.valid(data) \
+            or not Rumors.valid(data):
         return false
     for audience: Variant in history:
         if not audience is int or not data.factions.has(audience) or not history[audience] is Array \
@@ -349,6 +354,7 @@ func restore_snapshot(data: Dictionary, migrate_army_numbers := true, migrate_fo
     _wall_access[Movement.TOWER_APPROACH] = Watch.approaches(_towers)
     _sightings = restored.get("sightings", {})
     _falls = restored.get("falls", {})
+    _known_kingdoms = restored.get("known_kingdoms", {})
     _forging = restored.get("forging", {})
     _record_falls(0, true)
     if scenario_id == EXTRA_SMALL:
@@ -523,6 +529,13 @@ func eliminations(viewer: int, awaiting_handoff: bool, pending_only := false) ->
             events.append({"faction": seat, "day": event.day, "victor": event.victor})
     return events
 
+## What changed in the other kingdoms since `viewer` ended their last turn. Ask when their turn begins: later answers
+## include what the viewer did themselves.
+func rumors(viewer: int, awaiting_handoff: bool) -> Array:
+    if awaiting_handoff or viewer != player or not _known_kingdoms.has(viewer):
+        return []
+    return Rumors.changes(viewer, _known_kingdoms[viewer], kingdom_status(viewer, false))
+
 func acknowledge_elimination(viewer: int, faction: int) -> void:
     if factions.has(viewer) and _falls.has(faction) and viewer not in _falls[faction].seen:
         _falls[faction].seen.append(viewer)
@@ -681,6 +694,8 @@ func end_turn(acting_player: int) -> bool:
     if not _can_act(acting_player):
         return false
 
+    if not is_computer_turn():
+        _known_kingdoms[player] = Rumors.observe(kingdom_status(player, false))
     last_interceptions = []
     _daily_receipt = {}
     _gold_found = {}
@@ -929,6 +944,7 @@ func reset(first_player: int, next_scenario := "", seats: Array = []) -> bool:
     _towers = watches
     _wall_access[Movement.TOWER_APPROACH] = Watch.approaches(_towers)
     _falls = {}
+    _known_kingdoms = {}
     _forging = {}
     _report_history = {}
     _next_report_id = 1

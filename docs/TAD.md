@@ -3404,7 +3404,7 @@ Approved by the owner with default decisions D1 to D10. See [docs/tad-v13-raven-
 
 ## Public kingdom intelligence (#753, #754)
 
-All seats may know every kingdom's identity, exact controlled city count (including occupied cities), living hero count (including each merged hero), and whether it has fallen. Neither total identifies a position or army. After casualty recovery, the first loss of both totals records the day and, when attributable, the opposing kingdom. Mutual destruction names no victor. Earlier saves without a known date show only fallen status. Public proclamations persist independently of private battle playback.
+All seats may know every kingdom's identity, exact controlled city count (including occupied cities), living hero count (including each merged hero), how many Crown relics it carries and obelisks it has found, and whether it has fallen. No total identifies a position or army. After casualty recovery, the first loss of both totals records the day and, when attributable, the opposing kingdom. Mutual destruction names no victor. Earlier saves without a known date show only fallen status. Public proclamations persist independently of private battle playback.
 
 ## Daily receipts (#752)
 
@@ -3413,6 +3413,10 @@ Treasury itemizes the actual credit, including the stipend only when settlement 
 ### Tip of the day (#889)
 
 Each daily report shows one short tip, after urgent news, battles and heroes and before the treasury. Day 1 has no news, so a new campaign opens with its tip alone. The day and the map decide the tip: five opening tips in order, then the general ones in turn. Tips name only what the map has and read their numbers from the rules. They are presentation: not in saves, not in the Journal, and unknown to computer players. Hide tips on the card, or Tips in Settings, turns them off on this device; day 1 then opens on the map. The tutorials show none.
+
+### Rumors (#899)
+
+Before the tip, the daily report tells what changed in the other kingdoms since the player ended their last turn: Crown relics, cities, heroes and obelisks gained or lost, such as "The Blue Kingdom has taken its third city." Rumors compare only the public totals of the World screen, so they give no position, army or treasury. The totals are remembered in the save for each human player when their turn ends; older saves have their first rumors a day later. A day without changes has no rumors, and a fallen kingdom is proclaimed instead. They are not in the Journal, and unknown to computer players. Hide rumors on the card, or Rumors in Settings, turns them off on this device, independently of the tips. The tutorials show none.
 
 ## Roadside Watchtowers (#755)
 
