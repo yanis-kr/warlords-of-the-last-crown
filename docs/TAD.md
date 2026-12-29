@@ -422,7 +422,7 @@ Troop transfers through city garrisons must not reset previously consumed moveme
 
 The implementation must preserve sufficient movement state to prevent troop-relay exploits.
 
-A garrison keeps one movement state for each troop type (#888): when fresh and tired troops of one type come together there, all of them have the moves of the tired ones until the next day. The interface asks before a transfer that costs any troops remaining moves, whether tired troops join them or they join tired ones, in a garrison or an army. The same rule applies to computer opponents. In saves from before this rule, the troops of a type that is held in several states take the most tired one.
+A garrison keeps one movement state for each troop type (#888): when fresh and tired troops of one type come together there, all of them have the moves of the tired ones until the next day. The interface asks before a transfer that costs any troops remaining moves, whether tired troops join them or they join tired ones, in a garrison or an army. The same rule applies to computer opponents. In saves from before this rule, the troops of a type that is held in several states take the most tired one. Recruits who join a tired stack become as tired; the Recruit tab says so before payment (#896).
 
 The authoritative v0.8 transfer and separation contracts, including edge cases, are specified in [the management implementation design](tad-v08-management.md).
 

@@ -3797,6 +3797,13 @@ func preview_recruit_split(actor: int, tile: Vector2i, army_id: int, quantities 
         result.lines.back().merge(_stack_preview(troop, count))
     _fill_recruit_side(garrison, split.garrison)
     _project_recruits({"troops": settlement.garrison, "heroes": []}, split.garrison, garrison)
+    garrison.tired = {}  # recruits who join a tired stack, with the moves that leaves them today
+    for troop: String in split.garrison:
+        if split.garrison[troop] > 0 and settlement.garrison.get(troop, 0) > 0:
+            var whole: int = Movement.TROOPS[troop].points * Movement.UNITS_PER_POINT
+            var left := Movement.remaining(whole, _garrison_spent(settlement.garrison_fatigue, troop))
+            if left < whole:
+                garrison.tired[troop] = left
     if not army.is_empty():
         _fill_recruit_side(hero, split.hero)
         hero.joining = split.joining
