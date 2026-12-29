@@ -82,6 +82,7 @@ func _run_tests() -> void:
     await preload("res://tests/kingdom_screen_acceptance.gd").run(check, self)
     await preload("res://tests/campaign_score_acceptance.gd").run(check, self)
     await preload("res://tests/hero_rank_acceptance.gd").run(check, self)
+    await preload("res://tests/hero_growth_acceptance.gd").run(check, self)
     await preload("res://tests/hard_rival_acceptance.gd").run(check, self)
     preload("res://tests/rule_text_acceptance.gd").run(check, self)
     await preload("res://tests/sounds_acceptance.gd").run(check, self)
@@ -844,7 +845,7 @@ func _test_treasure_chests() -> void:
         check(Movement.is_ground_passable(game.terrain, tile)
             and tile not in [game.factions[1].capital.tile, game.factions[2].capital.tile],
             "chest at %s is on free ground" % tile)
-    check(counts == {150: 4, 250: 3, 350: 1} and potential_gold == 1700,
+    check(counts == {150: 4, 250: 5, 350: 1} and potential_gold == 2200,
         "Extra Small has exactly the TAD chest distribution and total potential gold")
     var chest := Vector2i(8, 7)
     var human: Dictionary = game.selected_army(1)
@@ -1499,13 +1500,11 @@ func _test_improvement_scene() -> void:
     instance._refresh()
     check(instance.visit_button.visible, "the map offers a visit while standing at the Library")
     instance.visit_button.pressed.emit()
-    check(instance.reward_panel.visible and instance.reward_choices.get_child(0).text.contains("200 XP")
-        and instance.reward_picture.texture != null and instance.reward_picture.texture == ArtAssets.site("library")
-        and instance.reward_choices.get_child(1).text == "Visit with Aldric",
-        "the visit panel describes the benefit and names the eligible hero")
-    instance.reward_choices.get_child(1).pressed.emit()
+    var notice = preload("res://scripts/ui/gain_notice.gd").current(instance.map_shell)
+    check(notice != null and notice.lines.text.contains("200 XP") and notice.lines.text.contains("Aldric"),
+        "a card describes the benefit and names the hero")
     check(not instance.reward_panel.visible and not instance.visit_button.visible
-        and army.heroes[0].experience == 200, "visiting applies the reward and hides the spent option")
+        and army.heroes[0].experience == 200, "visiting applies the reward without a question and hides the spent option")
     instance.queue_free()
     await process_frame
 
@@ -3742,20 +3741,20 @@ func _test_level_ups() -> void:
     var game := GameState.new(1, 42)
     var army := game.selected_army(1)
     var hero: Dictionary = army.heroes[0]
-    heroes.add_experience(hero, 99, game.match_seed)
-    check(game.level_up_heroes(1).is_empty() and heroes.experience_for_level(5) == 1000
-        and heroes.experience_for_level(20) == 19000, "progression uses the TAD's cumulative thresholds")
+    heroes.add_experience(hero, 69, game.match_seed)
+    check(game.level_up_heroes(1).is_empty() and heroes.experience_for_level(5) == 700
+        and heroes.experience_for_level(20) == 13300, "progression uses the TAD's cumulative thresholds")
     heroes.add_experience(hero, 1, game.match_seed)
     var options: Array = hero.level_options.duplicate()
     var replay := heroes.create(1, hero.class, hero.name)
-    heroes.add_experience(replay, 600, 42)
+    heroes.add_experience(replay, 420, 42)
     var distinct := {}
     for option: String in options:
         distinct[option] = true
     check(game.level_up_heroes(1).size() == 1 and game.level_up_heroes(2).is_empty()
         and distinct.size() == 3 and options == replay.level_options,
         "the active army receives three distinct deterministic class-weighted choices")
-    heroes.add_experience(hero, 500, game.match_seed)
+    heroes.add_experience(hero, 350, game.match_seed)
     check(hero.level_options == options and hero.duplicate(true).level_options == options,
         "gaining more XP preserves the current choices in stored hero state")
     var chosen: String = options.front()
@@ -3775,7 +3774,7 @@ func _test_level_ups() -> void:
     while not hero.level_options.is_empty():
         if not game.level_up_hero(1, 1, hero.level + 1, hero.level_options.front()):
             break
-    check(hero.level == 20 and hero.level_options.is_empty() and hero.experience == 25600,
+    check(hero.level == 20 and hero.level_options.is_empty() and hero.experience == 25420,
         "excess XP never generates choices beyond level 20")
     check(hero.history.map(func(event: Dictionary) -> String: return event.detail) ==
         ["Captain", "General", "Field Marshal", "Supreme Commander"],
@@ -3793,22 +3792,23 @@ func _test_class_milestones() -> void:
     check(game.leadership(army) == 69, "Captain adds 15% leadership at level five")
     warlord.level = 20
     army.heroes.append(warden)
-    check(game.leadership(army) == 156, "Warlord percentages combine additively and stack with Sentinel leadership")
+    check(game.leadership(army) == 177, "Warlord percentages combine additively and stack with Guardian leadership")
     var attacker := {"troops": {"spearmen": 20}, "heroes": [warlord]}
     var defender := {"troops": {"spearmen": 20}, "heroes": [warden]}
     var field := Battle.resolve(attacker, defender, 42)
     var siege := Battle.resolve(attacker, defender, 42, 0, true)
-    check(is_equal_approx(field.rounds[0].attacker_raw / field.rounds[0].attacker_multiplier, 35.0)
-        and is_equal_approx(siege.rounds[0].attacker_raw / siege.rounds[0].attacker_multiplier, 40.0),
-        "General and Field Marshal improve troop attack without increasing personal attack")
+    check(is_equal_approx(field.rounds[0].attacker_raw / field.rounds[0].attacker_multiplier, 47.0)
+        and is_equal_approx(siege.rounds[0].attacker_raw / siege.rounds[0].attacker_multiplier, 52.0),
+        "every rank improves the troops, General more in a siege, without increasing personal attack")
+    warlord.level = 15  # one level more would strike first
     warden.level = 15
     siege = Battle.resolve(attacker, defender, 42, 0, true)
     var opening: Dictionary = siege.rounds[0]
-    check(is_equal_approx(opening.defender_loss.hp, opening.attacker_raw / 1.62)
-        and is_equal_approx(opening.attacker_loss.hp, opening.defender_raw / 1.4),
+    check(is_equal_approx(opening.defender_loss.hp, opening.attacker_raw / 1.72)
+        and is_equal_approx(opening.attacker_loss.hp, opening.defender_raw / 1.44),
         "Protector improves the defending troops inside an unwalled settlement")
     var wardens := {"troops": {"spearmen": 2}, "heroes": [warden, warden.duplicate(true)]}
-    check(is_equal_approx(Battle._bonus(Battle._combatants(wardens), "defense_bonus", "siege_defense"), 0.55),
+    check(is_equal_approx(Battle._bonus(Battle._combatants(wardens), "defense_bonus", "siege_defense"), 0.80),
         "stacking identical abilities keeps the highest effective combat bonus")
 
     var ranger := GameState.Heroes.create(4, "Ranger", "Lysa")
@@ -3827,19 +3827,21 @@ func _test_class_milestones() -> void:
     check(game.direction_cost(1, Vector2i.LEFT) == 4
         and game.reachable_tiles(1)[forest] == 4 and game.preview_route(1, forest).path == [forest],
         "Pathfinder applies the same forest cost to the dial, reachable tiles and route planning")
-    check(game.follow_route(1, forest) == forest and army.movement_spent == Vector2i(1, 9),
+    check(game.follow_route(1, forest) == forest and army.movement_spent == Vector2i(1, 10),
         "following the forest route charges the reduced fixed-point cost")
     army.tile = start
     check(game.direction_cost(1, Vector2i.UP) == 12, "Pathfinder still pays the swamp penalty")
     ranger.level = 10
     game._update_scouting(1)
-    check(GameState.Heroes.highest(army.heroes, "scouting") == 6
-        and Movement.army_allowance(army) == 40, "Explorer adds two scouting and one movement")
-    ranger.level = 15
-    check(game.direction_cost(1, Vector2i.UP) == 4 and game.direction_cost(1, Vector2i.DOWN) == 0,
+    check(Movement.army_allowance(army) == 40
+        and game.direction_cost(1, Vector2i.UP) == 4 and game.direction_cost(1, Vector2i.DOWN) == 0,
         "Trailblazer removes the swamp penalty and still cannot enter water")
+    ranger.level = 15
+    game._update_scouting(1)
+    check(GameState.Heroes.highest(army.heroes, "scouting") == 6
+        and Movement.army_allowance(army) == 60, "Explorer adds two scouting and five movement")
     ranger.level = 20
-    check(Movement.army_allowance(army) == 52 and not game.can_excavate(1),
+    check(Movement.army_allowance(army) == 72 and not game.can_excavate(1),
         "Master of the Wild adds three more movement points without changing spent movement or excavation rules")
 
 func _test_grand_guardian() -> void:
@@ -3864,9 +3866,9 @@ func _test_grand_guardian() -> void:
         check(game.selected_army(1).troops[troop] == expected.attacker.troops.get(troop, 0) + count,
             "saved soldiers return to the victorious army")
     @warning_ignore("integer_division")
-    check(lost >= 5 and actual.outcome == Battle.Outcome.ATTACKER_WINS and saved == lost / 5
+    check(lost >= 5 and actual.outcome == Battle.Outcome.ATTACKER_WINS and saved == lost / 2
         and actual.rounds == expected.rounds,
-        "Grand Guardian saves one ordinary troop per five losses after the original battle rounds")
+        "Grand Guardian saves every second lost troop after the original battle rounds")
     var proportional := true
     for troop: String in actual.attacker.troops:
         var cohort: Dictionary = actual.attacker.troop_origins[troop]
@@ -3878,7 +3880,7 @@ func _test_grand_guardian() -> void:
         "a fallen Warden cannot save troops for a surviving garrison")
     var victor := {"troops": {}, "heroes": [GameState.Heroes.create(4, "Warden", "Iona")]}
     victor.heroes[0].level = 20
-    check(Battle.save_casualties({"troops": {"spearmen": 4, "archers": 6}}, victor) == {"archers": 2},
+    check(Battle.save_casualties({"troops": {"spearmen": 4, "archers": 6}}, victor) == {"spearmen": 2, "archers": 3},
         "saves are deterministic across troop types and never recreate heroes")
 
 func _test_resurrection() -> void:
@@ -8185,9 +8187,10 @@ func _test_fountain_scene() -> void:
     instance._refresh()
     check(instance.visit_button.visible, "the map offers a visit while standing at the Fountain")
     instance.visit_button.pressed.emit()
-    check(instance.reward_panel.visible and instance.reward_choices.get_child(0).text.contains("+5% troop defense"),
-        "the visit panel describes the troop benefit")
-    instance.reward_choices.get_child(1).pressed.emit()
+    await process_frame
+    var notice = preload("res://scripts/ui/gain_notice.gd").current(instance.map_shell)
+    check(notice != null and notice.lines.text.contains("+5% troop defense") and not instance.reward_panel.visible,
+        "a card describes the troop benefit and nothing is asked")
     check(is_equal_approx(hero.defense_bonus, defense_before + 0.05) and not instance.visit_button.visible,
         "visiting the Fountain adds 5% troop defense once and hides the spent option")
     instance.queue_free()

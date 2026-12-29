@@ -45,6 +45,8 @@ const BURIAL_CANDIDATE := Vector2i(26, 42)
 ## Gold piles for each kingdom (#745).
 const GOLD_PILES := {"open": 16, "guarded": 8}
 const GOLD_REGION := REGION_SIZE
+## More chests and Ancient Tomes for each kingdom, placed in one half or region and mirrored (#892).
+const TREASURES := {"chests": 2, "tomes": 2}
 
 static func crown_relics() -> Array:
     return SURFACE_RELICS + [BURIED_RELIC]

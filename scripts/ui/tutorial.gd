@@ -93,7 +93,7 @@ func instruction(ui) -> String:
         return tr("Fly the Ranger to the next chest and choose Take Gold. Gold pays for reinforcements.")
     if not ranger.heroes[0].visited_improvements.has(Map.LODGE):
         target = Map.LODGE
-        return tr("Fly to the Ranger's Lodge and use Visit to improve scouting.")
+        return tr("Fly to the Ranger's Lodge. It improves scouting at once.")
     for tile: Vector2i in Map.FRAGMENT_SITES:
         if not state.has_fragment(1, tile):
             target = tile

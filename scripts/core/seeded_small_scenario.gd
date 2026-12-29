@@ -16,6 +16,7 @@ const BURIED_RELIC := Small.BURIED_RELIC
 ## Gold piles for each kingdom (#745). The river takes the last row of the half.
 const GOLD_PILES := {"open": 4, "guarded": 2}
 const GOLD_REGION := Vector2i(40, 19)
+const TREASURES := Small.TREASURES
 
 static func create_map(seed: int) -> Dictionary:
     var rng := RandomNumberGenerator.new()

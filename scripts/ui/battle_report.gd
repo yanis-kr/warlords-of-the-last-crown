@@ -499,7 +499,7 @@ func _describe_force(side: int) -> String:
         var saved := 0
         for quantity: int in report.saved_troops.values():
             saved += quantity
-        lines.append("Grand Guardian · %d troops saved" % saved)
+        lines.append("Warden's care · %d troops return" % saved)
     if side == viewer_side and round_index == report.rounds.size() and report.has("capture_experience"):
         lines.append("Conquest · %d XP" % report.capture_experience)
         lines.append_array(_xp_recipient_lines(report, "capture_experience_by_hero"))

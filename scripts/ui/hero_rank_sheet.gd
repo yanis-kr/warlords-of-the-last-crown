@@ -12,7 +12,13 @@ const SUMS := {
     "leadership_percent": ["+%d%% leadership", 1.0], "attack_bonus": ["+%d%% troop attack", 100.0],
     "siege_attack": ["+%d%% troop attack against settlements", 100.0], "defense_bonus": ["+%d%% troop defense", 100.0],
     "siege_defense": ["+%d%% troop defense in settlements", 100.0], "scouting": ["+%d scouting", 1.0],
-    "movement_bonus": ["+%d movement", 1.0],
+    "movement_bonus": ["+%d movement", 1.0], "casualty_recovery": ["%d%% of the troops lost in a victory return", 1.0],
+}
+## Powers without a number.
+const POWERS := {
+    "forest_travel": "No forest movement penalty", "rough_travel": "No hills, snow or swamp movement penalties",
+    "wind_travel": "The whole army crosses mountains and water",
+    "first_strike": "First strike: enemies deal no damage in the first round",
 }
 
 ## A shield with one chevron for each earned rank; empty before the first.
@@ -76,9 +82,9 @@ static func together(hero: Dictionary) -> PackedStringArray:
             total += rank.get(attribute, 0) * SUMS[attribute][1]
         if total > 0.0:
             lines.append(TranslationServer.translate(SUMS[attribute][0]) % roundi(total))
-    for rank: Dictionary in earned:
-        if not SUMS.keys().any(func(attribute: String) -> bool: return rank.has(attribute)):
-            lines.append(TranslationServer.translate(rank.description))
+    for power: String in POWERS:
+        if earned.any(func(rank: Dictionary) -> bool: return rank.has(power)):
+            lines.append(TranslationServer.translate(POWERS[power]))
     return lines
 
 func show_ranks(hero: Dictionary) -> void:

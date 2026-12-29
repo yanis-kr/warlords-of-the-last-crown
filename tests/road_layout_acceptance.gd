@@ -10,7 +10,12 @@ static func run(check: Callable, _tree: SceneTree) -> void:
             var game := Game.new(1, map_seed, scenario)
             check.call(game.scenario_id == scenario and doubled(game).is_empty(),
                 "%s, seed %d: a valid map without double roads: %s" % [scenario, map_seed, doubled(game).slice(0, 3)])
-            check.call(roadless(game).is_empty(), "%s, seed %d: a road leads to every site: %s" % [scenario, map_seed, roadless(game)])
+            var apart := roadless(game)
+            # The treasures added last lie off the roads, like the gold (#892).
+            var treasures := apart.filter(func(tile: Vector2i) -> bool: return game.locations[tile].has("tome") or game.locations[tile].has("chest"))
+            var added: Dictionary = Game.SCENARIOS[scenario].TREASURES
+            check.call(apart.size() == treasures.size() and treasures.size() == (added.chests + added.tomes) * game.factions.size(),
+                "%s, seed %d: a road leads to every site but the added treasures: %s" % [scenario, map_seed, apart])
 
 ## Sites the player can see that no road touches; the last ones built must not be forgotten.
 static func roadless(game: Game) -> Array[Vector2i]:

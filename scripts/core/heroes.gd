@@ -17,28 +17,35 @@ const CLASS_PREFERENCES := {
     "Ranger": ["movement_bonus", "scouting"],
 }
 
+## Most of what a rank gives comes at levels 5 and 10, which heroes reach in an ordinary campaign (#892).
 const MILESTONES := {
     "Warlord": {
-        5: {"title": "Captain", "description": "+15% leadership", "leadership_percent": 15},
-        10: {"title": "General", "description": "+15% troop attack", "attack_bonus": 0.15},
-        15: {"title": "Field Marshal", "description": "+25% troop attack against settlements",
-            "siege_attack": 0.25},
-        20: {"title": "Supreme Commander", "description": "+30% additional leadership", "leadership_percent": 30},
+        5: {"title": "Captain", "description": "+15% leadership and +10% troop attack",
+            "leadership_percent": 15, "attack_bonus": 0.10},
+        10: {"title": "General", "description": "+15% troop attack, and +25% more against settlements",
+            "attack_bonus": 0.15, "siege_attack": 0.25},
+        15: {"title": "Field Marshal", "description": "+40% leadership, +20% troop attack and +10% troop defense",
+            "leadership_percent": 40, "attack_bonus": 0.20, "defense_bonus": 0.10},
+        20: {"title": "Supreme Commander", "description": "First strike: enemies deal no damage in the first round. +30% troop attack, +15% troop defense and +30% leadership",
+            "first_strike": 1, "attack_bonus": 0.30, "defense_bonus": 0.15, "leadership_percent": 30},
     },
     "Warden": {
-        5: {"title": "Guardian", "description": "+15% troop defense", "defense_bonus": 0.15},
-        10: {"title": "Sentinel", "description": "+15% leadership", "leadership_percent": 15},
-        15: {"title": "Protector", "description": "+30% troop defense in settlements", "siege_defense": 0.30},
-        20: {"title": "Grand Guardian", "description": "Saves one ordinary troop per five lost after victory",
-            "casualty_recovery": 1},
+        5: {"title": "Guardian", "description": "+15% troop defense and +10% leadership",
+            "defense_bonus": 0.15, "leadership_percent": 10},
+        10: {"title": "Sentinel", "description": "+30% troop defense in settlements, and 20% of the troops lost in a victory return",
+            "siege_defense": 0.30, "casualty_recovery": 20},
+        15: {"title": "Protector", "description": "+40% leadership, +25% troop defense and +10% troop attack",
+            "leadership_percent": 40, "defense_bonus": 0.25, "attack_bonus": 0.10},
+        20: {"title": "Grand Guardian", "description": "Another 30% of the troops lost in a victory return. +30% troop defense, +15% troop attack and +30% leadership",
+            "casualty_recovery": 30, "defense_bonus": 0.30, "attack_bonus": 0.15, "leadership_percent": 30},
     },
     "Ranger": {
-        5: {"title": "Pathfinder", "description": "No forest movement penalty", "forest_travel": 1},
-        10: {"title": "Explorer", "description": "+2 scouting and +1 movement",
-            "scouting": 2, "movement_bonus": 1},
-        15: {"title": "Trailblazer", "description": "No hills, snow or swamp movement penalties",
-            "rough_travel": 1},
-        20: {"title": "Master of the Wild", "description": "+3 additional movement", "movement_bonus": 3},
+        5: {"title": "Pathfinder", "description": "No forest movement penalty and +1 movement",
+            "forest_travel": 1, "movement_bonus": 1},
+        10: {"title": "Trailblazer", "description": "No hills, snow or swamp movement penalties", "rough_travel": 1},
+        15: {"title": "Explorer", "description": "+5 movement and +2 scouting", "movement_bonus": 5, "scouting": 2},
+        20: {"title": "Master of the Wild", "description": "The whole army crosses mountains and water. +3 movement and +25% leadership",
+            "wind_travel": 1, "movement_bonus": 3, "leadership_percent": 25},
     },
 }
 const CLASSES := {
@@ -80,7 +87,7 @@ static func milestone_bonus(hero: Dictionary, attribute: String) -> float:
     return total
 
 static func experience_for_level(level: int) -> int:
-    return 50 * level * (level - 1)
+    return 35 * level * (level - 1)
 
 static func add_experience(hero: Dictionary, amount: int, match_seed: int) -> void:
     hero.experience = hero.get("experience", 0) + amount
@@ -94,6 +101,11 @@ static func improve(hero: Dictionary, attribute: String, match_seed: int) -> boo
     hero.level_options.clear()
     _offer_next_level(hero, match_seed)
     return true
+
+## A hero saved under a slower table may already have the experience for the next level.
+static func offer_due_level(hero: Dictionary, match_seed: int) -> void:
+    if hero.has("experience") and CLASS_PREFERENCES.has(hero.get("class")):
+        _offer_next_level(hero, match_seed)
 
 static func _offer_next_level(hero: Dictionary, match_seed: int) -> void:
     var next_level: int = hero.get("level", 1) + 1

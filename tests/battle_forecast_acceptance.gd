@@ -381,5 +381,6 @@ static func _power_orders(check: Callable) -> void:
     hero.level = 10
     var general := game.army_power(1, id)
     hero.level = 15
-    check.call(is_equal_approx(general.attack_detail.troop_bonus, expected + 0.15)
-        and game.army_power(1, id) == general, "field rank counts once and siege rank stays situational")
+    var marshal := game.army_power(1, id)
+    check.call(is_equal_approx(general.attack_detail.troop_bonus, expected + 0.25)
+        and is_equal_approx(marshal.attack_detail.troop_bonus, expected + 0.45), "field ranks count once and the siege part of a rank stays situational")
