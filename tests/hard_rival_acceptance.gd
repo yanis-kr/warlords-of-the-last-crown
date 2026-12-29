@@ -71,6 +71,21 @@ static func _home_command(check: Callable) -> void:
     check.call(raid.can_attack_army(1, foe.tile), "the weak army is within reach of the gate")
     AI._hold_home(raid)
     check.call(raid.factions[2].armies.is_empty() and raid.factions[1].armies[commander].tile == gate, "the commander beats it and is back at the gate")
+    # With a strong army on the other side of the gate, stepping back would start a second battle: no strike.
+    var pincer := _two_heroes(Game.AiDifficulty.HARD, 4)
+    var weak: Dictionary = pincer.selected_army(2)
+    weak.troops = {"spearmen": 1}
+    weak.troop_origins = Game.TroopRoster.from_counts(weak.troops, pincer.factions[2].civilization)
+    weak.tile = gate + Vector2i(1, -1)
+    pincer.add_scenario_army(2, Game.Scenario.create_warlord_army(8, gate + Vector2i(1, 1), {"spearmen": 40}))
+    pincer._update_scouting(1)
+    pincer.player = 1
+    pincer.select_army(1, pincer.army_ids_at(1, gate).min())
+    check.call(pincer.can_attack_army(1, weak.tile) and pincer.known_interceptors(1, weak.tile).is_empty() \
+            and pincer.known_interceptors(1, gate).has(gate + Vector2i(1, 1)), "a weak and a strong army stand on both sides of the gate")
+    AI._hold_home(pincer)
+    check.call(pincer.attack_estimate(1, weak.tile) == "Favorable" and pincer.factions[2].armies.size() == 2 \
+            and pincer.selected_army(1).tile == gate, "the commander does not strike between two armies")
     var alone := Game.new(1, 3, Game.EXTRA_SMALL)
     alone.ai_difficulties[1] = Game.AiDifficulty.HARD
     AI.play_turn(alone)

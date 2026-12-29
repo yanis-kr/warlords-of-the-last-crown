@@ -521,7 +521,7 @@ static func _commands_home(game: GameState, army_id: int) -> bool:
             and game.army_ids_at(game.player, home.tile).min() == army_id
 
 ## The commander recruits, uses what is at the gate and beats a clearly weaker army beside it. The winner of
-## a battle takes the loser's square, so it strikes only when it can also step back to the gate today.
+## a battle takes the loser's square, so it strikes only when it can also step back to the gate today without meeting another enemy.
 static func _hold_home(game: GameState) -> void:
     var p := game.player
     _recruit_local(game)
@@ -534,7 +534,8 @@ static func _hold_home(game: GameState) -> void:
     for direction: Vector2i in Movement.DIRECTIONS:
         var tile := gate + direction
         if not game.can_attack_army(p, tile) or not game.attack_estimate(p, tile) in ["Favorable", "Undefended"] \
-                or not game.known_interceptors(p, tile).is_empty():
+                or not game.known_interceptors(p, tile).is_empty() \
+                or game.known_interceptors(p, gate).any(func(foe: Vector2i) -> bool: return foe != tile):
             continue
         var back := Movement.step_cost(plan.terrain, tile, gate, plan.flies, plan.relief, plan.access)
         var out := Movement.step_cost(plan.terrain, gate, tile, plan.flies, plan.relief, plan.access)
