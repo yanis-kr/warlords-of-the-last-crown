@@ -3453,6 +3453,28 @@ func _add_recruits(settlement: Dictionary, army: Dictionary, quantities: Diction
 # One order for a city: the army at its gate is filled first, strongest troops first,
 # and the garrison takes the rest. army_id 0 means that no hero is there.
 # A null quantities value asks for everything that can be bought, the army's part first.
+## Kingdom shortcuts spend a limited treasury on cheaper lines first. The normal
+## split remains authoritative for where these troops fit and the commit recheck.
+func kingdom_recruit_quote(actor: int, tile: Vector2i) -> Dictionary:
+    var visitor := visiting_army_id(tile)
+    var quote := preview_recruit_split(actor, tile, visitor)
+    if not quote.available or not quote.lines.any(func(line): return line.exclusions.has("gold")):
+        return quote
+    var reserves := {}
+    var order := {}
+    for line: Dictionary in quote.lines:
+        reserves[line.troop] = 0 if line.exclusions.has("production_unavailable") else line.reserve
+        order[line.troop] = 0
+    var cheapest := order.keys()
+    cheapest.sort_custom(func(a, b): return Production.LINES[a].price < Production.LINES[b].price)
+    for key: String in cheapest:
+        for n in reserves[key]:
+            order[key] += 1
+            if _split_recruits(order, reserves, quote.gold, quote.hero.get("room", 0), quote.garrison.room).reason != "":
+                order[key] -= 1
+                break
+    return preview_recruit_split(actor, tile, visitor, order)
+
 func preview_recruit_split(actor: int, tile: Vector2i, army_id: int, quantities = null) -> Dictionary:
     var result := {"available": false, "reason": "unavailable", "tile": tile, "army_id": army_id,
         "quantities": {}, "lines": [], "total_cost": 0, "hero": {}, "garrison": {}}

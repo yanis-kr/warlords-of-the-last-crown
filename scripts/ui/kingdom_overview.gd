@@ -67,6 +67,13 @@ var return_action := ""
 var return_scroll := 0
 var return_tile := Vector2i(-1, -1)
 var cards: GridContainer
+var quick_filters := HBoxContainer.new()
+var quick_mode := 0
+var pinned := Vector2i(-1, -1)
+var receipt := ""
+var quotes := {}
+var recruit_blocked := false
+
 var histories: PanelContainer
 var model: VBoxContainer
 var _histories_open := {}  # hero id -> true while the whole history is on the card
@@ -102,7 +109,7 @@ func _ready() -> void:
         recruitment_sort.add_item(label)
     for button: OptionButton in [recruitment_filter, recruitment_sort]:
         button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-        button.item_selected.connect(func(_index: int) -> void: _refresh())
+        button.item_selected.connect(func(_index: int) -> void: _filter_cities(quick_mode))
         recruitment_options.add_child(button)
         shell.track_action(button)
     var page := VBoxContainer.new()
@@ -112,6 +119,7 @@ func _ready() -> void:
     summary_strip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     summary_strip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     page.add_child(summary_strip)
+    page.add_child(quick_filters)
     page.add_child(attention)
     cards = GridContainer.new()
     cards.name = "KingdomCards"
@@ -161,7 +169,7 @@ func _ready() -> void:
     next_army = _button(actions, "Next Available Army", _next_available)
     tavern = _button(actions, "Tavern", _open_tavern)
     next_city = _button(actions, "Next Actionable City", func() -> void: _navigate_current(1, true))
-    tabs.tab_changed.connect(func(_tab: int) -> void: _refresh())
+    tabs.tab_changed.connect(func(_tab: int) -> void: _filter_cities(0))
     targets.item_selected.connect(func(_index: int) -> void: _update_selection_details())
     CityUi.on_resize(self, func() -> void:
         if visible:
@@ -402,7 +410,7 @@ func _attention(points: float) -> void:
         var city: Dictionary = targets.get_item_metadata(index)
         if not city.has("pending_construction") and CityUi.startable(state, city) > 0:
             groups.Build.append(index)
-        if not Economy.is_occupied(city) and _settlement_row(city).stock > 0:
+        if not recruit_blocked and quotes[city.tile].total_cost > 0:
             groups.Recruit.append(index)
         if city.garrison.is_empty():
             groups.Garrison.append(index)
@@ -447,12 +455,44 @@ func _direct(city: Dictionary, key: String) -> void:
         "Recruit": recruitment_requested.emit(city.tile)
         "Garrison": garrison_requested.emit(city.tile)
 
+func _filter_cities(mode: int) -> void:
+    quick_mode = mode
+    pinned = Vector2i(-1, -1)
+    receipt = ""
+    shell.content.scroll_vertical = 0
+    _refresh()
+
+func _buy_ready(tile: Vector2i, quote: Dictionary) -> void:
+    if state.player != viewed_faction or not is_visible_in_tree() or history_faction != 0:
+        return
+    var offset := 0.0
+    for i in targets.item_count:
+        if targets.get_item_metadata(i).tile == tile:
+            targets.select(i)
+            offset = cards.get_child(i).global_position.y
+            break
+    if state.visiting_army_id(tile) != quote.army_id:
+        _refresh()
+        return
+    var result: Dictionary = state.recruit_split(state.player, tile, quote.army_id, quote)
+    pinned = tile
+    receipt = tr("Recruited for %d gold") % quote.total_cost if result.success else tr("Order changed. Check availability.")
+    _refresh()
+    await get_tree().process_frame
+    await get_tree().process_frame
+    if is_visible_in_tree() and pinned == tile and targets.selected >= 0 and targets.selected < cards.get_child_count():
+        shell.content.scroll_vertical += roundi(cards.get_child(targets.selected).global_position.y - offset)
+
 func _city_actions(body: Container, city: Dictionary, points: float) -> void:
-    var visitor: int = state.visiting_army_id(city.tile)
-    var quote: Dictionary = state.preview_recruit_split(state.player, city.tile, visitor)
+    var quote: Dictionary = quotes[city.tile]
+    var visitor: int = quote.army_id
+    var ready := 0
+    var buying := 0
     var lines := PackedStringArray()
     for line: Dictionary in quote.lines:
         if line.reserve > 0:
+            ready += line.reserve
+            buying += line.selected
             var troop := SettlementSummary.troop_name(line.troop, city.civilization)
             var allocation := tr("%d garrison") % line.garrison
             if visitor != 0:
@@ -463,7 +503,8 @@ func _city_actions(body: Container, city: Dictionary, points: float) -> void:
                 allocation += tr(" · no room")
             lines.append(tr("%s %d ready · %s") % [troop, line.reserve, allocation])
     if not lines.is_empty():
-        lines.insert(0, tr("Recruit all · %d gold") % quote.total_cost)
+        if visitor != 0 and quote.hero.movement_after < quote.hero.movement_before:
+            lines.append(tr("Army movement falls to %d") % quote.hero.movement_after)
     elif Economy.is_occupied(city):
         lines.append(tr("Recruitment paused by occupation"))
     else:
@@ -474,6 +515,19 @@ func _city_actions(body: Container, city: Dictionary, points: float) -> void:
     note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     note.mouse_filter = Control.MOUSE_FILTER_IGNORE
     body.add_child(note)
+    if pinned == city.tile and not receipt.is_empty():
+        body.add_child(CityUi.label(receipt, 14 * points, RealmUi.GOLD))
+    if recruit_blocked and buying > 0:
+        lines.append(tr("Resolve the pending decision before recruiting."))
+        note.text = "\n".join(lines)
+    elif quote.available and buying > 0:
+        var caption := tr("Recruit All") if buying == ready else tr("Recruit %d of %d") % [buying, ready]
+        var buy := _shortcut(body, tr("%s - %d gold (%d left)") % [caption, quote.total_cost, quote.gold_remaining],
+            points, _buy_ready.bind(city.tile, quote))
+        buy.name = "RecruitAll"
+        buy.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        buy.accessibility_name = "%s - %s" % [buy.text, state.settlement_name(city)]
+        RealmUi.style_button(buy, true, int(15 * points))
     var actions := _row(body, points, true)
     var captions := [tr("Build (%d)") % CityUi.startable(state, city), tr("Recruit"), tr("Garrison")]
     for key: String in ["Build", "Recruit", "Garrison"]:
@@ -608,7 +662,10 @@ func _scroll_to_selected() -> void:
             shell.content.ensure_control_visible(card)
 
 func open(game_state, finished_faction := 0) -> void:
+    pinned = Vector2i(-1, -1)
+    receipt = ""
     if state != game_state or viewed_faction != game_state.player:
+        quick_mode = 0
         targets.clear()
         alert_cursor.clear()
         return_action = ""
@@ -677,6 +734,7 @@ func _refresh() -> void:
     var points := CityUi.unit(self)
     _dress(points)
     burial_button.hide()
+    quick_filters.visible = history_faction == 0 and tabs.current_tab != Tab.HEROES
     recruitment_options.visible = history_faction == 0 and tabs.current_tab == Tab.RECRUITMENT
     if history_faction != 0:
         var victor: Dictionary = state.factions[history_faction]
@@ -773,19 +831,39 @@ func _open_tavern() -> void:
 func _show_settlements(settlements: Array, selected_tile: Vector2i) -> void:
     var recruiting := tabs.current_tab == Tab.RECRUITMENT
     action.text = "Recruit" if recruiting else "Build"
+    CityUi.clear(quick_filters)
     if settlements.is_empty():
         details.text = "No controlled settlements"
         return
     var lines := PackedStringArray()
     var rows: Array[Dictionary] = []
     var totals := {}
+    quotes.clear()
+    recruit_blocked = not state.actions.status(state, state.player).blocked.is_empty()
+    var counts := [0, 0, 0, 0]
     for settlement: Dictionary in settlements:
         var row := _settlement_row(settlement)
         for troop: String in settlement.production:
             var stock: Dictionary = settlement.production[troop]
             totals[troop] = totals.get(troop, 0) + stock.reserve
-        if not recruiting or _matches_filter(row):
+        if recruiting and not _matches_filter(row) and settlement.tile != pinned:
+            continue
+        var quote: Dictionary = state.kingdom_recruit_quote(state.player, settlement.tile)
+        quotes[settlement.tile] = quote
+        var recruit: bool = not recruit_blocked and quote.available and quote.total_cost > 0
+        var build := not settlement.has("pending_construction") and CityUi.startable(state, settlement) > 0
+        var matches := [true, recruit, build, recruit and build]
+        for i in 4:
+            if matches[i]:
+                counts[i] += 1
+        if matches[quick_mode] or settlement.tile == pinned:
             rows.append(row)
+    var labels := [tr("All"), tr("Recruit"), tr("Build"), tr("Both")]
+    for i in 4:
+        var chip := _shortcut(quick_filters, "%s %d" % [labels[i], counts[i]], CityUi.unit(self), _filter_cities.bind(i))
+        chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        chip.toggle_mode = true
+        chip.button_pressed = i == quick_mode
     rows.sort_custom(_compare_rows)
     for row in rows:
         var settlement: Dictionary = row.settlement

@@ -1071,6 +1071,17 @@ func _ready() -> void:
     troop_panel = TroopPanel.new()
     troop_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
     troop_panel.finished.connect(_close_troops)
+    troop_panel.browse_requested.connect(func(army_id: int, hero_id: int):
+        if tutorial or handoff.visible or not state.actions.select(state, state.player, army_id):
+            return
+        _clear_encounter_preview()
+        carousel_selected_hero_id = hero_id
+        troop_panel.selected_hero_id = hero_id
+        map_focus_tile = TerrainBoard.NO_FOCUS
+        inspecting_settlement = false
+        board.selected = true
+        board.focus_region(state.selected_army(state.player).tile, true)
+        troop_panel.open(state))
     troop_panel.merge_requested.connect(_merge_here)
     troop_panel.split_requested.connect(_begin_split)
     troop_panel.city_requested.connect(_open_city_from_hero)
