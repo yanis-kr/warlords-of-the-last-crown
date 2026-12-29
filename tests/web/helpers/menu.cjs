@@ -31,12 +31,20 @@ async function tapControl(page, frame, name, { wait = 900, mouse = false } = {})
   await page.waitForTimeout(wait);
 }
 
+// A new campaign opens with a Tip of the day (#889). Hiding it leaves later reports without one, as these specs expect.
+async function closeFirstTip(page, frame, options = {}) {
+  await tapControl(page, frame, 'Hide tips', { ...options, wait: 500 });
+  expect(await controlNames(frame), 'hiding the tips leaves only Continue').toEqual(['Continue']);
+  await tapControl(page, frame, 'Continue', options);
+}
+
 // New Campaign with the choices shown (Blue, Normal, the player first on a fresh device) -> the first turn.
 async function startNewCampaign(page, frame, choices = []) {
   await tapControl(page, frame, 'New Campaign');
   for (const choice of choices) await tapControl(page, frame, choice, { wait: 400 });
   await tapControl(page, frame, 'Start Campaign', { wait: 1500 });
   await tapControl(page, frame, 'Skip Introduction', { wait: 1500 });
+  await closeFirstTip(page, frame);
 }
 
 // The suspended configurations (shared-device Small map and larger ones) are kept for older saves. No player-facing
@@ -46,6 +54,7 @@ async function startRetainedCampaign(page, frame, name = 'New Small Campaign') {
   await frame.locator('body').evaluate(() => window.wotlcOpenAdvancedSetup());
   await tapControl(page, frame, name, { wait: 1500 });
   await tapControl(page, frame, 'Skip Introduction', { wait: 500 });
+  await closeFirstTip(page, frame, { wait: 500 });
 }
 
 async function openGuidedTutorial(page, frame) {
@@ -70,4 +79,4 @@ async function restoreSlot(page, frame, type = 'Slot 1') {
   if ((await controlNames(frame)).includes('Restore Without Keeping It')) await tapControl(page, frame, 'Restore Without Keeping It', { wait: 2000 });
 }
 
-module.exports = { chooseSaveSlot, restoreSlot, controlNames, controlBox, tapControl, startNewCampaign, startRetainedCampaign, openGuidedTutorial };
+module.exports = { closeFirstTip, chooseSaveSlot, restoreSlot, controlNames, controlBox, tapControl, startNewCampaign, startRetainedCampaign, openGuidedTutorial };

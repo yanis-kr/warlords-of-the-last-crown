@@ -114,6 +114,8 @@ async function session(browser, url) {
   await tapName('first touch (New Campaign)', /^New Campaign$/);
   await tapName('Start Campaign', /^Start Campaign$/, 3000);
   await tapName('Skip Introduction', /^Skip Introduction$/, 5000);
+  await tapName('Hide tips', /^Hide tips$/);
+  await tapName('report closes', /^Continue$/);
   await tapName('menu opens', /^Menu$/);
   await tapName('menu closes', /^(Close|Back|Back to map)$/);
   await tapName('city card', /^(?!Manage ).*Capital$/);

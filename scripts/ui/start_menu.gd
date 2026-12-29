@@ -23,6 +23,7 @@ const SWORD = preload("res://assets/ui/menu-sword.svg")
 const MenuTitle = preload("res://scripts/ui/menu_title.gd")
 const HallOfFame = preload("res://scripts/core/hall_of_fame.gd")
 const ScoreText = preload("res://scripts/ui/score_text.gd")
+const DailyTips = preload("res://scripts/ui/daily_tips.gd")
 
 const CONTENT_WIDTH := 358.0  # CSS px; a phone's width less its margins
 const DIFFICULTY_NOTES: Array[String] = [
@@ -34,6 +35,7 @@ const HOT_SEAT_NOTE := "Two players share this device, one as Blue and one as Or
 const SOUND_LABELS: Array[String] = ["On", "Off"]
 const SOUND_NOTES: Array[String] = ["Short sounds for buttons, moves, battles and rewards.", "No sound effects."]
 const MUSIC_NOTES: Array[String] = ["Quiet music on the map, drums in battle.", "No music."]
+const TIP_NOTES: Array[String] = ["A short tip in the report that opens each day.", "No tips."]
 const MOTION_LABELS: Array[String] = ["System", "On", "Off"]
 const MOTION_MODES: Array[int] = [0, 2, 1]  # Animations System / On / Off as reduced-motion modes
 const MOTION_NOTES: Array[String] = [
@@ -421,6 +423,9 @@ func _build_settings() -> void:
     _section(sheet, tr("Music"))
     _segments(sheet, "Music", tr("Music"), SOUND_LABELS, 0 if Music.saved(preference_path) else 1, MUSIC_NOTES,
         func(index: int) -> void: Music.save(index == 0, preference_path))
+    _section(sheet, tr("Tips"))
+    _segments(sheet, "Tips", tr("Tips"), SOUND_LABELS, 0 if DailyTips.saved(preference_path) else 1, TIP_NOTES,
+        func(index: int) -> void: DailyTips.save(index == 0, preference_path))
     if _hall_in_settings():
         var hall := _menu_button("OpenHallOfFame", tr("Hall of Fame"), open_hall, false, "", body)
         RealmUi.focus_inside(hall)
