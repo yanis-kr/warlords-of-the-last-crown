@@ -160,7 +160,7 @@ func _arrange() -> void:
     if short:
         place.move_child(message, 1)
     message.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    message.size_flags_stretch_ratio = 2.0 if short else 1.0
+    message.size_flags_stretch_ratio = 5.0 if short else 1.0
     message.custom_minimum_size.y = 0.0 if short else 54.0
 
 func refresh() -> void:

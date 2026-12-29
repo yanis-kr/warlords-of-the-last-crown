@@ -33,8 +33,8 @@ func _ready() -> void:
     box.add_child(row)
     heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    previous.text = "‹"
-    next.text = "›"
+    previous.text = "Prev"
+    next.text = "Next"
     previous.accessibility_name = tr("Previous troop")
     next.accessibility_name = tr("Next troop")
     row.add_child(previous)
