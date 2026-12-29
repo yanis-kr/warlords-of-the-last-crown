@@ -5,11 +5,12 @@ extends RefCounted
 
 const UiStyle = preload("res://scripts/ui/ui_style.gd")
 const GameState = preload("res://scripts/core/game_state.gd")
+const GuidedLesson = preload("res://scripts/ui/guided_lesson.gd")
 const Lesson = preload("res://scripts/core/guided_tutorial.gd")
 const Scenario = Lesson.Scenario
 
 const SAVE := "user://guided-ui-test.save"
-const TAPS := 82  # Next alone needs 81; more means that a tap did nothing
+const TAPS := 118  # Next alone needs about 110; many more means that a tap did nothing
 
 static func run(check: Callable, tree: SceneTree) -> void:
     var window := tree.root.size
@@ -21,7 +22,9 @@ static func run(check: Callable, tree: SceneTree) -> void:
     await _with_game(tree, Vector2(390, 664), _given_away.bind(check, tree))
     await _with_game(tree, Vector2(390, 664), _question_open.bind(check, tree))
     await _with_game(tree, Vector2(390, 664), _question_after_the_end.bind(check, tree))
-    for case: Array in [["castle", 8], ["castle", 16], ["join", 2]]:
+    for minimized: bool in [false, true]:
+        await _with_game(tree, Vector2(390, 664), _burial_site.bind(check, tree, minimized))
+    for case: Array in [["castle", 8], ["castle", 16], ["join", 2], ["ring", 2], ["obelisks", 2], ["dig", 2]]:
         await _with_game(tree, Vector2(390, 664), _tired.bind(check, tree, case[0], case[1]))
     await _with_game(tree, Vector2(390, 664), _wandering.bind(check, tree, 101))  # once ended there with no movement left
     for luck in int(OS.get_environment("WANDER")) if OS.has_environment("WANDER") else 2:
@@ -55,7 +58,7 @@ static func _settle(game, tree: SceneTree) -> void:
         await tree.create_timer(0.35).timeout
     game._guided_sync()
 
-static func _next_until(game, tree: SceneTree, done: Callable, most := 100) -> bool:
+static func _next_until(game, tree: SceneTree, done: Callable, most := 130) -> bool:
     for tap in most:
         await _settle(game, tree)
         if done.call():
@@ -127,6 +130,7 @@ static func _next_only(game, check: Callable, tree: SceneTree, css: Vector2) -> 
     var taps := 0
     var lost := ""
     var hidden := {}
+    var tired := ""
     var drawn := func() -> void:  # as the frame before was drawn, also while a window closes
         if game.guided_bar.is_visible_in_tree() and [game.hero_column, game.city_column].any(func(list: Control) -> bool:
                 return list.is_visible_in_tree() and list.get_global_rect().intersects(game.guided_bar.get_global_rect().grow(-1.0))):
@@ -135,9 +139,16 @@ static func _next_only(game, check: Callable, tree: SceneTree, css: Vector2) -> 
     while not game.guided.finished and taps < TAPS:
         await _settle(game, tree)
         numbers[game.guided.current().number] = true
+        if game.exchange_panel.visible and game.exchange_panel.open_question() == game.exchange_panel.moves.question:
+            tired = game.guided_next.text
         var screen := Rect2(Vector2.ZERO, game.size)
         var card: Rect2 = game.guided_bar.get_global_rect()
         var target: Rect2 = game._guided_target_rect()
+        var asked: Variant = game.guided_next.get("control")
+        if asked != null and asked.get_window() != tree.root:  # the button of a question in a window of its own
+            var question: Window = asked.get_window()
+            if not Rect2(question.position, question.size).encloses(target):
+                lost += "\n%s points beside the question" % game.guided_next.text
         if not target.has_area() or not screen.grow(1.0).encloses(target) or target.intersects(card.grow(-1.0)) or not screen.grow(1.0).encloses(card) \
                 or game.guided_target_covered():
             lost += "\n%s target %s card %s" % [game.guided_next.text, target, card]
@@ -150,6 +161,7 @@ static func _next_only(game, check: Callable, tree: SceneTree, css: Vector2) -> 
     game._save_campaign(false, func(_message: String) -> void: pass)
     check.call(not game.save_row.visible and not game.main_menu_button.visible and game.state.snapshot() == lesson and not FileAccess.file_exists(SAVE),
         "%s: no saving in the lesson" % css)
+    check.call(tired.contains("only as far as the most tired ones"), "%s: the lesson explains the question about tired troops: %s" % [css, tired])
     check.call(lost.is_empty(), "%s: what to tap is on the screen, and neither the card nor a list covers it%s" % [css, lost])
     check.call(game.guided.finished and numbers.size() == Scenario.STEPS.size() and game.state.winner == 1,
         "%s: Next alone finishes every step (%d taps, step %s)" % [css, taps, game.guided.current().get("id", "end")])
@@ -212,6 +224,37 @@ static func _leaving(game, check: Callable, tree: SceneTree) -> void:
     game.guided_bar.continue_button.pressed.emit()
     await _settle(game, tree)
     check.call(not game.guided.army().is_empty() and game.guided.current().number == 1, "Next brings the hero back")
+
+## The last obelisk is read: the lesson shows the burial site in the dark, and the way back to the hero (#897).
+static func _burial_site(game, check: Callable, tree: SceneTree, minimized := false) -> void:
+    await _next_until(game, tree, func() -> bool: return game.guided.current().get("id", "") == "dig")
+    await _settle(game, tree)
+    check.call(game.state.tile_visibility(1, Scenario.FORGE) == GameState.Visibility.UNEXPLORED, "the burial site lies in undiscovered land")
+    game.excavation_panel.visible = true
+    check.call(GuidedLesson.next(game, game.guided).get("control") == game.excavation_panel.find_child("CancelExcavation", true, false),
+        "on another square the lesson does not start a dig")
+    game.excavation_panel.visible = false
+    game._set_lists_minimized(minimized)
+    await _settle(game, tree)
+    check.call(game.guided_next.get("control") == game.place_buttons.burial, "the lesson asks for Burial Site: %s" % game.guided_next.text)
+    game.guided_bar.continue_button.pressed.emit()
+    if game.board._flight != null:
+        await game.board._flight.finished
+    await _settle(game, tree)
+    var shown: Rect2 = game.board.tile_screen_rect(Scenario.FORGE)
+    check.call(shown.size.x >= game.board._normal_cell_size() - 1.0 and not game.guided_target_covered(), "the site is on the screen")
+    if minimized:
+        check.call(game.guided_next.get("control") == game.hero_chip, "with the lists minimized it asks for the hero list: %s" % game.guided_next.text)
+        game.guided_bar.continue_button.pressed.emit()
+        await _settle(game, tree)
+        check.call(game.board.tile_screen_rect(Scenario.FORGE).size.x >= game.board._normal_cell_size() - 1.0, "the site stays on the screen when the list opens")
+    check.call(game.guided_next.has("control") and game.guided_next.control.name.begins_with("HeroRibbonCard"), "then it leads back: %s" % game.guided_next.text)
+    game.guided_bar.continue_button.pressed.emit()
+    await _settle(game, tree)
+    check.call(game.board.focus_tile == game.guided.army().tile and game.guided_next.get("tile") == Scenario.DIG_ROAD, "and then closer: %s" % game.guided_next.text)
+    game.board.selected = false
+    game.board.tile_pressed.emit(game.guided.army().tile)
+    check.call(game.board.selected and game.board.focus_tile == game.guided.army().tile, "a tap on the hero who stands on an obelisk selects the hero")
 
 ## A step begins with almost no movement left (in quarters of a point): Next ends the turn instead of asking for the
 ## castle, or for the band that may join, again and again.

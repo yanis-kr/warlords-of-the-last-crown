@@ -71,7 +71,11 @@ static func _open_screen(ui, lesson: Tutorial, id: String) -> Dictionary:
                 if ui.neutral_confirmation.confirm_button.text == ui.tr("Join") else "This band may join you. Your hero rides up to them first.")
         return _tap(ui.neutral_confirmation.cancel_button, "This is not part of the lesson. Go back.")
     if ui.reward_panel.visible:
-        return _question(ui)
+        return _question(ui, id)
+    if ui.excavation_panel.visible:
+        if id == "dig" and lesson.army().tile == Scenario.FORGE:
+            return _tap(_named(ui.excavation_panel, "StartExcavation"), "Digging takes the whole day and ends when your next turn begins. Start.")
+        return _tap(_named(ui.excavation_panel, "CancelExcavation"), "This is not the right spot, or not the time to dig. Go back.")
     if ui.world_window.visible:
         return _tap(ui.world_window.first_focus, "This map shows where your cities lie. Close it to go on.")
     if ui.recruitment_panel.visible:
@@ -84,10 +88,14 @@ static func _open_screen(ui, lesson: Tutorial, id: String) -> Dictionary:
     if ui.settlement_management.visible:
         return _city(ui.settlement_management, lesson, id)
     if ui.troop_panel.visible:
+        if id == "forge" and ui.troop_panel.open_question() == ui.troop_panel.forge_confirmation:
+            return _tap(ui.troop_panel.forge_confirmation.get_ok_button(), "Forging the Crown wins the campaign, even while rivals remain. Forge it!")
         if ui.troop_panel.open_question() != null:
             return _tap(ui.troop_panel.question_buttons().slice(0, 2).back(), "This is not part of the lesson. Go back.")
         if id == "level" and ui.troop_panel.level_up_button.is_visible_in_tree():
             return _tap(ui.troop_panel.level_up_button, "This is your hero: skills, artifacts, troops. Open Level Up.")
+        if id == "forge" and ui.troop_panel.forge_button.is_visible_in_tree():
+            return _tap(ui.troop_panel.forge_button, "All three relics, one hero, on the Forge. Tap Forge the Lost Crown.")
         return _tap(_named(ui.troop_panel, "TroopDone"), "This is your hero: skills, artifacts and troops. Go back to the map.")
     if ui.exchange_panel.visible:
         return _exchange(ui.exchange_panel, lesson, id)
@@ -99,11 +107,12 @@ static func _open_screen(ui, lesson: Tutorial, id: String) -> Dictionary:
         return _tap(_named(ui.command_frame, "CloseActions"), "The menu holds settings, the guide and the rarer orders. Resume leads back.")
     return {}
 
-static func _question(ui) -> Dictionary:
+static func _question(ui, id: String) -> Dictionary:
     var choices: Control = ui.reward_choices
     for entry: Array in [["EndTurnConfirm", "The game reminds you of what is left to do today. End the turn anyway."],
             ["TakeGold", "A chest gives gold or experience. Take the gold: it helps to pay for a building."],
-            ["PickUp0", "A hero wears an artifact at once. The Sword makes the whole army stronger."],
+            ["PickUp0", "The same hero must carry every Crown Relic. Worn or in the backpack, both count." if id == "ring"
+                else "A hero wears an artifact at once. The Sword makes the whole army stronger."],
             ["LevelOption0", "Choose what your hero becomes better at, for good."]]:
         var button := _named(choices, entry[0])
         if button != null:
@@ -112,7 +121,7 @@ static func _question(ui) -> Dictionary:
 
 static func _exchange(panel, lesson: Tutorial, id: String) -> Dictionary:
     if id == "share" and panel.open_question() == panel.moves.question and panel.moves.question.title == panel.tr("Tired troops"):
-        return _tap(panel.moves.question.get_ok_button(), "Your archers walked today, so the other hero can go less far until tomorrow. That is fine here.")
+        return _tap(panel.moves.question.get_ok_button(), "Some of these troops walked today. Together they go only as far as the most tired ones until tomorrow. That is fine here.")
     if panel.open_question() != null:
         return _tap(panel.question_buttons()[1], "This is not part of the lesson. Go back.")
     if panel.halves[1].is_garrison():
@@ -202,17 +211,61 @@ static func _on_map(ui, lesson: Tutorial, id: String, army: Dictionary) -> Dicti
         "sword":
             return _travel(ui, lesson, army, Scenario.SWORD, "The Sword of Dominion, one of the three Crown Relics, lies near your city. Tap it.",
                 "Tap it again to go there.")
-        "obelisk":
-            return _travel(ui, lesson, army, Scenario.OBELISKS[0], "Obelisks show where the last relic is buried. Tap this one.",
-                "Tap it again to go there.")
         "castle":
             if lesson.game.tile_visibility(1, Scenario.RIVAL) == lesson.game.Visibility.VISIBLE:
-                return _travel(ui, lesson, army, Scenario.RIVAL, "There is the last rival castle. Tap it to see your chances.",
+                return _travel(ui, lesson, army, Scenario.RIVAL, "There is the rival castle. Tap it to see your chances.",
                     "A castle falls when its garrison is beaten. Tap it again to attack.")
             for tile: Vector2i in CASTLE_ROAD:
                 if army.tile.x < tile.x:
-                    return _travel(ui, lesson, army, tile, "Your last rival lives in the east. Tap the road ahead.", "Tap it again to go there.")
+                    return _travel(ui, lesson, army, tile, "Taking every rival city and defeating every rival hero wins a campaign. A rival lives in the east: tap the road ahead.", "Tap it again to go there.")
+        "ring":
+            return _travel(ui, lesson, army, Scenario.RING, "The other way to win is the Last Crown: one hero must carry all three Crown Relics. The Ring of Abundance is the second. Tap it.",
+                "Tap it again to go there.")
+        "obelisks":
+            return _travel(ui, lesson, army, lesson.next_obelisk(), String(TranslationServer.translate(
+                "The third relic is buried. Visit all four obelisks to learn where: %d of %d so far. Tap the next one.")) % [
+                lesson.game.fragment_count(1), lesson.game.fragment_total()], "Tap it again to go there.")
+        "dig":
+            return _dig(ui, lesson, army)
+        "forge":
+            if not lesson.game.known_forge_tile(1) == army.tile:
+                return _travel(ui, lesson, army, Scenario.FORGE, "The Crown can only be forged on the Ancient Forge, where the relic was buried. Tap the Forge.",
+                    "Tap it again to go there.")
+            if not _is_selected(ui, lesson, army):
+                return _select(ui, lesson, army)
+            if ui.place_buttons.forge.is_visible_in_tree():
+                return _tap(ui.place_buttons.forge, "One hero has all three relics and stands on the Ancient Forge. Now, and only here, the Crown can be forged. Tap Forge Crown.")
+            return _say("One hero must carry all three relics. Next takes you back to the beginning of this step.")
     return _say("Next takes you back to the beginning of this step.")
+
+## The buried relic: go to the spot, dig with a rested hero and stay there overnight.
+static func _dig(ui, lesson: Tutorial, army: Dictionary) -> Dictionary:
+    if lesson.game.buried_relic_recovered:
+        return _say("One hero must carry all three relics. Next takes you back to the beginning of this step.")
+    if army.tile != Scenario.FORGE:
+        if not ui.burial_shown and ui.place_buttons.burial.is_visible_in_tree():
+            return _tap(ui.place_buttons.burial, "You have visited all four obelisks, so the burial site is known. Tap Burial Site: the map takes you there.")
+        var dark: bool = lesson.game.tile_visibility(1, Scenario.FORGE) == lesson.game.Visibility.UNEXPLORED
+        if ui.map_focus_tile == Scenario.FORGE:
+            var card := _named(ui.hero_items, "HeroRibbonCard%d_1" % lesson.game.factions[1].armies.find_key(army))
+            if card == null and ui.hero_chip.is_visible_in_tree():  # the list is minimized; the square of the hero would take the map away from the site
+                return _tap(ui.hero_chip, "Here lies the last relic. The mark shows even where the land is still dark. To go back to your hero, open the hero list." if dark
+                    else "Here lies the last relic, on the marked square. To go back to your hero, open the hero list.")
+            var way := "Here lies the last relic. The mark shows even where the land is still dark. Now go back to your hero: tap the portrait." if dark \
+                else "Here lies the last relic, on the marked square. Now go back to your hero: tap the portrait."
+            return _tap(card, way) if card != null else _square(army.tile, way)
+        if dark:
+            return _travel(ui, lesson, army, Scenario.DIG_ROAD, "No way leads into undiscovered land. Go closer first: tap this square near the burial site.",
+                "Tap it again. On the way your hero uncovers the land around.")
+        return _travel(ui, lesson, army, Scenario.FORGE, "The burial site is out of the dark. Tap the marked square.", "Tap it again to go there.")
+    if not _is_selected(ui, lesson, army):
+        return _select(ui, lesson, army)
+    var digs: Dictionary = lesson.game.factions[1].excavations
+    if digs.has(lesson.game.factions[1].armies.find_key(army)):
+        return _tap(ui.end_turn_button, "Your hero is digging. Stay on this spot until tomorrow; leaving stops the dig. End the turn.")
+    if ui.place_buttons.excavate.is_visible_in_tree():
+        return _tap(ui.place_buttons.excavate, "Your hero is rested and stands on the spot. Tap Excavate.")
+    return _tap(ui.end_turn_button, "Digging needs a full day, and your hero has moved today. Stay on this spot and end the turn.")
 
 static func _is_selected(ui, lesson: Tutorial, army: Dictionary) -> bool:
     return ui.board.selected and lesson.game.selected_army(1) == army

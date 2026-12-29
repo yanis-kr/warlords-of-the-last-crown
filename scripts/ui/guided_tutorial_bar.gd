@@ -101,6 +101,6 @@ func show_finished(done: String) -> bool:
     progress_label.text = tr("Lesson complete")
     result_label.text = done
     result_label.visible = not done.is_empty()
-    prompt_label.text = tr("A kingdom also wins with the three Crown Relics. How to Play has a Game Guide that explains the rest.")
+    prompt_label.text = tr("On Extra Small maps there is no Forge to go to: hold all three relics, tap Forge Crown anywhere and keep them for a day. The Game Guide in How to Play explains the rest.")
     continue_button.text = tr("Finish")
     return true

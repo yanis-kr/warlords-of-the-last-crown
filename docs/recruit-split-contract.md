@@ -15,7 +15,8 @@ Each line reports `troop`, `reserve`, `selected`, `hero`, `garrison`, `price`,
 `exclusions` and `maximum`: the most that can be chosen of this type
 while the rest of the order stays. `hero` (empty without an army) and `garrison`
 each report `quantities`, `cost`, `capacity`, `capacity_used`, `capacity_after` and
-`room`, the room before the purchase. `hero` also reports `movement_before` and
+`room`, the room before the purchase. `garrison.tired` lists the troop types whose recruits would
+join a tired stack, with the moves (in quarter points) that leaves them today (#896). `hero` also reports `movement_before` and
 `movement_after`, the points a day. An exclusion is `production_unavailable`, `no_reserve`,
 `capacity`, `gold`, or `unselected` for a chosen quantity.
 

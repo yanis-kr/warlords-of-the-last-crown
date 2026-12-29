@@ -8,7 +8,7 @@ const { tapControl } = require('../helpers/menu.cjs');
 const { waitForStep, walkLesson, openGuidedTutorial } = require('../helpers/lesson.cjs');
 
 test('@acceptance tutorial: Next alone finishes the Guided Tutorial', async ({ page, request }, testInfo) => {
-  test.setTimeout(420000);
+  test.setTimeout(600000);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });

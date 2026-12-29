@@ -54,6 +54,9 @@ static func run(check: Callable) -> void:
     kept.erase_section_key("guided", "lesson")  # as v0.15.0 wrote it, with other steps on another map
     kept.save(Guided.PROGRESS_PATH)
     check.call(not Guided.new().resume(), "progress of the lesson before #741 is ignored")
+    kept.set_value("guided", "lesson", 2)
+    kept.save(Guided.PROGRESS_PATH)
+    check.call(not Guided.new().resume(), "progress of the lesson before #897 is ignored")
     lesson.restart()
     check.call(lesson.index == 0 and lesson.game.snapshot() == opening, "it can start again")
     lesson.store()
@@ -64,5 +67,47 @@ static func run(check: Callable) -> void:
     check.call(not Guided.new().resume(), "progress of the former lesson is ignored")
     DirAccess.remove_absolute(Guided.PROGRESS_PATH)
 
+    _crown(check)
     lesson.game.factions[1].armies.erase(1)
     check.call(lesson.army().is_empty() and lesson.hero().is_empty() and lesson.advance().is_empty(), "without the hero no step is reached")
+
+## What it takes to forge the Crown (#897): every obelisk, a night on the spot, every relic on one hero, the Forge.
+static func _crown(check: Callable) -> void:
+    var lesson := Guided.new()
+    var game := lesson.game
+    game.factions[2].capital.owner = 1
+    game._evaluate_victory()
+    check.call(lesson.reached("castle") and game.winner == 0, "the campaign goes on after the castle: a rival hero is left")
+    var hero := lesson.hero()
+    hero.backpack.append_array([Game.Artifacts.SWORD, Game.Artifacts.RING])
+    check.call(lesson.reached("sword") and lesson.reached("ring"), "relics in the backpack count")
+    for tile: Vector2i in Scenario.OBELISKS:
+        check.call(lesson.next_obelisk() == tile and not lesson.reached("obelisks") and game.revealed_burial_tile(1) == Game.NO_TILE,
+            "without the obelisk at %s nobody knows where to dig" % tile)
+        game.factions[1].fragments[tile] = true
+    check.call(lesson.reached("obelisks") and game.revealed_burial_tile(1) == Scenario.FORGE, "all obelisks show the spot")
+    var army := lesson.army()
+    army.tile = Scenario.FORGE
+    army.movement_spent = Vector2i(0, 1)
+    check.call(game.start_excavation(1, hero.id) and not lesson.reached("dig"), "digging is not done at once")
+    game.end_turn(1)
+    game.end_turn(2)
+    check.call(lesson.reached("dig") and game.known_forge_tile(1) == Scenario.FORGE, "after a night on the spot the relic is found")
+    hero = lesson.hero()
+    var worn: Dictionary = hero.equipment.duplicate()
+    var packed: Array = hero.backpack.duplicate()
+    for relic: String in game.carried_crown_relics(hero):
+        hero.equipment = worn.duplicate()
+        for slot: Variant in worn:
+            if worn[slot] == relic:
+                hero.equipment.erase(slot)
+        hero.backpack = packed.filter(func(item: String) -> bool: return item != relic)
+        check.call(not game.forge_crown(1, hero.id, Game.Artifacts.HELM), "without %s nothing is forged" % relic)
+    hero.equipment = worn
+    hero.backpack = packed
+    lesson.army().tile = Scenario.OBELISKS[3]
+    check.call(not game.forge_crown(1, hero.id, Game.Artifacts.HELM), "away from the Forge nothing is forged")
+    lesson.army().tile = Scenario.FORGE
+    check.call(not lesson.reached("forge") and game.forge_crown(1, hero.id, Game.Artifacts.HELM) and lesson.reached("forge"),
+        "one hero with every relic on the Forge wins")
+    check.call(lesson.advance() == Scenario.STEPS.back()[3] and lesson.finished, "that ends the lesson")
