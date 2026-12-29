@@ -287,6 +287,25 @@ static func _looking_around(game, check: Callable, tree: SceneTree) -> void:
         else:
             check.call(game.board.tile_screen_rect(home).has_area() and not game.guided_target_covered(), "the city comes out from behind the list when the hero walks")
         army.tile = stood
+    # Another square is looked at after the first tap on the city: the words change, but a second tap must meet the same square.
+    game.board.tile_pressed.emit(home)
+    await _settle(game, tree)
+    var tapped: String = game.guided_next.text
+    game.guided_reveal_until = 0
+    game.guided_reveal_frame = 0
+    for up in range(1, 12):
+        if game.board.tile_screen_rect(home).has_area():
+            game.board.look_at_tile(home + Vector2i.UP * up)
+    await _settle(game, tree)
+    var kept: bool = not game.board.tile_screen_rect(home).has_area()
+    for side: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+        if game.guided_next.text == tapped:
+            var view: Rect2 = game.board.tile_screen_rect(stood + side)
+            game.board.tile_pressed.emit(stood + side)
+            await _settle(game, tree)
+            kept = kept and view.has_area() and game.board.tile_screen_rect(stood + side).has_point(view.get_center())
+    check.call(kept and tapped != text and game.guided_next.text == text and game.guided_next.get("tile") == home,
+        "a player who looks at another way keeps the view: %s, then %s" % [tapped, game.guided_next.text])
 
 ## A step begins with almost no movement left (in quarters of a point): Next ends the turn instead of asking for the
 ## castle, or for the band that may join, again and again.

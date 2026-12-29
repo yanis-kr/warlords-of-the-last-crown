@@ -5401,13 +5401,14 @@ func _guided_sync() -> void:
         return
     var next := GuidedLesson.next(self, guided)
     var revealing := Time.get_ticks_msec() < guided_reveal_until or Engine.get_process_frames() < guided_reveal_frame
-    # A new request may come for the same place (#906). The view goes with a hero who walks, so a list can come to lie over
-    # the place then; a player who walks to a place far away keeps the hero in view.
+    # The view goes with a hero who walks, so a list can come to lie over the place the lesson asks for (#906). A place that
+    # is off the screen comes back only with new words, so a hero on a long way stays in view. New words alone move nothing:
+    # they also come when the player looks at another square.
     var stands: Vector2i = guided.army().get("tile", TerrainBoard.NO_FOCUS)
-    var asked: bool = next.get("text") != guided_next.get("text") or next.get("tile") != guided_next.get("tile") \
-        or next.get("control") != guided_next.get("control")
+    var worded: bool = next.get("text") != guided_next.get("text")
+    var asked: bool = next.get("tile") != guided_next.get("tile") or next.get("control") != guided_next.get("control")
     if asked or stands != guided_stood:
-        guided_reveal_far = asked or (revealing and guided_reveal_far)
+        guided_reveal_far = asked or worded or (revealing and guided_reveal_far)
         guided_reveal_until = Time.get_ticks_msec() + 700
         guided_reveal_frame = Engine.get_process_frames() + 3 * GUIDED_SYNC_FRAMES
         guided_stood = stands
