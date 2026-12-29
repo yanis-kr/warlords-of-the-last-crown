@@ -2897,8 +2897,8 @@ func preview_troops(actor: int, source_id: int, target_id: int, batches: Diction
         return {"available": false, "reason": "invalid_quantity"}
     var source_used := Movement.leadership_used(source_troops)
     var target_used := Movement.leadership_used(target_troops)
-    if source_used < 0 or target_used < 0 or source_used > maxi(leadership(source), Movement.leadership_used(source.troops)) \
-            or target_used > maxi(leadership(target), Movement.leadership_used(target.troops)):
+    if source_used < 0 or target_used < 0 or source_used > exchange_capacity(source) \
+            or target_used > exchange_capacity(target):
         return {"available": false, "reason": "capacity"}
     if not _can_stop_at(source.tile, source_troops) or not _can_stop_at(target.tile, target_troops):
         return {"available": false, "reason": "terrain"}
@@ -3024,6 +3024,54 @@ func exchange_quote(actor: int, from: Variant, to: Variant, troop: String, quant
             "troops": preview.army_troops if from is Vector2i else preview.target_troops,
             "movement_spent": preview.spent if from is Vector2i else preview.target_spent})
     return result
+
+## Involuntary overflow may decrease but never increase.
+func exchange_capacity(army: Dictionary) -> int:
+    return maxi(leadership(army), Movement.leadership_used(army.troops))
+
+## Resolve both destinations together. Keep local cohorts first, then move only net gains.
+func regroup(actor: int, a: int, b: int, before: Array, after: Array, disband: Dictionary) -> String:
+    if not can_exchange(actor, a, b) or actions.status(self, actor).blocked != "":
+        return "unavailable"
+    var armies := [factions[actor].armies[a], factions[actor].armies[b]]
+    if armies != before or after.size() != 2:
+        return "state_changed"
+    var balance := {}
+    for army: Dictionary in armies:
+        for troop: String in army.troops:
+            balance[troop] = balance.get(troop, 0) + army.troops[troop]
+    for counts in [after[0], after[1], disband]:
+        if not counts is Dictionary:
+            return "invalid_quantity"
+        for troop in counts:
+            if not counts[troop] is int or counts[troop] <= 0 or counts[troop] > balance.get(troop, 0):
+                return "invalid_quantity"
+            balance[troop] -= counts[troop]
+    if balance.values().any(func(n): return n != 0):
+        return "invalid_quantity"
+    var origins := [army_origins(armies[0]), army_origins(armies[1])]
+    var spent := [armies[0].movement_spent, armies[1].movement_spent]
+    for i in 2:
+        if Movement.leadership_used(after[i]) > exchange_capacity(armies[i]):
+            return "capacity"
+        if not _can_stop_at(armies[i].tile, after[i]):
+            return "terrain"
+        for troop: String in after[i]:
+            var gain: int = after[i][troop] - armies[i].troops.get(troop, 0)
+            if gain > 0:
+                var moved := TroopRoster.select_counts(origins[1 - i], {troop: gain})
+                TroopRoster.remove(origins[1 - i], moved)
+                origins[i] = TroopRoster.combine(origins[i], moved)
+                spent[i] = Movement.greater_spent(spent[i], spent[1 - i])
+    for i in 2:
+        armies[i].troops = after[i].duplicate()
+        armies[i].troop_origins = TroopRoster.select_counts(origins[i], after[i])
+        armies[i].movement_spent = spent[i]
+    _invalidate_army_orders(actor, [a, b])
+    actions.observe_cities(self, actor)
+    _update_scouting(actor)
+    return ""
+
 
 ## Whether two armies can hand troops and artifacts over in both directions, so that everything can also go back.
 func can_exchange(actor: int, first_id: int, second_id: int, viewer_id := 0) -> bool:
