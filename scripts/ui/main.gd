@@ -129,6 +129,8 @@ var guided_went_back := false  # a step could not be finished: the card keeps of
 var guided_resumed := false  # only then the card offers to start again
 var guided_reveal_until := 0  # a new screen may scroll while it opens; after that the player scrolls
 var guided_reveal_frame := 0  # and at least until this frame: a slow device draws only a few in that time
+var guided_reveal_far := false  # also a target that is off the screen, not only one behind a list
+var guided_stood := TerrainBoard.NO_FOCUS  # where the lesson's hero was when the lesson last looked
 var guided_next := {}  # GuidedLesson.next: what to tap and why
 var guided_presses := []  # what Next tapped in this step
 var pre_lesson_state: GameState
@@ -5406,7 +5408,20 @@ func _guided_sync() -> void:
             _defer_web_semantics_sync()
         return
     var next := GuidedLesson.next(self, guided)
-    if Time.get_ticks_msec() < guided_reveal_until or Engine.get_process_frames() < guided_reveal_frame:
+    var revealing := Time.get_ticks_msec() < guided_reveal_until or Engine.get_process_frames() < guided_reveal_frame
+    # The view goes with a hero who walks, so a list can come to lie over the place the lesson asks for (#906). A place that
+    # is off the screen comes back only for a new request: another target, or new words after a walk. New words alone move
+    # nothing: they also come when the player looks at another square.
+    var stands: Vector2i = guided.army().get("tile", TerrainBoard.NO_FOCUS)
+    var worded: bool = next.get("text") != guided_next.get("text")
+    var asked: bool = next.get("tile") != guided_next.get("tile") or next.get("control") != guided_next.get("control")
+    if asked or stands != guided_stood:
+        guided_reveal_far = asked or worded or (revealing and guided_reveal_far)
+        guided_reveal_until = Time.get_ticks_msec() + 700
+        guided_reveal_frame = Engine.get_process_frames() + 3 * GUIDED_SYNC_FRAMES
+        guided_stood = stands
+        revealing = true
+    if revealing and (guided_reveal_far or (next.has("tile") and guided_target_covered(next.tile))):
         _guided_reveal(next)
     if next == guided_next and guided_bar.shows(guided.current(), guided_done):
         return
@@ -5417,9 +5432,6 @@ func _guided_sync() -> void:
     if moved:
         board.tutorial_target = next.get("tile", TerrainBoard.NO_FOCUS)
         board.queue_redraw()
-        guided_reveal_until = Time.get_ticks_msec() + 700
-        guided_reveal_frame = Engine.get_process_frames() + 3 * GUIDED_SYNC_FRAMES
-        _guided_reveal(next)
     _defer_web_semantics_sync()
 
 ## Brings what the lesson asks for into view.
