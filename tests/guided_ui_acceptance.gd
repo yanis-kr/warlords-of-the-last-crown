@@ -5,11 +5,12 @@ extends RefCounted
 
 const UiStyle = preload("res://scripts/ui/ui_style.gd")
 const GameState = preload("res://scripts/core/game_state.gd")
+const GuidedLesson = preload("res://scripts/ui/guided_lesson.gd")
 const Lesson = preload("res://scripts/core/guided_tutorial.gd")
 const Scenario = Lesson.Scenario
 
 const SAVE := "user://guided-ui-test.save"
-const TAPS := 118  # Next alone needs 115 to 117; more means that a tap did nothing
+const TAPS := 118  # Next alone needs about 110; many more means that a tap did nothing
 
 static func run(check: Callable, tree: SceneTree) -> void:
     var window := tree.root.size
@@ -21,7 +22,8 @@ static func run(check: Callable, tree: SceneTree) -> void:
     await _with_game(tree, Vector2(390, 664), _given_away.bind(check, tree))
     await _with_game(tree, Vector2(390, 664), _question_open.bind(check, tree))
     await _with_game(tree, Vector2(390, 664), _question_after_the_end.bind(check, tree))
-    await _with_game(tree, Vector2(390, 664), _burial_site.bind(check, tree))
+    for minimized: bool in [false, true]:
+        await _with_game(tree, Vector2(390, 664), _burial_site.bind(check, tree, minimized))
     for case: Array in [["castle", 8], ["castle", 16], ["join", 2], ["ring", 2], ["obelisks", 2], ["dig", 2]]:
         await _with_game(tree, Vector2(390, 664), _tired.bind(check, tree, case[0], case[1]))
     await _with_game(tree, Vector2(390, 664), _wandering.bind(check, tree, 101))  # once ended there with no movement left
@@ -224,10 +226,16 @@ static func _leaving(game, check: Callable, tree: SceneTree) -> void:
     check.call(not game.guided.army().is_empty() and game.guided.current().number == 1, "Next brings the hero back")
 
 ## The last obelisk is read: the lesson shows the burial site in the dark, and the way back to the hero (#897).
-static func _burial_site(game, check: Callable, tree: SceneTree) -> void:
+static func _burial_site(game, check: Callable, tree: SceneTree, minimized := false) -> void:
     await _next_until(game, tree, func() -> bool: return game.guided.current().get("id", "") == "dig")
     await _settle(game, tree)
     check.call(game.state.tile_visibility(1, Scenario.FORGE) == GameState.Visibility.UNEXPLORED, "the burial site lies in undiscovered land")
+    game.excavation_panel.visible = true
+    check.call(GuidedLesson.next(game, game.guided).get("control") == game.excavation_panel.find_child("CancelExcavation", true, false),
+        "on another square the lesson does not start a dig")
+    game.excavation_panel.visible = false
+    game._set_lists_minimized(minimized)
+    await _settle(game, tree)
     check.call(game.guided_next.get("control") == game.place_buttons.burial, "the lesson asks for Burial Site: %s" % game.guided_next.text)
     game.guided_bar.continue_button.pressed.emit()
     if game.board._flight != null:
@@ -235,6 +243,11 @@ static func _burial_site(game, check: Callable, tree: SceneTree) -> void:
     await _settle(game, tree)
     var shown: Rect2 = game.board.tile_screen_rect(Scenario.FORGE)
     check.call(shown.size.x >= game.board._normal_cell_size() - 1.0 and not game.guided_target_covered(), "the site is on the screen")
+    if minimized:
+        check.call(game.guided_next.get("control") == game.hero_chip, "with the lists minimized it asks for the hero list: %s" % game.guided_next.text)
+        game.guided_bar.continue_button.pressed.emit()
+        await _settle(game, tree)
+        check.call(game.board.tile_screen_rect(Scenario.FORGE).size.x >= game.board._normal_cell_size() - 1.0, "the site stays on the screen when the list opens")
     check.call(game.guided_next.has("control") and game.guided_next.control.name.begins_with("HeroRibbonCard"), "then it leads back: %s" % game.guided_next.text)
     game.guided_bar.continue_button.pressed.emit()
     await _settle(game, tree)

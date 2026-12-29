@@ -6323,6 +6323,8 @@ func _movement_result(blocked := false, moved := true) -> String:
     if state.has_fragment(state.player, army.tile):
         var found: Vector2i = state.revealed_burial_tile(state.player)
         if state.terrain.has(found):
+            if tutorial != null:  # the short tutorial has no buttons for places
+                return "Burial site revealed at %d, %d." % [found.x + 1, found.y + 1]
             return tr("All obelisks visited · Tap Burial Site")
         return "Map fragments: %d / %d" % [
             state.fragment_count(state.player), state.fragment_total(),

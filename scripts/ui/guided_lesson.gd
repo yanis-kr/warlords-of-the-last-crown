@@ -73,9 +73,9 @@ static func _open_screen(ui, lesson: Tutorial, id: String) -> Dictionary:
     if ui.reward_panel.visible:
         return _question(ui, id)
     if ui.excavation_panel.visible:
-        if id == "dig":
+        if id == "dig" and lesson.army().tile == Scenario.FORGE:
             return _tap(_named(ui.excavation_panel, "StartExcavation"), "Digging takes the whole day and ends when your next turn begins. Start.")
-        return _tap(_named(ui.excavation_panel, "CancelExcavation"), "This is not part of the lesson. Go back.")
+        return _tap(_named(ui.excavation_panel, "CancelExcavation"), "This is not the right spot, or not the time to dig. Go back.")
     if ui.world_window.visible:
         return _tap(ui.world_window.first_focus, "This map shows where your cities lie. Close it to go on.")
     if ui.recruitment_panel.visible:
@@ -248,6 +248,9 @@ static func _dig(ui, lesson: Tutorial, army: Dictionary) -> Dictionary:
         var dark: bool = lesson.game.tile_visibility(1, Scenario.FORGE) == lesson.game.Visibility.UNEXPLORED
         if ui.map_focus_tile == Scenario.FORGE:
             var card := _named(ui.hero_items, "HeroRibbonCard%d_1" % lesson.game.factions[1].armies.find_key(army))
+            if card == null and ui.hero_chip.is_visible_in_tree():  # the list is minimized; the square of the hero would take the map away from the site
+                return _tap(ui.hero_chip, "Here lies the last relic. The mark shows even where the land is still dark. To go back to your hero, open the hero list." if dark
+                    else "Here lies the last relic, on the marked square. To go back to your hero, open the hero list.")
             var way := "Here lies the last relic. The mark shows even where the land is still dark. Now go back to your hero: tap the portrait." if dark \
                 else "Here lies the last relic, on the marked square. Now go back to your hero: tap the portrait."
             return _tap(card, way) if card != null else _square(army.tile, way)

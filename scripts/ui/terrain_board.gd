@@ -780,7 +780,6 @@ func _draw_movement_boundary(origin: Vector2, cell_size: float) -> void:
 func _draw_army_marker(center: Vector2, size_px: float) -> void:
     draw_texture_rect_region(MARKER_ATLAS, Rect2(center - Vector2.ONE * size_px / 2.0, Vector2.ONE * size_px), ARMY_MARKER)
 
-## The picture of a map site such as "treasure_chest"; gray while dimmed.
 ## Where the obelisks say the relic lies. The frame and the picture are as bright in undiscovered darkness as on seen land.
 func _draw_burial_site(center: Vector2, cell_size: float) -> void:
     var frame := Rect2(center, Vector2.ZERO).grow(cell_size * 0.44)
@@ -791,6 +790,7 @@ func _draw_burial_site(center: Vector2, cell_size: float) -> void:
     if _ring > 0.0:
         draw_circle(center, cell_size * (0.65 + 1.6 * _ring), Color(BURIAL_GOLD, 1.0 - _ring * 0.6), false, maxf(3.0, cell_size * 0.06), true)
 
+## The picture of a map site such as "treasure_chest"; gray while dimmed.
 func _draw_site(key: String, center: Vector2, size_px: float, dimmed: bool) -> void:
     draw_texture_rect(ArtAssets.site(key), Rect2(center - Vector2.ONE * size_px / 2.0, Vector2.ONE * size_px), false,
         Color("828a92") if dimmed else Color.WHITE)
