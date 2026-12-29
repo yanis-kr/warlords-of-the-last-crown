@@ -3404,7 +3404,7 @@ Approved by the owner with default decisions D1 to D10. See [docs/tad-v13-raven-
 
 ## Public kingdom intelligence (#753, #754)
 
-All seats may know every kingdom's identity, exact controlled city count (including occupied cities), living hero count (including each merged hero), and whether it has fallen. Neither total identifies a position or army. After casualty recovery, the first loss of both totals records the day and, when attributable, the opposing kingdom. Mutual destruction names no victor. Earlier saves without a known date show only fallen status. Public proclamations persist independently of private battle playback.
+All seats may know every kingdom's identity, exact controlled city count (including occupied cities), living hero count (including each merged hero), how many Crown relics it carries and obelisks it has found, and whether it has fallen. No total identifies a position or army. After casualty recovery, the first loss of both totals records the day and, when attributable, the opposing kingdom. Mutual destruction names no victor. Earlier saves without a known date show only fallen status. Public proclamations persist independently of private battle playback.
 
 ## Daily receipts (#752)
 
