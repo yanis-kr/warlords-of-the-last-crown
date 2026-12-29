@@ -21,7 +21,7 @@ const DAY_CAP = Number(process.env.XS_DAY_CAP || 60);
 const TURN_DEADLINE_MS = 120000;
 // Benign WebGL driver chatter from emulated WebKit; anything else on the console is a defect.
 const DRIVER_NOISE = /WebGL|GL_|GPU|swiftshader|ANGLE|Automatic fallback|texImage|GroupMarkerNotSet/i;
-const DISMISS = ['Continue', 'Done', 'Close', 'OK', 'Back to Map', 'Back to map', 'Not Now', 'Decide Later'];
+const DISMISS = ['Continue', 'Done', 'Close', 'Resume', 'OK', 'Back to Map', 'Back to map', 'Not Now', 'Decide Later'];
 // The finished-campaign screen: New Campaign beside a save action, and no title-menu or map controls. The title menu
 // (How to Play) never counts, and the ending is confirmed from the saved engine state before the test passes.
 const OUTCOME = names => names.includes('New Campaign') && names.includes('Save Campaign')
@@ -102,7 +102,7 @@ test('@acceptance @campaign Extra Small campaign from New Campaign to victory or
       throw new Error(`Watchdog: nothing touchable on day ${day}; regions: ${JSON.stringify(regions)}; controls: ${JSON.stringify(await names())}`);
     }
     await H.strictTap(s, [menu.x + menu.w / 2, menu.y + menu.h / 2], `Menu on day ${day}`, { minChange: 150 });
-    if ((await names()).includes('Close')) await H.press(s, 'Close', { wait: 700 });
+    if ((await names()).includes('Resume')) await H.press(s, 'Resume', { wait: 700 });
     return 'menu';
   }
 

@@ -134,7 +134,6 @@ test('@acceptance multi-turn campaign: day progression, income, Tavern hire', as
     await H.press(s, 'Journal', { wait: 1500 });
     const shot = await page.screenshot();
     await H.press(s, 'Back', { wait: 900 });
-    await H.press(s, 'Close', { wait: 700 });
     return shot;
   };
   const freshHistory = await history();

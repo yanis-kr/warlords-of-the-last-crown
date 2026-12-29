@@ -35,7 +35,7 @@ async function checkMenu(page, request, { mouse, testInfo }) {
 
   await press('Menu');
   const names = await controlNames(frame);
-  expect(names, 'the menu is in the accessibility list').toEqual(expect.arrayContaining(['Close', 'My Kingdom', 'World', 'Journal', 'Campaign', 'Skip for Now']));
+  expect(names, 'the menu is in the accessibility list').toEqual(expect.arrayContaining(['Resume', 'Save Campaign', 'Load Campaign', 'Settings', 'Game Guide', 'My Kingdom', 'World', 'Journal', 'Main Menu', 'Skip for Now']));
   for (const hidden of ['End Turn', 'Menu', 'Aldric · 1', 'Enter City']) expect(names, `${hidden} is behind the menu`).not.toContain(hidden);
   await testInfo.attach('menu.png', { body: await page.screenshot({ path: testInfo.outputPath('menu.png'), scale: 'css' }), contentType: 'image/png' });
   let end = 0;
@@ -58,17 +58,24 @@ async function checkMenu(page, request, { mouse, testInfo }) {
 
   // A keyboard or a screen reader works in the list: Escape closes the menu and the focus goes back to its button.
   await press('Menu');
-  await frame.locator('#wotlc-visible-controls button[aria-label="Close"]').focus();
+  await frame.locator('#wotlc-visible-controls button[aria-label="Resume"]').focus();
   await page.keyboard.press('Escape');
   await closed();
   await expect.poll(() => frame.locator('body').evaluate(() => document.activeElement?.getAttribute('aria-label'))).toBe('Menu');
   expect(await map()).toBe(before);
 
   await press('Menu');
+  await press('Settings', 1500);
+  expect(await controlNames(frame)).toContain('Music: Off');
+  await press('Back');
+  await closed();
+  expect(await map(), 'Settings leads back to the same map').toBe(before);
+
+  await press('Menu');
   await press('Journal', 1500);
   await press('Back');
   await closed();
-  expect(await controlNames(frame), 'a used command leaves no menu behind').not.toContain('Close');
+  expect(await controlNames(frame), 'a used command leaves no menu behind').not.toContain('Resume');
 }
 
 module.exports = { checkMenu };

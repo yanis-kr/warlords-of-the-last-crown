@@ -30,30 +30,6 @@ class Shield extends Control:
             4: draw_circle(Vector2(14, 14), 7, tint)
             _: draw_colored_polygon(PackedVector2Array([Vector2(14, 5), Vector2(22, 14), Vector2(14, 24), Vector2(6, 14)]), tint)
 
-class Sword extends Control:
-    func _init() -> void:
-        mouse_filter = MOUSE_FILTER_IGNORE
-        set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-
-    func _draw() -> void:
-        var u := size.y / 56.0
-        var h := size.y - 5 * u
-        var x := size.x / 2
-        draw_set_transform(Vector2(x, h), 0, Vector2.ONE * u)
-        for side in [-1, 1]:
-            draw_line(Vector2(38 * side, 0), Vector2(x / u * side * 0.92, 0), RealmUi.EDGE, 1)
-        draw_colored_polygon(PackedVector2Array([Vector2(-17,-1.8), Vector2(24,-1), Vector2(32,0),
-            Vector2(24,1), Vector2(-17,1.8)]), RealmUi.GOLD)
-        draw_line(Vector2(-31,0), Vector2(-17,0), RealmUi.GOLD, 2)
-        draw_circle(Vector2(-31,0), 2.6, RealmUi.GOLD)
-        draw_line(Vector2(-17,-5), Vector2(-17,5), RealmUi.GOLD, 2.8)
-
-static func campaign_action(button: Button, points: int) -> void:
-    RealmUi.style_button(button, false, points)
-    button.add_theme_stylebox_override("normal", RealmUi.box(Color(RealmUi.PAGE, 0.72), Color.TRANSPARENT, 0, 4))
-    button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    button.add_child(Sword.new())
-
 static func count(row: Dictionary, key: String, total := -1) -> String:
     var value: Variant = row.get(key)
     if not value is int or value < 0:

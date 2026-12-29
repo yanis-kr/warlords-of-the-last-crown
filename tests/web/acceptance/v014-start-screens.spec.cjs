@@ -5,7 +5,7 @@ const H = require('./helpers.cjs');
 const { openGame } = require('../helpers/portrait.cjs');
 const { controlNames, tapControl } = require('../helpers/menu.cjs');
 
-const MENU = ['New Campaign', 'How to Play', 'Settings'];
+const MENU = ['New Campaign', 'Hall of Fame', 'How to Play', 'Settings'];
 
 async function open(page, request, testInfo) {
   test.skip(testInfo.project.name !== 'iphone14-390x844', 'primary profile only');
@@ -40,7 +40,7 @@ test('@acceptance v0.14 start screens: every page opens, fits and leads back', a
   await comfortable(s, 'main menu');
   await H.shot(s, 'v014-menu-1-title');
   await visit('New Campaign', 'v014-menu-2-setup', ['Start Campaign', 'Back']);
-  expect((await controlNames(s.frame)).join(' '), 'suspended choices stay out of sight').not.toMatch(/Civilization|Small Campaign|Large|Standard|Generated/i);
+  expect((await controlNames(s.frame)).join(' '), 'suspended choices stay out of sight').not.toMatch(/Civilization|Small Campaign|Generated/i);
   await tapControl(page, s.frame, 'Back');
   await visit('Settings', 'v014-menu-3-settings', ['Back']);
   await tapControl(page, s.frame, 'Back');
@@ -88,7 +88,6 @@ test('@acceptance v0.14 New Campaign: the choices reach the game, and replacing 
   await tapControl(page, s.frame, 'Skip Introduction', { wait: 1500 });
   expect((await H.readSave(s.frame)).stamp, 'starting a campaign leaves the slot alone').toBe(before.stamp);
   await H.press(s, 'Menu');
-  await H.press(s, 'Campaign');
   await H.shot(s, 'v014-menu-11-campaign-menu');
   const slots = async () => (await controlNames(s.frame)).filter(n => /^Slot \d · /.test(n));
   await tapControl(page, s.frame, 'Save Campaign', { wait: 600 });
@@ -98,12 +97,14 @@ test('@acceptance v0.14 New Campaign: the choices reach the game, and replacing 
   await expect(s.frame.locator('html')).toHaveAttribute('data-campaign-save', 'confirmed');
   const second = await H.readSave(s.frame, '.2');
   expect(second.state.campaign.player).toBe(1);
+  await H.press(s, 'Menu');  // a save leads back to the map
   await tapControl(page, s.frame, 'Save Campaign', { wait: 600 });
   await tapControl(page, s.frame, 'Slot 2 · Day 1 · Blue Kingdom', { wait: 600 });
   await expect.poll(() => controlNames(s.frame)).toContain('Keep It');
   await H.shot(s, 'v014-menu-12-replace-question');
   await tapControl(page, s.frame, 'Keep It');
   expect((await H.readSave(s.frame, '.2')).stamp, 'Keep It keeps the save').toBe(second.stamp);
+  await H.press(s, 'Menu');
   await tapControl(page, s.frame, 'Save Campaign', { wait: 600 });
   await tapControl(page, s.frame, 'Slot 2 · Day 1 · Blue Kingdom', { wait: 600 });
   await tapControl(page, s.frame, 'Replace Save', { wait: 1500 });
