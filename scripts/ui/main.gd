@@ -28,6 +28,7 @@ const Music = preload("res://scripts/ui/music.gd")
 const GainNotice = preload("res://scripts/ui/gain_notice.gd")
 const NewDayReport = preload("res://scripts/ui/new_day_report.gd")
 const DailyTips = preload("res://scripts/ui/daily_tips.gd")
+const DailyRumors = preload("res://scripts/ui/daily_rumors.gd")
 const AttackConfirmation = preload("res://scripts/ui/attack_confirmation.gd")
 const NeutralOfferConfirmation = preload("res://scripts/ui/neutral_offer_confirmation.gd")
 const RecruitmentPanel = preload("res://scripts/ui/recruitment_panel.gd")
@@ -1150,6 +1151,9 @@ func _ready() -> void:
     new_day_report.sighting_selected.connect(_report_sighting_location)
     new_day_report.tips_hidden.connect(func() -> void:
         DailyTips.save(false, start_menu.preference_path)
+        _defer_web_semantics_sync())
+    new_day_report.rumors_hidden.connect(func() -> void:
+        DailyRumors.save(false, start_menu.preference_path)
         _defer_web_semantics_sync())
     layout.add_child(new_day_report)
     new_day_report.hide()
@@ -4348,6 +4352,10 @@ func _open_day_report() -> bool:
         context.forging = state.crown_forgers(state.player)
         context.tip = tip
         context.tip_only = tip_only
+        context.rumors = []
+        if tutorial == null and guided == null and DailyRumors.enabled(start_menu.preference_path):
+            context.rumors = state.rumors(state.player, false).map(func(rumor: Dictionary) -> String:
+                return DailyRumors.line(rumor, state.faction_label(rumor.faction)))
         new_day_report.open(receipt, state.faction_label(state.player), settlement_names, hero_names, context)
         _defer_web_semantics_sync()
         return true

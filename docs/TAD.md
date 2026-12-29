@@ -3414,6 +3414,10 @@ Treasury itemizes the actual credit, including the stipend only when settlement 
 
 Each daily report shows one short tip, after urgent news, battles and heroes and before the treasury. Day 1 has no news, so a new campaign opens with its tip alone. The day and the map decide the tip: five opening tips in order, then the general ones in turn. Tips name only what the map has and read their numbers from the rules. They are presentation: not in saves, not in the Journal, and unknown to computer players. Hide tips on the card, or Tips in Settings, turns them off on this device; day 1 then opens on the map. The tutorials show none.
 
+### Rumors (#899)
+
+Before the tip, the daily report tells what changed in the other kingdoms since the player ended their last turn: Crown relics, cities, heroes and obelisks gained or lost, such as "The Blue Kingdom has taken its third city." Rumors compare only the public totals of the World screen, so they give no position, army or treasury. The totals are remembered in the save for each human player when their turn ends; older saves have their first rumors a day later. A day without changes has no rumors, and a fallen kingdom is proclaimed instead. They are not in the Journal, and unknown to computer players. Hide rumors on the card, or Rumors in Settings, turns them off on this device, independently of the tips. The tutorials show none.
+
 ## Roadside Watchtowers (#755)
 
 New campaigns outside the tutorial place towers on spurs off frontier roads. Islands have short causeways, mountain pockets a single opening. Only flying armies, and armies with a Master of the Wild (section 10.3), can enter across the surrounding barrier. Both variants have the same rules. Older saves retain their original maps and their empty towers.
