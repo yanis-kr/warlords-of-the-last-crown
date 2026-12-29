@@ -361,5 +361,40 @@ static func _shortcuts(check: Callable, tree: SceneTree) -> void:
     overview.open_settlement(game, home.tile)
     await _frames(tree)
     check.call(Gains.texts(overview.cards).contains("short of gold"), "stock survives a treasury change without promising unaffordable troops")
+    game.factions[1].gold = 30
+    if not home.buildings.has("Archery Range"):
+        home.buildings.append("Archery Range")
+    home.production.archers = {"reserve": 2, "days_remaining": 1}
+    overview._filter_cities(1)
+    await _frames(tree)
+    var quote: Dictionary = game.kingdom_recruit_quote(1, home.tile)
+    check.call(quote.total_cost == 30 and quote.quantities.spearmen == 3 and quote.quantities.archers == 0,
+        "quick recruitment prioritizes cheaper troops under a tight budget")
+    var buy = overview.cards.find_child("RecruitAll", true, false)
+    check.call(buy != null and overview.targets.item_count == 1, "quick filter includes only affordable troops")
+    if buy != null:
+        buy.pressed.emit()
+        await _frames(tree, 6)
+        check.call(overview.visible and overview.pinned == home.tile and overview.targets.item_count == 1
+            and game.factions[1].gold == 0 and home.production.spearmen.reserve == 2
+            and overview.quick_filters.get_child(1).text == "Recruit 0", "quick purchase stays on city and refreshes counts")
+        check.call(not game.recruit_split(1, home.tile, quote.army_id, quote).success, "quick purchase cannot replay an old price")
+    overview.hide()
+    var first: int = game.selected_army(1).heroes.front().id
+    instance.troop_panel.selected_hero_id = first
+    instance._open_hero()
+    await _frames(tree)
+    var panel = instance.troop_panel
+    panel.hero_arrows[1].pressed.emit()
+    await _frames(tree)
+    check.call(panel.selected_hero_id == 700 and game.selected_army(1) == guest, "seniority arrow crosses armies")
+    var touch := InputEventScreenTouch.new()
+    touch.position = panel.hero_card.get_global_rect().get_center()
+    touch.pressed = true
+    panel._input(touch)
+    touch.position.x += panel.size.x * 0.4
+    touch.pressed = false
+    panel._input(touch)
+    check.call(panel.selected_hero_id == first, "seniority swipe returns to the founding hero")
     instance.queue_free()
     await _frames(tree)

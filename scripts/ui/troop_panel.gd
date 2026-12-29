@@ -1,6 +1,10 @@
 extends MarginContainer
 
 
+signal browse_requested(army_id: int, hero_id: int)
+var hero_arrows: Array[Button] = []
+var swipe_origin := Vector2.INF
+var swipe_finger := -1
 signal finished
 signal merge_requested
 signal split_requested
@@ -238,7 +242,19 @@ func _build_hero_card(box: VBoxContainer) -> void:
     var title_row := card_title.get_parent()
     title_row.add_child(card_level)
     title_row.move_child(card_level, card_title.get_index() + 1)
-    title_row.add_theme_constant_override("separation", 14)
+    for direction in [-1, 1]:
+        var button := Button.new()
+        button.icon = UiStyle.glyph("previous" if direction < 0 else "next")
+        button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+        button.accessibility_name = tr("Previous hero") if direction < 0 else tr("Next hero")
+        button.custom_minimum_size = Vector2(56, 44)
+        RealmUi.style_button(button, false, 16)
+        button.pressed.connect(_browse.bind(direction))
+        title_row.add_child(button)
+        title_row.move_child(button, card_title.get_index() if direction < 0 else card_level.get_index() + 1)
+        shell.track_action(button)
+        hero_arrows.append(button)
+    title_row.add_theme_constant_override("separation", 6)
     card_title.resized.connect(_fit_hero_name)
     var rank_row := HBoxContainer.new()
     rank_row.add_theme_constant_override("separation", 10)
@@ -278,7 +294,7 @@ func _build_hero_card(box: VBoxContainer) -> void:
     hero_facts = VBoxContainer.new()
     hero_facts.name = "HeroFacts"
     rows.add_child(hero_facts)
-    card_stats = RealmUi.label("", 20)
+    card_stats = RealmUi.label("", 18)
     card_stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     rows.add_child(card_stats)
     hero_extras.reparent(hero_facts)
@@ -309,6 +325,36 @@ func _build_pace(rows: VBoxContainer) -> void:
         pace_box.add_child(part)
 
 ## A long name or rank takes a smaller size before it is ever cut.
+func _browse(direction: int) -> void:
+    if not is_visible_in_tree() or open_question() != null or not hero_arrows[0].visible:
+        return
+    var owners := {}
+    var armies: Dictionary = state.factions[state.player].armies
+    for id in armies:
+        for hero: Dictionary in armies[id].heroes:
+            owners[hero.id] = id
+    var ids := owners.keys()
+    ids.sort() # Hero IDs are assigned monotonically at recruitment.
+    var index := ids.find(selected_hero_id)
+    if index >= 0 and ids.size() > 1:
+        var target: int = ids[wrapi(index + direction, 0, ids.size())]
+        browse_requested.emit(owners[target], target)
+
+func _input(event: InputEvent) -> void:
+    if not event is InputEventScreenTouch or not is_visible_in_tree() or hero_arrows.is_empty():
+        return
+    if event.pressed:
+        if swipe_finger >= 0:
+            swipe_finger = -1
+        elif event.position.y >= hero_card.global_position.y and event.position.y < pace_box.get_global_rect().end.y:
+            swipe_origin = event.position
+            swipe_finger = event.index
+    elif event.index == swipe_finger:
+        swipe_finger = -1
+        var delta: Vector2 = event.position - swipe_origin
+        if not event.canceled and absf(delta.x) > maxf(2 * absf(delta.y), size.x * 0.15):
+            _browse(-signi(int(delta.x)))
+
 func _fit_hero_name() -> void:
     _fit_words(card_title, 40, 20)
 
@@ -435,6 +481,8 @@ func _refresh_hero_card(army: Dictionary, troops_in_army: Dictionary) -> void:
     if level_up_button.visible and not HeroPresentation.Heroes.unlocked_milestones(hero).is_empty():
         card_class.text = tr(HeroPresentation.title(hero))  # Level Up takes the room of the class
     _fit_rank()
+    for arrow: Button in hero_arrows:
+        arrow.visible = state.active_hero_count(state.player) > 1 and not hero.is_empty()
     shared_command = army.heroes.size() > 1
     rank_button.visible = not hero.is_empty()
     _fit_hero_card()
@@ -453,7 +501,7 @@ func _refresh_hero_card(army: Dictionary, troops_in_army: Dictionary) -> void:
     _show_pace(ArmyPace.describe(army, hero))
     # Only the best commander counts, so with several heroes the army's bonus can differ from the shown hero's.
     card_stats.visible = army.heroes.size() > 1
-    card_stats.text = tr("Army: attack +%s, defense +%s, movement +%d") % [
+    card_stats.text = (tr("Hero leadership %d") % HeroPresentation.capacity(hero) + " | " if shared_command else "") + tr("Army: Atk +%s, Def +%s, movement +%d") % [
         _format_percent(HeroPresentation.commander_bonus(army.heroes, "attack_bonus")),
         _format_percent(HeroPresentation.commander_bonus(army.heroes, "defense_bonus")),
         Heroes.highest(army.heroes, "movement_bonus")]
@@ -493,6 +541,7 @@ func _reorder_management_sections() -> void:
             index += 1
 
 func open(game_state) -> void:
+    swipe_finger = -1
     state = game_state
     pending_disband.clear()
     hero_facts.hide()
