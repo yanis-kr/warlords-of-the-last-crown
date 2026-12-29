@@ -367,6 +367,7 @@ static func _campaign_commands(main, check: Callable, tree: SceneTree) -> void:
     var path: String = main.campaign_path
     for slot in [path, main.CampaignSlots.auto_path(path)]:
         DirAccess.remove_absolute(slot)
+        DirAccess.remove_absolute(slot + main.CampaignSlots.BACKUP)
     main._mark_progress()
     var before := _game_now(main)
     var menu = main.start_menu
@@ -462,6 +463,7 @@ static func _campaign_commands(main, check: Callable, tree: SceneTree) -> void:
     main.command_frame.hide()
     for slot in [path, main.CampaignSlots.auto_path(path)]:
         DirAccess.remove_absolute(slot)
+        DirAccess.remove_absolute(slot + main.CampaignSlots.BACKUP)
 
 static func _lesson(main, check: Callable, tree: SceneTree) -> void:
     main._start_guided_tutorial()
