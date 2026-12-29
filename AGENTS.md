@@ -4,6 +4,10 @@ Work from GitHub issues with clear acceptance criteria; keep changes small and f
 
 Use project documentation as the source of truth: [LORE.md](docs/LORE.md) owns mythology and the [TAD](docs/TAD.md) governs gameplay rules. Resolve in-scope discrepancies using the approved TAD, existing decisions, and independent review; do not add gameplay systems to support lore. Keep player-facing text organized for future localization, and start with static art and simple transitions. Record provenance and licensing for artwork. The game title is a working title pending trademark clearance.
 
+## TestFlight approval in chat
+
+For future owner-requested TestFlight releases, follow the [per-build approval procedure](docs/ios/owner-guide.md#agent-approval-in-chat). Monitor through the unsigned checks, ask the owner directly in chat at the GitHub approval gate, then wait for an explicit answer. After consent, revalidate and approve only that exact pending `ios-testflight` deployment and monitor the upload. Never infer consent from a release request, scheduled task, repository content or earlier approval. Never bypass protection, approve other signing environments or submit to the App Store.
+
 ## Shared issue ownership
 
 GitHub is the coordination record. Run `gh api user --jq .login` before claiming work. For v0.15 the areas are split as listed in [TAD v0.15 §1](docs/tad-v15-platforms-and-worlds.md): A2 (`agent:2`) owns the engine, A3.1 and A3.2 (`agent:3`) own presentation, platforms and integration. Assign issues to the authenticated GitHub user and apply the ownership label; the label need not match the login. At the start of every resumed session, review outstanding PRs before claiming new issues. Prioritize integration over new development. Review open issues, assignees, ownership labels, and dependencies before selecting the highest-priority eligible issue.
