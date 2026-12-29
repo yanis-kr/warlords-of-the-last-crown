@@ -127,6 +127,7 @@ static func _next_only(game, check: Callable, tree: SceneTree, css: Vector2) -> 
     var taps := 0
     var lost := ""
     var hidden := {}
+    var tired := ""
     var drawn := func() -> void:  # as the frame before was drawn, also while a window closes
         if game.guided_bar.is_visible_in_tree() and [game.hero_column, game.city_column].any(func(list: Control) -> bool:
                 return list.is_visible_in_tree() and list.get_global_rect().intersects(game.guided_bar.get_global_rect().grow(-1.0))):
@@ -135,6 +136,8 @@ static func _next_only(game, check: Callable, tree: SceneTree, css: Vector2) -> 
     while not game.guided.finished and taps < TAPS:
         await _settle(game, tree)
         numbers[game.guided.current().number] = true
+        if game.exchange_panel.visible and game.exchange_panel.open_question() == game.exchange_panel.moves.question:
+            tired = game.guided_next.text
         var screen := Rect2(Vector2.ZERO, game.size)
         var card: Rect2 = game.guided_bar.get_global_rect()
         var target: Rect2 = game._guided_target_rect()
@@ -150,6 +153,7 @@ static func _next_only(game, check: Callable, tree: SceneTree, css: Vector2) -> 
     game._save_campaign(false, func(_message: String) -> void: pass)
     check.call(not game.save_row.visible and not game.main_menu_button.visible and game.state.snapshot() == lesson and not FileAccess.file_exists(SAVE),
         "%s: no saving in the lesson" % css)
+    check.call(tired.contains("only as far as the most tired ones"), "%s: the lesson explains the question about tired troops: %s" % [css, tired])
     check.call(lost.is_empty(), "%s: what to tap is on the screen, and neither the card nor a list covers it%s" % [css, lost])
     check.call(game.guided.finished and numbers.size() == Scenario.STEPS.size() and game.state.winner == 1,
         "%s: Next alone finishes every step (%d taps, step %s)" % [css, taps, game.guided.current().get("id", "end")])

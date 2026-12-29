@@ -220,6 +220,17 @@ static func _recruits(check: Callable) -> void:
         and game.preview_recruit_split(1, f.gate, 0, {"spearmen": 0}).garrison.tired == {}
         and game.recruit_split(1, f.gate, 0, offer).success and game.lane(1, f.gate).movement.spearmen == 16,
         "lanes: recruits who join a tired garrison stack are announced with the moves they get")
+    # An order divided between a rested hero and that garrison tires only the garrison's part.
+    f = _city()
+    game = f.game
+    game.factions[1].gold = 10000
+    f.city.production.spearmen.reserve = 60
+    f.city.garrison_fatigue = {"spearmen": [{"quantity": 10, "spent": Vector2i(1, 2)}]}
+    var hero_army: int = game._owned_hero_location(1, f.one).army_id
+    offer = game.preview_recruit_split(1, f.gate, hero_army, {"spearmen": 38}, f.one)
+    check.call(offer.available and offer.hero.quantities.spearmen == 36 and offer.garrison.quantities.spearmen == 2 and offer.garrison.tired == {"spearmen": 16}
+        and game.recruit_split(1, f.gate, hero_army, offer).success and game.lane(1, f.one).movement.spearmen == 32 and game.lane(1, f.gate).movement.spearmen == 16,
+        "lanes: a divided order tires only the recruits in the garrison: %s %s" % [offer.hero.get("quantities"), offer.garrison.get("tired")])
 
 static func _artifacts(check: Callable) -> void:
     var f := _city()

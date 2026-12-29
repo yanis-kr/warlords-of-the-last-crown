@@ -273,7 +273,7 @@ static func _recruitment(check: Callable, tree: SceneTree, instance, panel, home
 	panel._refresh()
 	var quiet: bool = not recruit.note.text.contains("tired")
 	recruit.rows["spearmen"].plus.pressed.emit()
-	check.call(quiet and recruit.note.text.contains("New Spearmen join tired ones: 4 moves left today."),
+	check.call(quiet and recruit.note.text.contains("New Spearmen in the garrison join tired ones: 4 moves left today."),
 		"Recruit says before payment that new troops join tired ones: %s" % recruit.note.text)
 	recruit.quantities.clear()
 	home.garrison_fatigue = before.fatigue

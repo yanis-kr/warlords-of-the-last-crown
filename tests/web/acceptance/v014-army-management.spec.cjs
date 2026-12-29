@@ -202,6 +202,8 @@ test('@acceptance shared square, Merge, Split, capture and garrison transfer nev
     await openTransfer();
     await touch(/^Garrison: 20 Spearmen, /, 'the garrison\'s Spearmen', 60);
     await touch(/^Aldric, [\d.]+ moves left$/, 'the army');
+    // Aldric walked on meanwhile, so the rested Spearmen lose moves, and the game asks first.
+    await touch(/^Move them$/, 'Move them');
     await H.closeCity(s);
     await select(WARLORD);
     await step('West');

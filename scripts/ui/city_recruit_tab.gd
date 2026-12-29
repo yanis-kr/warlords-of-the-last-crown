@@ -515,9 +515,9 @@ func _advice(site: Dictionary, occupied: bool) -> String:
     var tired: Dictionary = garrison.get("tired", {})
     if tired.size() == 1:
         var troop: String = tired.keys()[0]
-        said.append(tr("New %s join tired ones: %s moves left today.") % [rows[troop].title.text, MovementFormat.from_units(tired[troop])])
+        said.append(tr("New %s in the garrison join tired ones: %s moves left today.") % [rows[troop].title.text, MovementFormat.from_units(tired[troop])])
     elif not tired.is_empty():
-        said.append(tr("New troops who join tired ones are as tired today."))
+        said.append(tr("New troops who join tired ones in the garrison are as tired today."))
     var short := {"capacity": PackedStringArray(), "gold": PackedStringArray(), "pushes": PackedStringArray()}
     for line: Dictionary in preview.get("lines", []):
         if line.selected == line.maximum and short.has(line.exclusion):
