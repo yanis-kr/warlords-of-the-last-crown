@@ -103,6 +103,7 @@ func _write_settlement_heroes_fixture(directory: String) -> bool:
 	army.heroes.append(third)
 	army.combined_number = 1
 	var output_path := directory.path_join("settlement-heroes.save")
+	game.settle_hero_troops()  # heroes were added by hand
 	if CampaignSave.write(game, false, output_path) != OK:
 		printerr("Could not write settlement heroes fixture")
 		return false
@@ -147,6 +148,7 @@ func _write_showcase_fixture(directory: String) -> bool:
 	army.heroes[0].visited_improvements[gate + sites.defense_bonus[3]] = true
 	game._update_scouting(1)
 	var output_path := directory.path_join("showcase.save")
+	game.settle_hero_troops()  # heroes were added by hand
 	if CampaignSave.write(game, false, output_path) != OK:
 		printerr("Could not write showcase fixture")
 		return false
