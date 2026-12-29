@@ -6603,7 +6603,7 @@ func _sync_web_semantics() -> void:
             # The verdict keeps its place on screen before the last round but says nothing yet.
             if shown.is_visible_in_tree() and battle_report.outcome_banner.modulate.a > 0.0:
                 settlement_text.append(shown.text)
-    if settlement_management.is_visible_in_tree():
+    if settlement_management.is_visible_in_tree() and settlement_management.open_question() == null:
         for label: Label in settlement_management.find_children("*", "Label", true, false):
             if label.is_visible_in_tree() and not label.text.strip_edges().is_empty():
                 settlement_text.append(label.text)

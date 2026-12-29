@@ -49,7 +49,7 @@ for (const [width, height] of [[390, 844], [375, 667]]) {
     await H.press(s, 'Move East', { wait: 1500 });
     await test.step('Meet Hero opens both armies, large enough to touch', async () => {
       await tap(/^Meet Hero$/, 'Meet Hero');
-      await shows([own('Spearmen'), theirs('Spearmen'), me, them, /^Split evenly$/, /^Done$/], [/^End Turn$/]);
+      await shows([own('Archers'), theirs('Spearmen'), me, them, /^Split evenly$/, /^Done$/], [/^End Turn$/]);
       const small = (await H.touchRegions(s)).filter(c => !c.clipped && c.w > 0 && Math.min(c.w, c.h) < 43.5);
       expect(small, 'touch targets under 44 pt').toEqual([]);
       await shot('exchange');
@@ -63,12 +63,12 @@ for (const [width, height] of [[390, 844], [375, 667]]) {
       await shows([/^Aldric: 12 Archers, /], [theirs('Archers')]);
     });
     await test.step('held troops ask how many', async () => {
-      await drag(own('Spearmen'), theirs('Spearmen'), 800);
+      await drag(own('Archers'), them, 800);
       await shows([/^Move$/, /^Cancel$/, /^One more$/], [/^Done$/]);
       await shot('exchange-divide');
       await tap(/^Move$/, 'Move');
       await agree();
-      await shows([/^Aldric: 4 Spearmen, /, /^Warlord \d+: 10 Spearmen, /, /^Done$/]);
+      await shows([/^Aldric: 6 Archers, /, /^Warlord \d+: 6 Archers, /, /^Done$/]);
     });
     await test.step('artifacts below the lanes: tap one, and the places that take it come into view', async () => {
       await H.drag(page, [width / 2, height - 90], [width / 2, height - 240]);
@@ -84,7 +84,7 @@ for (const [width, height] of [[390, 844], [375, 667]]) {
       await tap(/^Done$/, 'Done');
       await shows([/^Meet Hero$/, /^End Turn$/]);
       await H.press(s, 'Move East', { wait: 1500 });
-      await shows([own('Spearmen'), theirs('Spearmen'), /^Done$/], [/^End Turn$/]);
+      await shows([own('Archers'), theirs('Spearmen'), /^Done$/], [/^End Turn$/]);
       await tap(/^Done$/, 'Done again');
       await shows([/^Merge$/, /^Meet Hero$/, /^End Turn$/]);
     });

@@ -15,6 +15,7 @@ const MovementFormat = preload("res://scripts/core/movement_format.gd")
 const Battle = preload("res://scripts/core/battle.gd")
 const TWICE := 380  # ms between the taps of a double tap
 const HOLD := 0.45
+const HELD_FOR_SURE := 650  # ms by the clock
 
 ## Troops changed hands or left: the owner shows its lanes again.
 signal changed
@@ -47,6 +48,7 @@ var _last_at := 0
 var _hold: Timer
 var _holding: Array = []
 var _held := false
+var _held_from := 0
 var _shown: Dictionary = {}
 
 func setup(owner_screen: Control, shown_lanes: Array[TroopLane]) -> void:
@@ -57,6 +59,7 @@ func setup(owner_screen: Control, shown_lanes: Array[TroopLane]) -> void:
         lane.pressed_down.connect(func(key: String) -> void:
             _held = false
             _holding = [lane.side, key]
+            _held_from = Time.get_ticks_msec()
             _hold.start(HOLD))
     _hold = Timer.new()
     _hold.one_shot = true
@@ -75,7 +78,10 @@ func setup(owner_screen: Control, shown_lanes: Array[TroopLane]) -> void:
             return lane.is_visible_in_tree() and not is_same(lane.side, item.side) and not is_same(lane.side, TroopLane.EVERYONE)) \
             .map(func(lane: TroopLane) -> Dictionary: return {"control": lane, "side": lane.side})
     drag.blocked = func() -> bool: return open_question() != null
-    drag.picked_up.connect(func(item: Dictionary) -> void: _mark(item))
+    drag.picked_up.connect(func(item: Dictionary) -> void:
+        if _rested():
+            _divide_held()
+        _mark(item))
     drag.released.connect(func(_item: Dictionary) -> void:
         _hold.stop()
         if chosen.is_empty() or not chosen.divide:
@@ -131,13 +137,24 @@ func idle_text() -> String:
     return tr("Tap troops to move them. Double tap for details. Hold to divide.")
 
 func _hold_ended() -> void:
-    if _holding.is_empty() or _holding[1] in ["", TroopLane.FIGURE] or is_same(_holding[0], TroopLane.EVERYONE) or drag._moved:
+    if not drag._moved:
+        _divide_held()
+
+# Timers run late while a slow device draws few frames; the clock does not.
+func _rested() -> bool:
+    return not _held and not _holding.is_empty() and Time.get_ticks_msec() - _held_from >= HELD_FOR_SURE
+
+func _divide_held() -> void:
+    if _holding.is_empty() or _holding[1] in ["", TroopLane.FIGURE] or is_same(_holding[0], TroopLane.EVERYONE):
         return
     _held = true
     pick(_holding[0], _holding[1], true)
 
 func _tapped(side: Variant, key: String) -> void:
     _hold.stop()
+    if _rested() and is_same(_holding[0], side) and _holding[1] == key:
+        _divide_held()
+    _holding = []
     if _held:
         _held = false
         return
@@ -328,6 +345,11 @@ func _build_question() -> void:
     column.add_child(words)
     quantity = QuantityPicker.new()
     quantity.sentence = tr("%d of at most %d")
+    quantity.minus.accessibility_name = tr("One fewer")
+    quantity.plus.accessibility_name = tr("One more")
+    quantity.preset_one.accessibility_name = tr("Only one")
+    quantity.preset_half.accessibility_name = tr("Half")
+    quantity.preset_all.accessibility_name = tr("As many as possible")
     quantity.heading.add_theme_font_size_override("font_size", 23)
     column.add_child(quantity)
     quantity.value_changed.connect(func(value: float) -> void:
