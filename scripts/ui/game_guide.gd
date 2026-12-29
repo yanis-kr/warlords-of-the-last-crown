@@ -17,9 +17,9 @@ const RosterNames = preload("res://scripts/ui/settlement_summary.gd")
 const TROOP_ORDER: Array[String] = ["spearmen", "archers", "cavalry", "giant_eagles", "heavy_shooters", "dragons"]
 
 const LEGEND: Array[String] = [
-    "Long ago, the First King united the rival kingdoms through the power of a magical Crown.",
-    "After his death, the kingdom fell into war. To prevent the Crown from falling into the wrong hands, its guardians divided its power among legendary relics and scattered them across the land.",
-    "Centuries later, rival warlords rise again. Whoever reunites the relics will awaken the Crown and command the ancient powers of the kingdom — powers no mortal army can withstand.",
+    "Long ago, the First King united the rival kingdoms through the power of a magical Crown. Their realm was the First Kingdom.",
+    "After his death, the kingdom fell into war. To prevent the Crown from falling into the wrong hands, its guardians broke it at the Ancient Forge, sealed its power in legendary relics and scattered them across the land.",
+    "Centuries later, rival warlords rise again. It is said that one of them will uncover the relics and reforge the Crown. Whoever does will command the ancient powers of the First Kingdom — powers no mortal army can withstand.",
     "Conquer your rivals or reclaim the Crown.",
     "The fate of the kingdom is yours to decide.",
 ]
