@@ -31,6 +31,9 @@ static func run(check: Callable, tree: SceneTree) -> void:
     main = await _game(tree, Vector2(390, 664), GameState.EXTRA_SMALL)
     await _lesson(main, check, tree)
     main.free()
+    main = await _game(tree, Vector2(390, 664), GameState.EXTRA_SMALL)
+    await _campaign_commands(main, check, tree)
+    main.free()
     await _main_menu(check, tree)
     tree.root.size = window
     tree.root.content_scale_size = canvas
@@ -177,6 +180,9 @@ static func _fits(main, check: Callable, tree: SceneTree, css: Vector2) -> void:
     if css.x < 600.0:
         check.call(panel.size.x >= main.size.x * 0.9, "%s: it uses the width of a phone" % css)
     var place := close.get_global_rect()
+    check.call(close.text == "Resume" and close.is_visible_in_tree(), "%s: Resume is there at once" % css)
+    for id: String in ["SaveCampaign", "LoadCampaign", "Settings", "GameGuide"]:
+        check.call(panel.get_global_rect().encloses(_command(main, id).get_global_rect()), "%s: %s needs no scrolling" % [css, id])
     main.command_scroll.scroll_vertical = 100000
     await _frames(tree)
     var last: Button = null
@@ -185,7 +191,7 @@ static func _fits(main, check: Callable, tree: SceneTree, css: Vector2) -> void:
             last = button
             var points: Vector2 = button.size / main.ui_unit
             check.call(points.x >= 43.5 and points.y >= 43.5, "%s: %s is large enough %s" % [css, button.text, points])
-    check.call(close.get_global_rect() == place and panel.get_global_rect().encloses(place), "%s: Close stays in place" % css)
+    check.call(close.get_global_rect() == place and panel.get_global_rect().encloses(place), "%s: Resume stays in place" % css)
     check.call(panel.get_global_rect().encloses(last.get_global_rect()), "%s: the last command is reached" % css)
     # The browser shows its controls while the menu is open.
     tree.root.size = Vector2i(css - Vector2(0, 90))
@@ -234,7 +240,7 @@ static func _blocks(main, check: Callable, tree: SceneTree, size: String) -> voi
     check.call(main.command_frame.visible and _game_now(main) == before, "%s: wheel and keys do not reach the map" % size)
     main.command_frame.first_focus.grab_focus()
     await _key(tree, KEY_ENTER)
-    check.call(not main.command_frame.visible and _game_now(main) == before, "%s: Enter on Close only closes the menu" % size)
+    check.call(not main.command_frame.visible and _game_now(main) == before, "%s: Enter on Resume only closes the menu" % size)
     await _open(main, tree)
     main.command_frame.frame.size.y = 200
     # A pinch beside the menu: it closes only when both fingers are up.
@@ -303,7 +309,7 @@ static func _keyboard(main, check: Callable, tree: SceneTree) -> void:
     main.actions_button.grab_focus()
     await _open(main, tree)
     var focus := func() -> Control: return tree.root.gui_get_focus_owner()
-    check.call(focus.call() == main.command_frame.first_focus, "Close has the focus")
+    check.call(focus.call() == main.command_frame.first_focus, "Resume has the focus")
     var inside := true
     var seen := {}
     for step in 30:
@@ -349,6 +355,116 @@ static func _held_touch(main, check: Callable, tree: SceneTree) -> void:
     await _touch(tree, middle - Vector2(90, 90), false)
     check.call(_game_now(main) == before, "a held finger does not go on moving the map")
 
+static func _command(main, id: String) -> Button:
+    return main.command_frame.find_child(id, true, false)
+
+static func _back(main, tree: SceneTree) -> void:
+    main.start_menu.find_child("Back", true, false).pressed.emit()
+    await _frames(tree)
+
+## Saving, loading, Settings, the guide and the way out, each one tap away, and back on the map afterwards.
+static func _campaign_commands(main, check: Callable, tree: SceneTree) -> void:
+    var path: String = main.campaign_path
+    for slot in [path, main.CampaignSlots.auto_path(path)]:
+        DirAccess.remove_absolute(slot)
+        DirAccess.remove_absolute(slot + main.CampaignSlots.BACKUP)
+    main._mark_progress()
+    var before := _game_now(main)
+    var menu = main.start_menu
+    menu.preference_path = "user://menu-test.cfg"
+    for entry: Array in [["Settings", "settings"], ["GameGuide", "guide"], ["LoadCampaign", "slots"]]:
+        await _open(main, tree)
+        await _tap(tree, _command(main, entry[0]).get_global_rect().get_center())
+        await _frames(tree)
+        check.call(menu.visible and menu.page == entry[1] and not main.command_frame.visible, "%s opens from the menu" % entry[0])
+        if entry[1] == "guide":
+            menu.find_child("Topic0", true, false).pressed.emit()
+            await _back(main, tree)
+            check.call(menu.page == "guide", "a topic leads back to the guide")
+        await _back(main, tree)
+        check.call(not menu.visible and main.board.is_visible_in_tree() and _game_now(main) == before,
+            "Back from %s leads to the same map" % entry[0])
+    # On the lowest screens Settings also lists the Hall of Fame, whose Back leads to the main menu: not from a campaign.
+    main._open_settings()
+    check.call(menu.find_child("OpenHallOfFame", true, false) == null, "Settings holds no way out of a running campaign")
+    await _back(main, tree)
+
+    # A question that is turned down leaves the player on the map.
+    var dialog = main.confirm_dialog
+    await _open(main, tree)
+    _command(main, "SaveCampaign").pressed.emit()
+    check.call(dialog.visible and dialog.cancel_button.has_focus() and not main.command_frame.visible, "Save asks for the slot, and the question has the focus")
+    dialog.cancel_button.pressed.emit()
+    check.call(main.board.is_visible_in_tree() and not FileAccess.file_exists(path), "Back saves nothing")
+
+    # Nothing to lose, nothing asked.
+    await _open(main, tree)
+    _command(main, "MainMenu").pressed.emit()
+    check.call(menu.visible and menu.page == "main" and not dialog.visible, "a saved campaign is left without a question")
+    main._return_from_setup()
+
+    main.state.factions[1].gold += 1
+    await _open(main, tree)
+    _command(main, "MainMenu").pressed.emit()
+    check.call(dialog.visible and dialog.choices.get_node("SaveAndLeave").has_focus() and not menu.visible, "unsaved progress: saving first is the default")
+    dialog.cancel_button.pressed.emit()
+    check.call(main.board.is_visible_in_tree() and not menu.visible, "Cancel stays in the campaign")
+
+    # A save that does not work is told and never leads out of the campaign, also when nothing was unsaved: an autosave
+    # can be confirmed while the slot question is open.
+    main._mark_progress()
+    main.campaign_path = "user://no-such-folder/campaign.save"
+    for then: Callable in [Callable(), main._open_main_menu]:
+        main._save_campaign(false, func(message: String) -> void: main._show_save_result(message, then))
+        dialog.choices.get_node("SaveSlot1").pressed.emit()
+        check.call(dialog.visible and dialog.confirm_button.text == "Try Again" and not menu.visible, "a failed save is told and does not leave")
+        dialog.cancel_button.pressed.emit()
+    main.campaign_path = path
+    # The browser takes a moment to store a save.
+    main.saving_campaign = true
+    main._show_save_result("Saving campaign…")
+    check.call(dialog.visible and dialog.buttons().is_empty(), "the game waits while the browser stores a save")
+    main.saving_campaign = false
+    main._note_saved(main._progress_mark())
+    main._show_save_result("Campaign saved on this device.")
+    check.call(not dialog.visible and main.move_hint.text == "Campaign saved on this device.", "and says on the map when it is done")
+
+    main.state.factions[1].gold += 1
+    main._leave_for_main_menu()
+    dialog.choices.get_node("SaveAndLeave").pressed.emit()
+    dialog.choices.get_node("SaveSlot1").pressed.emit()
+    check.call(menu.visible and menu.page == "main" and main.CampaignSave.read(path).state.snapshot() == main.state.snapshot(),
+        "Save and Leave saves, then opens the main menu")
+    main._return_from_setup()
+    main.state.factions[1].gold += 1
+    main._leave_for_main_menu()
+    dialog.choices.get_node("LeaveWithoutSaving").pressed.emit()
+    check.call(menu.visible and menu.page == "main", "the campaign can be left without saving")
+
+    main._return_from_setup()
+    main.autosave_warning = "Autosave failed. Please save manually."
+    await _open(main, tree)
+    check.call(main.save_warning.is_visible_in_tree() and main.save_warning.text == main.autosave_warning, "a failed autosave is told beside Save")
+    # A route on the map has a hint of its own, which must not hide that the save worked.
+    var army: Dictionary = main.state.selected_army(main.state.player)
+    for step: Vector2i in [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP, Vector2i.DOWN]:
+        main._on_tile_pressed(army.tile + step * 2)
+        if main.follow_button.visible:
+            break
+    check.call(main.follow_button.visible and main.move_hint.text != main.SAVED_MESSAGE, "a route is shown")
+    await _open(main, tree)
+    _command(main, "SaveCampaign").pressed.emit()
+    dialog.choices.get_node("SaveSlot1").pressed.emit()
+    if dialog.visible:
+        dialog.confirm_button.pressed.emit()  # the slot is in use
+    check.call(FileAccess.file_exists(path) and main.move_hint.text == main.SAVED_MESSAGE, "a save is confirmed over a route")
+    await _open(main, tree)
+    check.call(not main.save_warning.visible, "a good save answers the autosave warning")
+    main.command_frame.hide()
+    for slot in [path, main.CampaignSlots.auto_path(path)]:
+        DirAccess.remove_absolute(slot)
+        DirAccess.remove_absolute(slot + main.CampaignSlots.BACKUP)
+
 static func _lesson(main, check: Callable, tree: SceneTree) -> void:
     main._start_guided_tutorial()
     main._restart_guided_tutorial()
@@ -357,10 +473,28 @@ static func _lesson(main, check: Callable, tree: SceneTree) -> void:
     await _open(main, tree)
     await _frames(tree, 20)
     check.call(not main.command_frame.frame.get_global_rect().intersects(main.guided_bar.get_global_rect()), "the card of the lesson stays free")
-    check.call(main.guided_next.get("control") == main.command_frame.first_focus, "the lesson points at Close")
+    check.call(main.guided_next.get("control") == main.command_frame.first_focus, "the lesson points at Resume")
     await _tap(tree, main.guided_bar.continue_button.get_global_rect().get_center())
     await _frames(tree)
     check.call(main.guided != null and not main.command_frame.visible, "Next closes the menu")
+    await _open(main, tree)
+    check.call(not main.save_row.visible and not main.main_menu_button.visible and _command(main, "Settings").is_visible_in_tree(),
+        "a lesson has Settings, but nothing to save")
+    _command(main, "Settings").pressed.emit()
+    await _frames(tree, 20)
+    check.call(main.start_menu.page == "settings" and not main._guided_target_rect().has_area(), "the lesson points at nothing on Settings")
+    await _back(main, tree)
+    check.call(main.guided != null and main.board.is_visible_in_tree() and not main.start_menu.visible, "and Back leads to the lesson")
+    # The last step ends the campaign of the lesson, but its card still waits for Finish.
+    var outcome: int = main.state.campaign_outcome
+    main.state.campaign_outcome = GameState.CampaignOutcome.STEEL
+    for id: String in ["Settings", "GameGuide"]:
+        await _open(main, tree)
+        _command(main, id).pressed.emit()
+        await _back(main, tree)
+        check.call(main.board.is_visible_in_tree() and not main.start_menu.visible and not main.reward_panel.visible,
+            "Back from %s leads to a finished lesson" % id)
+    main.state.campaign_outcome = outcome
     await _open(main, tree)
     await _tap(tree, main.guided_bar.exit_button.get_global_rect().get_center())
     await _frames(tree)

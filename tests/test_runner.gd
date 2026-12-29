@@ -2856,7 +2856,7 @@ func _test_main_scene() -> void:
     check(not instance.troop_panel.city_button.visible,
         "traveling army has no remote way into a city")
     instance.troop_panel.find_child("TroopDone", true, false).pressed.emit()
-    instance._open_campaign_menu(true)
+    instance._open_advanced_setup()
     instance.reward_choices.find_child("CampaignFirst", true, false).select(1)
     instance.reward_choices.find_child("NewCampaign", true, false).pressed.emit()
     check(instance.player_label.text == "Player 2 · Orange Kingdom" and instance.day_label.text == "Day 1",
@@ -4578,15 +4578,14 @@ func _test_save_resume_scene() -> void:
     _mount_campaign_fixture(first)
     await process_frame
     check(first.state.move_direction(1, Vector2i.RIGHT), "save fixture moves a hero before saving")
-    first.campaign_button.pressed.emit()
-    first.reward_choices.find_child("SaveCampaign", true, false).pressed.emit()
+    first.actions_button.pressed.emit()
+    first.command_frame.find_child("SaveCampaign", true, false).pressed.emit()
     _pick_slot(first)
     var active_save := CampaignSave.read(path)
     check(active_save.error == OK and not active_save.awaiting_handoff
         and active_save.state.selected_army(1).tile == Vector2i(5, 4)
-        and first.reward_choices.get_child(-1).text.contains("Campaign saved"),
-        "the map menu saves the active campaign and shows confirmation")
-    first._close_reward()
+        and first.move_hint.text.contains("Campaign saved") and first.board.is_visible_in_tree() and not first.command_frame.visible,
+        "the map menu saves the active campaign, says so and leaves the player on the map")
     first.find_child("EndTurn", true, false).pressed.emit()
     _confirm_end_turn_warning(first)
     first.handoff_save.pressed.emit()
@@ -4613,7 +4612,7 @@ func _test_save_resume_scene() -> void:
     check(resumed.board.is_visible_in_tree() and resumed.player_label.text.contains("Player 2")
         and resumed.state.selected_army(1).tile == Vector2i(5, 4)
         and not resumed.state.end_turn(1), "accepting the restored handoff preserves movement and turn ownership")
-    resumed._open_campaign_menu(true)
+    resumed._open_advanced_setup()
     resumed.reward_choices.find_child("NewCampaign", true, false).pressed.emit()
     check(resumed.state.player == 1 and resumed.state.selected_army(1).tile == Vector2i(4, 4)
         and CampaignSave.read(path).awaiting_handoff, "starting a new campaign leaves the saved slot intact")
@@ -4623,9 +4622,9 @@ func _test_save_resume_scene() -> void:
     broken.store_32(0)
     broken.close()
     var active: Dictionary = resumed.state.snapshot()
-    resumed.campaign_button.pressed.emit()
+    resumed._open_slots(false)
     resumed._resume_campaign(false, path)
-    check(resumed.reward_panel.visible and resumed.reward_choices.get_child(-1).text.contains("Could not read")
+    check(resumed.start_menu.visible and resumed.start_menu.page == "slots" and resumed.start_menu.slots_feedback.contains("Could not read")
         and resumed.state.snapshot() == active, "an unusable save reports the problem and preserves the running game")
     resumed.free()
     DirAccess.remove_absolute(path)
@@ -4637,7 +4636,7 @@ func _test_campaign_introduction() -> void:
     var intro = instance.campaign_introduction
     var presentation := FileAccess.get_file_as_string("res://docs/PRESENTATION.md")
     check(not intro.visible and instance.start_menu.visible, "launch opens the main menu without the introduction")
-    instance._open_campaign_menu(true)
+    instance._open_advanced_setup()
     instance.reward_choices.find_child("NewCampaign", true, false).pressed.emit()
     check(intro.visible and not instance.board.is_visible_in_tree() and not instance.reward_panel.visible
         and instance.state.scenario_id == GameState.EXTRA_SMALL and instance.state.day == 1,
@@ -4670,7 +4669,7 @@ func _test_campaign_introduction() -> void:
     check(not intro.visible and instance.board.is_visible_in_tree() and instance.state.snapshot() == opening
         and instance.player_label.text == "Player 1 · Blue Kingdom", "Begin Campaign opens the unchanged first turn")
 
-    instance._open_campaign_menu(true)
+    instance._open_advanced_setup()
     instance.reward_choices.find_child("NewSmallCampaign", false, false).pressed.emit()
     var small_opening: Dictionary = instance.state.snapshot()
     check(intro.visible and instance.state.scenario_id == GameState.SMALL,
@@ -4679,7 +4678,7 @@ func _test_campaign_introduction() -> void:
     check(not intro.visible and instance.board.is_visible_in_tree() and instance.state.snapshot() == small_opening,
         "Skip Introduction opens the same unchanged first turn")
 
-    instance._open_campaign_menu(true)
+    instance._open_advanced_setup()
     var computer: OptionButton = instance.reward_choices.find_child("CampaignComputer", true, false)
     computer.select(computer.get_item_index(1))
     instance.reward_choices.find_child("NewCampaign", true, false).pressed.emit()
@@ -4706,7 +4705,7 @@ func _test_campaign_introduction() -> void:
     check(not instance.campaign_introduction.visible and not instance.handoff.visible,
         "resuming a saved campaign skips the introduction")
     instance.ready_button.pressed.emit()
-    instance._open_campaign_menu(true)
+    instance._open_advanced_setup()
     instance.reward_choices.find_child("NewStandardCampaign", true, false).pressed.emit()
     instance.campaign_setup._start()
     check(instance.campaign_introduction.visible and not instance.campaign_setup.visible
@@ -4721,7 +4720,7 @@ func _test_campaign_introduction() -> void:
     instance = _new_main_scene(true)
     root.add_child(instance)
     await process_frame
-    instance._open_campaign_menu(true)
+    instance._open_advanced_setup()
     instance.reward_choices.find_child("StartTutorial", true, false).pressed.emit()
     check(not instance.campaign_introduction.visible and instance.board.is_visible_in_tree(),
         "the guided tutorial does not show the campaign introduction")
@@ -4731,13 +4730,13 @@ func _test_small_start_scene() -> void:
     var instance = _new_main_scene()
     _mount_campaign_fixture(instance)
     await process_frame
-    instance._open_campaign_menu(true)
+    instance._open_advanced_setup()
     instance.reward_choices.find_child("CampaignFirst", true, false).select(1)
     instance.reward_choices.find_child("NewSmallCampaign", false, false).pressed.emit()
     check(instance.state.scenario_id == GameState.SMALL and instance.board.state.map_size == Vector2i(40, 40)
         and instance.state.player == 2 and instance.board_and_controls.visible,
         "campaign menu starts a Small campaign with the configured first faction")
-    instance._open_campaign_menu(true)
+    instance._open_advanced_setup()
     instance.reward_choices.find_child("NewSeededCampaign", false, false).pressed.emit()
     var seed_field: LineEdit = instance.reward_choices.find_child("MapSeed", false, false)
     seed_field.text = "0"
@@ -4750,10 +4749,9 @@ func _test_small_start_scene() -> void:
     check(instance.state.scenario_id == GameState.SEEDED_SMALL and instance.state.match_seed == 12345
         and instance.state.player == 2 and instance.board.state.map_size == Vector2i(40, 40),
         "generated Small starts with the entered seed and selected first faction")
-    instance.campaign_button.pressed.emit()
-    check(instance.reward_choices.get_child(0).text.contains("Map seed 12345"),
-        "the campaign menu exposes the seed for replay")
-    instance._open_campaign_menu(true)
+    instance._refresh()
+    check(instance.seed_label.visible and instance.seed_label.text == "Map seed 12345", "the menu exposes the seed for replay")
+    instance._open_advanced_setup()
     instance.reward_choices.find_child("NewCampaign", true, false).pressed.emit()
     check(instance.state.scenario_id == GameState.EXTRA_SMALL and instance.board.state.map_size == Vector2i(24, 24),
         "campaign menu switches back to Extra Small")
@@ -4788,7 +4786,7 @@ func _test_standard_start_scene() -> void:
     var instance = _new_main_scene()
     root.add_child(instance)
     await process_frame
-    instance._open_campaign_menu(true)
+    instance._open_advanced_setup()
     instance.reward_choices.find_child("NewStandardCampaign", true, false).pressed.emit()
     var setup = instance.campaign_setup
     check(setup.visible and setup.colors.size() == 4 and not instance.board.is_visible_in_tree(),
@@ -4844,7 +4842,7 @@ func _test_standard_start_scene() -> void:
     instance._show_finished_campaign()
     var completed: Dictionary = instance.state.snapshot()
     var saved_bytes := FileAccess.get_file_as_bytes(save_path)
-    instance._open_campaign_menu(true)
+    instance._open_advanced_setup()
     var standard_button: Button = instance.reward_choices.find_child("NewStandardCampaign", true, false)
     check(standard_button != null and instance.state.snapshot() == completed
         and FileAccess.get_file_as_bytes(save_path) == saved_bytes,
@@ -4872,7 +4870,7 @@ func _test_large_start_scene() -> void:
     var instance = _new_main_scene()
     root.add_child(instance)
     await process_frame
-    instance._open_campaign_menu(true)
+    instance._open_advanced_setup()
     instance.reward_choices.find_child("NewLargeCampaign", true, false).pressed.emit()
     var setup = instance.campaign_setup
     check(setup.visible and setup.controllers.size() == 6 and not instance.board.is_visible_in_tree(),
@@ -5125,7 +5123,7 @@ func _test_computer_handoff_scene() -> void:
     var instance = _new_main_scene()
     _mount_campaign_fixture(instance)
     await process_frame
-    instance._open_campaign_menu(true)
+    instance._open_advanced_setup()
     var starter: OptionButton = instance.reward_choices.find_child("CampaignFirst", true, false)
     var opponent: OptionButton = instance.reward_choices.find_child("CampaignComputer", true, false)
     starter.select(starter.get_item_index(2))
@@ -6934,8 +6932,8 @@ func _test_adventure_carousel() -> void:
         and instance.direction_buttons[Vector2i(0, -1)].accessibility_name == "Move North"
         and instance.direction_buttons[Vector2i(1, -1)].accessibility_name == "Move North East",
         "the eight-direction dial stays permanent with a center Done control")
-    check(instance.campaign_button.visible and not instance.campaign_button.disabled,
-        "A-1 regression: Campaign (save, load) stays reachable from the menu while a hero is selected")
+    check(instance.save_row.visible and instance.main_menu_button.visible,
+        "A-1 regression: saving and loading stay reachable from the menu while a hero is selected")
     check(instance.settlement_management.find_child("CityBack", true, false) != null
         and instance.settlement_management.find_child("CityBack", true, false).accessibility_name == "Back to map"
         and instance.settlement_management.find_child("ManageArmies", true, false) != null
@@ -7701,15 +7699,14 @@ func _test_default_campaign_menu() -> void:
     check(instance.state.move_direction(1, Vector2i.RIGHT), "the running campaign makes unsaved progress")
     var running: Dictionary = instance.state.snapshot()
 
-    instance.campaign_button.pressed.emit()
-    instance.reward_choices.find_child("NewCampaign", true, false).pressed.emit()
+    instance._open_new_campaign_setup()
     _press_start_menu(instance, "KingdomOrange")
     _press_start_menu(instance, "DifficultyHard")
     _press_start_menu(instance, "FirstTurnComputer")
     _press_start_menu(instance, "Back")
-    check(not menu.visible and instance.state.snapshot() == running and FileAccess.get_file_as_bytes(path) == first_save,
-        "leaving the setup keeps the running campaign and its save")
-    instance.reward_choices.find_child("NewCampaign", true, false).pressed.emit()
+    check(not menu.visible and instance.board.is_visible_in_tree() and instance.state.snapshot() == running
+        and FileAccess.get_file_as_bytes(path) == first_save, "leaving the setup keeps the running campaign and its save")
+    instance._open_new_campaign_setup()
     _press_start_menu(instance, "KingdomOrange")
     _press_start_menu(instance, "DifficultyHard")
     _press_start_menu(instance, "FirstTurnComputer")
@@ -7786,7 +7783,7 @@ func _test_tutorial_menu() -> void:
     root.add_child(instance)
     await process_frame
     var can_continue: bool = instance.start_menu.find_child("ResumeCampaign", true, false) != null
-    instance._open_campaign_menu(true)
+    instance._open_advanced_setup()
     var start: Button = instance.reward_choices.find_child("StartTutorial", true, false)
     check(can_continue and start != null,
         "the main menu offers Continue and the retained setup starts the practice map")

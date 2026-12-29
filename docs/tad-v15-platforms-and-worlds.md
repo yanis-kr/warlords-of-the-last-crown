@@ -62,7 +62,7 @@ A screen sizes things in points (`ui_unit`, `CityUi.unit`) and chooses between a
 - **Open roads (0.17.9, owner, #864).** Heroes with a small army or none can use the roads without stepping aside. Guards attack on the eight squares around them, so no road that joins castles, villages, crossings or open places runs there, and neither does the road to a watchtower. On Extra Small and generated Small no guarded site has a road beside it at all. On Standard and Large a side road may end at the guarded site it leads to. Bands that only make an offer do not attack and may stand by a road. The authored Small map (`small`), which New Campaign does not offer, keeps its old layout.
 - **Dragon Lairs (0.17.9, owner, #864).** A lair stands on hills at the foot of mountains, never in woods or on open plains, and at least nine squares from every capital. `lair_mountains.gd` raises the mountains after the roads and only where every place stays within reach. On generated Small the other half gets the same hills, so both kingdoms have equally long ways.
 - **Watchtower roads (0.17.9, owner, #865).** The road to a watchtower costs a road's movement. This follows from the tower's position, so it holds in older saves too.
-- New snapshots record `generator_version` (7 since 0.21.0). Missing metadata means version 0. The saved terrain, locations, settlements and burial tile remain authoritative. Loading never regenerates geography from a seed. Increment the generator version when changing layout generation.
+- New snapshots record `generator_version` (7 since 0.22.0). Missing metadata means version 0. The saved terrain, locations, settlements and burial tile remain authoritative. Loading never regenerates geography from a seed. Increment the generator version when changing layout generation.
 
 **Loot and excavation (#664).** On every size, battle spoils enter the backpack without changing equipment. Automatic pickup stops at 12 backpack items. The player can collect the remainder explicitly. If a second defender holds the square, overflow stays on the winner’s square. A player-controlled hero pauses at a revealed dig site. On Extra Small a player who holds all relics is asked before the Crown is forged (#693, `docs/TAD.md` §2.2).
 
@@ -265,11 +265,13 @@ The card of the Guided Tutorial stays usable below a blocking window.
 
 ### 9.5 The menu (#688)
 
-The menu is a blocking window. It opens at the upper left, by its button, in the Raven Crown style, with a fixed header and Close. A tap outside closes it. Every command can be reached and pressed, the last one included, and a drag that begins on a command scrolls and presses nothing.
+The menu is a blocking window. It opens at the upper left, by its button, in the Raven Crown style, with a fixed header and Resume, which closes it. A tap outside closes it. Every command can be reached and pressed, the last one included, and a drag that begins on a command scrolls and presses nothing.
 
 On a phone it is nearly as wide as the screen and as tall as its content or the visible height allows. On iPad and desktop it is a panel of about 360 points under the button.
 
 **A command closes the menu.** Coming back from the screen it opened leads to the map, not to the menu.
+
+**One menu, one tap.** Everything a player looks for while playing is in this menu; there is no second Campaign screen. Resume stays in the header and is the gold button. Save Campaign, Load Campaign, Settings and the Game Guide come first and never need scrolling on a phone held upright; then the places, the orders, the Journal and Main Menu, and on seeded maps the seed. Saving asks for a slot, says on the map that it worked and leaves the player there; a save that failed offers to try again. A failed autosave is told beside Save. Main Menu with unsaved progress offers Save and Leave (default), Leave Without Saving and Cancel. New Campaign is on the main menu. A lesson has Settings and the guide, but no saving, and keeps its own way out. `menu_acceptance.gd` checks it.
 
 **The game ends where the visible page ends.** When the browser shows less of the page than it laid out, for example under its own controls, `web/bootstrap.js` makes the game that much shorter (`visualViewport`). While the page is zoomed in, the height stays as it is.
 
@@ -334,7 +336,7 @@ What a hero can do where it stands is offered by buttons beside the movement dia
 | Previous, Next, or a city on the large world map | That city, same tab |
 | Back in a city | Map, hero screen or Kingdom Report, wherever the player came from |
 | Menu button | Opens the menu |
-| Close, Escape or a tap outside the menu | Closes it and nothing else |
+| Resume, Escape or a tap outside the menu | Closes it and nothing else |
 
 **Older rules this replaces**
 

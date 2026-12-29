@@ -29,7 +29,7 @@ test('@acceptance touch targets: every control on the major screens is at least 
   await audit(s, 'adventure map', bad, { minCount: 2 });
   await H.press(s, 'Menu', { wait: 900 });
   await audit(s, 'menu drawer', bad);
-  await H.press(s, 'Close', { wait: 700 });
+  await H.press(s, 'Resume', { wait: 700 });
   await H.openCity(s);
   await audit(s, 'city hub', bad);
   await H.press(s, 'Manage the armies here', { wait: 1200 });

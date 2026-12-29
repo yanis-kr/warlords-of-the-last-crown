@@ -17,7 +17,7 @@ static func run(check: Callable, tree: SceneTree) -> void:
         "tavern": func(main) -> void: main._open_city_from_map(main.state.selected_army(main.state.player).tile, 3),
         "kingdom": func(main) -> void: main._open_kingdom(),
         "journal": func(main) -> void: main._open_report_history(),
-        "campaign menu": func(main) -> void: main._open_campaign_menu(),
+        "menu": func(main) -> void: main.actions_button.pressed.emit(),
     }
     for title: String in ["setup", "settings", "how_to", "guide", "topic", "legend"]:
         screens["start: " + title] = func(main) -> void:

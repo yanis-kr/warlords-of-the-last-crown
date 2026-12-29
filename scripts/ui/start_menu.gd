@@ -48,11 +48,12 @@ var choices: CampaignChoices
 var hall_path := HallOfFame.PATH
 var hall_map := 0  # 0 = all maps, else the index in CampaignChoices.MAPS + 1
 var hall_difficulty := 0  # 0 = all
-var over_campaign := false  # the setup screen was opened from a running campaign
+var over_campaign := false  # the page was opened from a campaign, so its Back leads there
 var slots: Array[Dictionary] = []
 var saved_summary := ""  # "" when there is no save that can be continued
 var version_text := ""
 var feedback := ""
+var slots_feedback := ""  # why a save could not be opened
 var _margin: MarginContainer
 var _column: VBoxContainer
 var css_unit := Callable()  # canvas px per CSS px, from the scene that owns this menu
@@ -75,10 +76,20 @@ func open_main(summary: String, message := "") -> void:
     feedback = message
     _show("main")
 
-func open_slots(entries: Array[Dictionary], running: bool) -> void:
+func open_slots(entries: Array[Dictionary], running: bool, message := "") -> void:
     over_campaign = running
     slots = entries
+    slots_feedback = message
     _show("slots")
+
+## Settings and the Game Guide while a campaign is running.
+func open_settings() -> void:
+    over_campaign = true
+    _show("settings")
+
+func open_guide() -> void:
+    over_campaign = true
+    _show("guide")
 
 func open_setup(summary: String, running := false) -> void:
     over_campaign = running
@@ -232,6 +243,8 @@ func _squeeze(actions: BoxContainer, room: float) -> void:
 
 func _build_slots() -> void:
     _header(tr("Saved Games"), _leave_setup)
+    if not slots_feedback.is_empty():
+        _column.add_child(_text(slots_feedback, 16, true, true))
     var body := _scroll_body()
     for index in slots.size():
         var entry: Dictionary = slots[index]
@@ -410,7 +423,7 @@ func _draw_kingdom(art: Control, color: Color) -> void:
 # ---- settings -------------------------------------------------------------------------------------------------
 
 func _build_settings() -> void:
-    _header(tr("Settings"), _show.bind("main"))
+    _header(tr("Settings"), _leave_setup)
     var body := _scroll_body()
     var sheet := _sheet(body)
     _section(sheet, tr("Animations"))
@@ -426,7 +439,7 @@ func _build_settings() -> void:
     _section(sheet, tr("Tips"))
     _segments(sheet, "Tips", tr("Tips"), SOUND_LABELS, 0 if DailyTips.saved(preference_path) else 1, TIP_NOTES,
         func(index: int) -> void: DailyTips.save(index == 0, preference_path))
-    if _hall_in_settings():
+    if _hall_in_settings() and not over_campaign:
         var hall := _menu_button("OpenHallOfFame", tr("Hall of Fame"), open_hall, false, "", body)
         RealmUi.focus_inside(hall)
     var about := _sheet(body, true)
@@ -516,7 +529,7 @@ func _build_how_to() -> void:
     _menu_button("OpenLegend", tr("The Legend"), _show.bind("legend"), false, "", sheet)
 
 func _build_guide() -> void:
-    _header(tr("Game Guide"), _show.bind("how_to"))
+    _header(tr("Game Guide"), closed.emit if over_campaign else _show.bind("how_to"))
     var body := _scroll_body()
     body.add_theme_constant_override("separation", int(_u(8)))
     var topics := GameGuide.topics()

@@ -96,7 +96,7 @@ static func _open_screen(ui, lesson: Tutorial, id: String) -> Dictionary:
         other.close = true
         return other
     if ui.command_frame.visible:
-        return _tap(_named(ui.command_frame, "CloseActions"), "The menu holds the rarer orders. Close it to go on.")
+        return _tap(_named(ui.command_frame, "CloseActions"), "The menu holds settings, the guide and the rarer orders. Resume leads back.")
     return {}
 
 static func _question(ui) -> Dictionary:
