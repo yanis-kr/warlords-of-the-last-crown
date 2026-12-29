@@ -51,7 +51,12 @@ func _run() -> void:
     var hero: Dictionary = state.selected_army(me).heroes[0]
     receipt.levelups = [hero.id]
     var names := {home: "Blue Capital"}
-    instance.new_day_report.open(receipt, state.faction_label(me), names, {hero.id: hero.name}, instance._report_context(receipt, names))
+    var context: Dictionary = instance._report_context(receipt, names)
+    var rumors = load("res://scripts/ui/daily_rumors.gd")
+    context.rumors = [rumors.line({"kind": "crown_relics", "before": 1, "now": 2}, "Orange Kingdom"),
+        rumors.line({"kind": "cities", "before": 2, "now": 3}, "Orange Kingdom")]
+    context.tip = load("res://scripts/ui/daily_tips.gd").for_day(state.day, state.scenario_id)
+    instance.new_day_report.open(receipt, state.faction_label(me), names, {hero.id: hero.name}, context)
     await save.call("2-busy")
     instance.new_day_report.scroll.scroll_vertical = 9999
     await save.call("3-busy-end")

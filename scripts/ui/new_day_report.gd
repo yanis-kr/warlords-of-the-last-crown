@@ -8,6 +8,7 @@ signal settlement_selected(tile: Vector2i)
 signal hero_selected(hero_id: int)
 signal sighting_selected(tile: Vector2i)
 signal tips_hidden
+signal rumors_hidden
 
 const Movement = preload("res://scripts/core/movement.gd")
 const Battle = preload("res://scripts/core/battle.gd")
@@ -28,7 +29,8 @@ var done: Button
 var seal: TextureRect
 var scroll: ScrollContainer
 ## Facts read from the state beside the receipt: "viewer", "factions" {id: label}, "heroes" {id: hero},
-## "castles" [capital tiles], "fallen" [markers], "tip" (Tip of the day, or empty) and "tip_only" (a day without news).
+## "castles" [capital tiles], "fallen" [markers], "tip" (Tip of the day, or empty), "tip_only" (a day without news)
+## and "rumors" [lines about the other kingdoms].
 var _context := {}
 var _receipt := {}
 var _finished_once := false
@@ -283,6 +285,7 @@ func _build_rows() -> void:
         warning.present(sighting, str(_context.get("factions", {}).get(sighting.faction, tr("Unknown kingdom"))))
     _build_war()
     _build_heroes()
+    _build_rumors()
     _build_tip()
     _build_treasury()
     _build_cities()
@@ -290,35 +293,52 @@ func _build_rows() -> void:
 ## Advice for the day, with its own way out: hiding the tips here is the same choice as in Settings.
 func _build_tip() -> void:
     var tip := str(_context.get("tip", ""))
-    if tip.is_empty():
-        return
+    if not tip.is_empty():
+        _optional_card(tr("Tip of the day"), "DailyTip", [tip], "HideTips", tr("Hide tips"),
+            tr("Tips are off. You can turn them on in Settings."), tips_hidden)
+
+## What changed in the other kingdoms since the player's last turn (#899), hidden the same way.
+func _build_rumors() -> void:
+    var rumors: Array = _context.get("rumors", [])
+    if not rumors.is_empty():
+        _optional_card(tr("Rumors"), "DailyRumors", rumors, "HideRumors", tr("Hide rumors"),
+            tr("Rumors are off. You can turn them on in Settings."), rumors_hidden)
+
+## Lines on one plate, and a button that turns this kind of card off. `off` then takes the place of the lines.
+func _optional_card(title: String, card_name: String, lines: Array, button_name: String, button_text: String, off: String,
+        turned_off: Signal) -> void:
     var points := CityUi.unit(self)
-    _section(tr("Tip of the day"))
+    _section(title)
     var card := PanelContainer.new()
-    card.name = "DailyTip"
+    card.name = card_name
     card.add_theme_stylebox_override("panel", RealmUi.box(RealmUi.PLATE, RealmUi.EDGE, 1, 10.0))
     rows.add_child(card)
     var column := VBoxContainer.new()
     column.add_theme_constant_override("separation", int(8 * points))
     card.add_child(column)
-    var words := _text(tip, 16.0 * points)
-    words.name = "DailyTipText"
-    words.accessibility_live = AccessibilityServer.LIVE_POLITE
-    column.add_child(words)
-    var hide_tips := Button.new()
-    hide_tips.name = "HideTips"
-    hide_tips.text = tr("Hide tips")
-    hide_tips.custom_minimum_size.y = 44
-    UiStyle.keep_touch_height(hide_tips, 44.0)
-    hide_tips.size_flags_horizontal = Control.SIZE_SHRINK_END
-    hide_tips.mouse_filter = Control.MOUSE_FILTER_PASS  # dragging it scrolls the report
-    RealmUi.style_button(hide_tips, false, int(15 * points))
-    hide_tips.pressed.connect(func() -> void:
-        words.text = tr("Tips are off. You can turn them on in Settings.")
-        hide_tips.hide()
+    var labels: Array[Label] = []
+    for text: String in lines:
+        var words := _text(text, 16.0 * points)
+        words.name = card_name + "Text" + ("" if labels.is_empty() else str(labels.size() + 1))
+        words.accessibility_live = AccessibilityServer.LIVE_POLITE
+        column.add_child(words)
+        labels.append(words)
+    var hide_card := Button.new()
+    hide_card.name = button_name
+    hide_card.text = button_text
+    hide_card.custom_minimum_size.y = 44
+    UiStyle.keep_touch_height(hide_card, 44.0)
+    hide_card.size_flags_horizontal = Control.SIZE_SHRINK_END
+    hide_card.mouse_filter = Control.MOUSE_FILTER_PASS  # dragging it scrolls the report
+    RealmUi.style_button(hide_card, false, int(15 * points))
+    hide_card.pressed.connect(func() -> void:
+        labels[0].text = off
+        for index in range(1, labels.size()):
+            labels[index].hide()
+        hide_card.hide()
         done.grab_focus()
-        tips_hidden.emit())
-    column.add_child(hide_tips)
+        turned_off.emit())
+    column.add_child(hide_card)
 
 ## A rival is forging the Crown: this turn is the last chance to stop it, so it comes before everything else (#789).
 func _build_forging() -> void:

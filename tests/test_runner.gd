@@ -75,6 +75,7 @@ func _run_tests() -> void:
     await preload("res://tests/v015_maps_acceptance.gd").run(check, self)
     await preload("res://tests/hot_seat_acceptance.gd").run(check, self)
     await preload("res://tests/daily_tips_acceptance.gd").run(check, self)
+    await preload("res://tests/daily_rumors_acceptance.gd").run(check, self)
     await preload("res://tests/hero_view_acceptance.gd").run(check, self)
     preload("res://tests/v012_artifact_combat_acceptance.gd").run(check)
     preload("res://tests/v012_visit_audit_acceptance.gd").run(check)
@@ -391,6 +392,7 @@ func _test_turn_order_after_elimination(seat_count: int) -> void:
     for seat in range(seat_count, 2, -1):
         game.factions[seat] = Scenario.create_faction("Human", Vector2i(seat, 10), seat)
         game.factions[seat].excavations = {}
+        game.factions[seat].fragments = {}
         game.factions[seat].tavern = {"generation": 0, "last_recruit_day": 0, "previously_recruited": false}
         game._explored[seat] = {}
         game._refresh_candidates(seat)
