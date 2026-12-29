@@ -455,7 +455,7 @@ static func _play_army(game: GameState, army_id: int) -> void:
         return
     _form_column(game, army_id)
     if _commands_home(game, army_id):
-        _recruit_local(game)
+        _hold_home(game)
         return
     var visited := {}
     for _action in range(24):
@@ -517,7 +517,33 @@ static func _commands_home(game: GameState, army_id: int) -> bool:
         return false
     var home: Dictionary = game.factions[game.player].capital
     var armies: Dictionary = game.factions[game.player].armies
-    return home.owner == game.player and armies.size() > 1 and armies[army_id].tile == home.tile
+    return home.owner == game.player and armies.size() > 1 and armies[army_id].tile == home.tile \
+            and game.army_ids_at(game.player, home.tile).min() == army_id
+
+## The commander recruits, uses what is at the gate and beats a clearly weaker army beside it. The winner of
+## a battle takes the loser's square, so it strikes only when it can also step back to the gate today.
+static func _hold_home(game: GameState) -> void:
+    var p := game.player
+    _recruit_local(game)
+    if game.collect_loot(p) and game.campaign_outcome != GameState.CampaignOutcome.ONGOING:
+        return
+    var army := game.selected_army(p)
+    _claim_here(game, army)
+    var gate: Vector2i = army.tile
+    var plan := game._movement_plan(p)
+    for direction: Vector2i in Movement.DIRECTIONS:
+        var tile := gate + direction
+        if not game.can_attack_army(p, tile) or not game.attack_estimate(p, tile) in ["Favorable", "Undefended"] \
+                or not game.known_interceptors(p, tile).is_empty():
+            continue
+        var back := Movement.step_cost(plan.terrain, tile, gate, plan.flies, plan.relief, plan.access)
+        var out := Movement.step_cost(plan.terrain, gate, tile, plan.flies, plan.relief, plan.access)
+        if back <= 0 or out + back > plan.remaining:
+            continue
+        if _attacked(gate, tile, "army", game.attack_army(p, tile)) \
+                and game.campaign_outcome == GameState.CampaignOutcome.ONGOING and game.selected_army(p).get("tile", gate) == tile:
+            _walk(game, gate)
+        return
 
 # Trade one scouting turn for a full ranged batch only at a quiet home
 # gate. An immediate objective or an army too full to benefit goes first.

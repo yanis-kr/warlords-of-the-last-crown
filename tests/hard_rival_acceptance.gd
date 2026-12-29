@@ -49,6 +49,28 @@ static func _home_command(check: Callable) -> void:
         check.call(guards.is_empty() != case[2], "difficulty %d, day %d: a hero %s the capital" % [case[0], case[1], "leads at" if case[2] else "leaves"])
         if case[2]:
             check.call(guards[0].troops.get("spearmen", 0) >= stock and stock > 0, "and has the city's recruits there: %s" % [guards[0].troops])
+    # Two armies on the gate: one holds it, the other goes.
+    var shared := _two_heroes(Game.AiDifficulty.HARD, 4)
+    var gate: Vector2i = shared.factions[1].capital.tile
+    for army: Dictionary in shared.factions[1].armies.values():
+        army.tile = gate
+    shared._update_scouting(1)
+    AI.play_turn(shared)
+    var held: Array = shared.factions[1].armies.values().filter(func(army: Dictionary) -> bool: return army.tile == gate)
+    check.call(shared.factions[1].armies.size() == 2 and held.size() == 1, "only one of two armies holds the gate: %d" % held.size())
+    # A weak army beside the gate is beaten, and the commander stays.
+    var raid := _two_heroes(Game.AiDifficulty.HARD, 4)
+    var foe: Dictionary = raid.selected_army(2)
+    foe.troops = {"spearmen": 1}
+    foe.troop_origins = Game.TroopRoster.from_counts(foe.troops, raid.factions[2].civilization)
+    foe.tile = gate + Vector2i(1, 0)
+    raid._update_scouting(1)
+    raid.player = 1
+    var commander: int = raid.army_ids_at(1, gate).min()
+    raid.select_army(1, commander)
+    check.call(raid.can_attack_army(1, foe.tile), "the weak army is within reach of the gate")
+    AI._hold_home(raid)
+    check.call(raid.factions[2].armies.is_empty() and raid.factions[1].armies[commander].tile == gate, "the commander beats it and is back at the gate")
     var alone := Game.new(1, 3, Game.EXTRA_SMALL)
     alone.ai_difficulties[1] = Game.AiDifficulty.HARD
     AI.play_turn(alone)
