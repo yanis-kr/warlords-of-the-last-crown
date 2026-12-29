@@ -4,6 +4,7 @@ extends RefCounted
 const Game = preload("res://scripts/core/game_state.gd")
 const Lanes = preload("res://scripts/core/hero_lanes.gd")
 const Movement = preload("res://scripts/core/movement.gd")
+const CampaignSave = preload("res://scripts/core/campaign_save.gd")
 
 static func run(check: Callable) -> void:
     _shares(check)
@@ -13,6 +14,7 @@ static func run(check: Callable) -> void:
     _tiredness(check)
     _refusals(check)
     _recruits(check)
+    _new_heroes(check)
     _artifacts(check)
     _saves(check)
 
@@ -140,6 +142,21 @@ static func _tiredness(check: Callable) -> void:
     check.call(game.change_lanes(1, preview).success and f.second.movement_spent == Vector2i(1, 2)
         and _change(game, f.gate, f.two, [{"spearmen": 10, "archers": 7}, {"cavalry": 4}]).success
         and f.second.movement_spent == Vector2i(1, 2), "lanes: handing them back does not refresh the hero")
+    # Fresh troops who join tired ones lose moves as well.
+    f = _city()
+    game = f.game
+    f.city.garrison_capacity = 60
+    f.city.garrison_fatigue = {"archers": [{"quantity": 6, "spent": Vector2i(1, 1)}]}
+    preview = game.preview_lanes(1, f.gate, f.one, [{"spearmen": 10, "archers": 14}, {"spearmen": 8}])
+    check.call(preview.tired == [{"moving": f.one, "troop": "archers", "before": 32, "after": 0}],
+        "lanes: fresh troops who join a tired garrison stack are announced")
+    f.first.movement_spent = Vector2i(1, 1)
+    preview = game.preview_lanes(1, f.gate, f.one, [{"archers": 6}, {"spearmen": 18, "archers": 8}])
+    check.call(preview.tired == [{"moving": f.gate, "troop": "spearmen", "before": 32, "after": 0}],
+        "lanes: fresh garrison troops who join a tired hero are announced")
+    preview = game.preview_lanes(1, f.one, f.two, [{"spearmen": 8, "archers": 8, "cavalry": 4}, {}])
+    check.call(preview.tired == [{"moving": f.two, "troop": "cavalry", "before": 64, "after": 0}],
+        "lanes: and so are those of a fresh hero")
     # A relay through the garrison: one tired spearman, then the whole stack to the other, rested hero.
     f = _city()
     game = f.game
@@ -206,6 +223,31 @@ static func _artifacts(check: Callable) -> void:
     check.call(game.preview_artifact(1, f.one, "helmet", f.two, "helmet", Game.Artifacts.HELM).available,
         "lanes: it can go once they are fewer")
 
+## Whoever is hired or called back starts without troops, and nobody's troops drift when a limit changes.
+static func _new_heroes(check: Callable) -> void:
+    var f := _city()
+    var game = f.game
+    f.second.tile = f.gate + Vector2i(0, 3)
+    var hired: Dictionary = Game.Heroes.create(game._next_hero_id, "Warlord", "Godric")
+    game._next_hero_id += 1
+    game._place_recruited_hero(hired, f.gate)
+    var kept: bool = game.lane(1, f.one).troops == {"spearmen": 8, "archers": 8} and game.lane(1, hired.id).troops.is_empty()
+    hired.leadership += 25
+    check.call(kept and game.lane(1, f.one).troops == {"spearmen": 8, "archers": 8} and game.lane(1, hired.id).troops.is_empty(),
+        "lanes: a hired hero takes nobody's troops")
+    f = _city()
+    game = f.game
+    f.second.tile = f.gate + Vector2i(0, 3)
+    var fallen: Dictionary = Game.Heroes.create(game._next_hero_id, "Warlord", "Edric")
+    fallen.leadership += 5
+    game._next_hero_id += 1
+    game.fallen_heroes[fallen.id] = {"hero": fallen, "faction": 1, "tile": f.gate}
+    game.factions[1].gold = 100000
+    game.select_army(1, game._owned_hero_location(1, f.one).army_id)
+    var risen: bool = game.resurrect_hero(1, fallen.id)
+    check.call(risen and game.lane(1, f.one).troops == {"spearmen": 8, "archers": 8} and game.lane(1, fallen.id).troops.is_empty(),
+        "lanes: a hero called back takes nobody's troops (%s %s)" % [risen, game.resurrection_options(1)])
+
 static func _saves(check: Callable) -> void:
     var f := _city()
     var game = f.game
@@ -219,5 +261,11 @@ static func _saves(check: Callable) -> void:
     copy = Game.new()
     check.call(copy.restore_snapshot(data) and copy.selected_army(1).troops == game.selected_army(1).troops
         and Lanes.within(copy.selected_army(1).heroes, Lanes.of(copy.selected_army(1)), {}), "lanes: a save without shares still loads")
+    var path := "user://hero-lanes-%d.save" % Time.get_ticks_usec()
+    var written := CampaignSave.write(copy, false, path)
+    var loaded := CampaignSave.read(path)
+    DirAccess.remove_absolute(path)
+    check.call(written == OK and loaded.error == OK and loaded.state.selected_army(1).get("hero_troops") == Lanes.of(copy.selected_army(1)),
+        "lanes: loading such a save from its file settles the shares once")
     data.factions[1].armies[id_one].hero_troops = {f.one: {"spearmen": -3}}
     check.call(not Game.new().restore_snapshot(data), "lanes: broken shares are refused")

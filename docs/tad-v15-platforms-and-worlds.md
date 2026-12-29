@@ -217,7 +217,7 @@ Back leads to where the player came from: the map, the hero screen or the Kingdo
 | Quantity and Max | Fewer, More and Max for each troop |
 | Room and leadership, and what limits the purchase | The hero and garrison boxes and the note below the rows |
 | Recruit All for the garrison or the visiting army | Select all, then one order: the hero first, then the garrison (#694) |
-| Buy for Garrison while a hero is in the city | **Not offered.** The order fills the hero first (#694); Transfer troops moves them afterwards |
+| Buy for Garrison while a hero is in the city | **Not offered.** The order fills the hero first (#694); the lanes below move them afterwards (#888) |
 | Tavern | Tavern page of City Management |
 
 ### 9.2 From city to city (#686)

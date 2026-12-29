@@ -354,6 +354,13 @@ func restore_snapshot(data: Dictionary, migrate_army_numbers := true, migrate_fo
     _evaluate_xs_crown()
     return true
 
+## Saves from before heroes led their own troops: settle the shares once, so they no longer depend on leadership.
+func settle_hero_troops() -> void:
+    for faction: Dictionary in factions.values():
+        for army: Dictionary in faction.armies.values():
+            if not army.has("hero_troops"):
+                HeroLanes.store(army, HeroLanes.of(army))
+
 func first_player() -> int:
     return _first_player
 
@@ -1106,6 +1113,13 @@ func _complete_hero_recruitment(capital: Dictionary) -> String:
     _update_scouting(player)
     return job.hero.name
 
+# A hero who joins brings no troops and takes none from the others.
+func _join_hero(army: Dictionary, hero: Dictionary) -> void:
+    var shares := HeroLanes.of(army)
+    shares[hero.id] = {}
+    army.heroes.append(hero)
+    HeroLanes.store(army, shares)
+
 func _place_recruited_hero(hero: Dictionary, tile: Vector2i) -> Dictionary:
     var visitor := _recruit_host_id(tile)
     if visitor == 0:
@@ -1117,7 +1131,7 @@ func _place_recruited_hero(hero: Dictionary, tile: Vector2i) -> Dictionary:
             _selected_armies[player] = visitor
     else:
         var army: Dictionary = factions[player].armies[visitor]
-        army.heroes.append(hero)
+        _join_hero(army, hero)
         _ensure_army_number(player, army)
         _invalidate_army_orders(player, [visitor])
     _record_hero_event(hero, "Recruited", tile)
@@ -2255,7 +2269,7 @@ func resurrect_hero(acting_player: int, hero_id: int) -> bool:
         var hero: Dictionary = fallen_heroes[hero_id].hero
         hero.hp = hero.get("max_hp", maxi(Heroes.BASE_HP, hero.hp))
         _record_hero_event(hero, "Resurrected", army.tile)
-        army.heroes.append(hero)
+        _join_hero(army, hero)
         _ensure_army_number(player, army)
         _invalidate_army_orders(player, [_selected_armies[player]])
         army.movement_spent = Vector2i(1, 1)
@@ -2731,6 +2745,8 @@ func _invalidate_army_orders(faction_id: int, army_ids: Array) -> void:
 
 func _store_army(faction_id: int, army: Dictionary) -> void:
     _ensure_army_number(faction_id, army)
+    if not army.has("hero_troops"):
+        HeroLanes.store(army, HeroLanes.of(army))
     factions[faction_id].armies[_next_army_id] = army
     _next_army_id += 1
 
@@ -3107,7 +3123,8 @@ func heroes_at(actor: int, tile: Vector2i) -> Array[int]:
 
 ## Give two lanes these troops at once: a move, a division, a swap and every way of sharing out are the same command.
 ## Between them the lanes must hold exactly what they hold now. `tired` lists who has fewer moves left because tired
-## troops join them: {"army": ID} or {"gate": tile, "troop": name}, with `before` and `after` in quarter points.
+## troops join them: {"army": ID} or {"gate": tile, "troop": name}; or because they join tired ones: {"moving": side they
+## leave, "troop": name}. Each has `before` and `after` in quarter points.
 func preview_lanes(actor: int, first: Variant, second: Variant, after: Array, viewer_id := 0) -> Dictionary:
     var sides := [first, second]
     var now := [lane(actor, first, viewer_id), lane(actor, second, viewer_id)]
@@ -3168,6 +3185,17 @@ func preview_lanes(actor: int, first: Variant, second: Variant, after: Array, vi
             var left := Movement.army_remaining({"heroes": armies[army_id].heroes, "troops": change.troops, "movement_spent": change.spent})
             if left < before:
                 result.tired.append({"army": army_id, "before": before, "after": left})
+    if not together:
+        for index in 2:
+            var from: Dictionary = now[1 - index]
+            for troop: String in after[index]:
+                if after[index][troop] <= now[index].troops.get(troop, 0):
+                    continue
+                var spent: Vector2i = _garrison_spent(result.city.fatigue, troop) if now[index].army == 0 \
+                    else result.armies[now[index].army].spent
+                var left := Movement.remaining(Movement.TROOPS[troop].points * Movement.UNITS_PER_POINT, spent)
+                if left < from.movement[troop]:
+                    result.tired.append({"moving": sides[1 - index], "troop": troop, "before": from.movement[troop], "after": left})
     if gate != null:
         result.city.before = city.duplicate(true)
     return result

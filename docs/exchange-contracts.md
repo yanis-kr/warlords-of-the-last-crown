@@ -60,7 +60,8 @@ A side is a hero's ID or the gate of an own city. `tests/hero_lanes_acceptance.g
 * `preview_lanes(actor, first, second, after)` checks a complete new distribution between two
   sides, two dictionaries in `after`, and changes nothing. No troop may appear or vanish. It
   returns `available` and `reason`; for `capacity` also `side` and `shortfall`. `tired` lists who
-  would lose remaining moves because tired troops join them; the interface asks about that first.
+  would lose remaining moves, because tired troops join them or because they join tired ones
+  (`moving` names the side they leave); the interface asks about that first.
 * `change_lanes(actor, accepted)` carries out exactly that preview, or answers `state_changed`.
 * `HeroLanes.plan(kind, first, second)` proposes a distribution: `even`, `leadership`, `first`,
   `second`, `fast` or `swap`.

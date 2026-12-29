@@ -116,6 +116,7 @@ static func read(path := PATH) -> Dictionary:
         if version < CASTLE_3X3_VERSION:
             return {"error": ERR_UNAVAILABLE}
         return {"error": ERR_FILE_CORRUPT}
+    restored.settle_hero_troops()
     # Saves before 3x3 castles stored 3x2 plots; they are rebuilt (and re-saved) as 3x3.
     if version >= CASTLE_3X3_VERSION and data.get("footprint_cells") != restored.footprint_cells:
         return {"error": ERR_FILE_CORRUPT}

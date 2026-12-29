@@ -286,7 +286,9 @@ func apply(first: Variant, second: Variant, after: Array, done: String) -> void:
     var lines := PackedStringArray()
     for loss: Dictionary in preview.tired:
         var numbers := [MovementFormat.from_units(loss.before), MovementFormat.from_units(loss.after)]
-        if loss.has("gate"):
+        if loss.has("moving"):
+            lines.append(tr("The %s you move go from %s to %s moves.") % ([SettlementSummary.troop_name(loss.troop, "")] + numbers))
+        elif loss.has("gate"):
             lines.append(tr("The garrison's %s go from %s to %s moves.") % ([SettlementSummary.troop_name(loss.troop, "")] + numbers))
         else:
             var names := PackedStringArray(state.factions[state.player].armies[loss.army].heroes.map(func(hero: Dictionary) -> String: return hero.name))
