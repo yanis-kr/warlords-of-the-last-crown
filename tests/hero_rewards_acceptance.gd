@@ -79,11 +79,11 @@ static func _movement(check: Callable) -> void:
 	_level(pair, "movement_bonus")
 	check.call(pair.movement_left(1) == 0, "a bonus below the army's strongest adds no movement")
 
-	# A Ranger's level 10 milestone carries +1 movement whatever improvement is chosen.
+	# A Ranger's level 5 milestone carries +1 movement whatever improvement is chosen.
 	var milestone := GameState.new()
 	var led: Dictionary = milestone.selected_army(1)
 	led.heroes[0].merge(Heroes.create(led.heroes[0].id, "Ranger", "Mira"), true)
-	led.heroes[0].level = 9
+	led.heroes[0].level = 4
 	led.movement_spent = Vector2i(1, 1)
 	_level(milestone, "scouting")
 	check.call(milestone.movement_left(1) == Movement.UNITS_PER_POINT, "movement from a class milestone also counts at once")

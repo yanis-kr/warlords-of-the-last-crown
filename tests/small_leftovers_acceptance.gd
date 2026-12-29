@@ -49,7 +49,9 @@ static func _decide_later(check: Callable, tree: SceneTree, css: Vector2) -> voi
     var main = await Menu._game(tree, css, GameState.EXTRA_SMALL)
     var hero: Dictionary = main.state.selected_army(1).heroes[0]
     var outside := []
-    for level: int in [1, 4, 9]:
+    for case: Array in [["Warlord", 1], ["Warlord", 4], ["Warlord", 9], ["Warlord", 14], ["Warlord", 19], ["Warden", 9], ["Warden", 19], ["Ranger", 19]]:
+        var level: int = case[1]
+        hero["class"] = case[0]
         for news: String in ["", "+300 XP for %s" % hero.name]:
             hero.level = level
             hero.level_options = ["leadership", "movement_bonus", "scouting"]
@@ -58,7 +60,7 @@ static func _decide_later(check: Callable, tree: SceneTree, css: Vector2) -> voi
             await Menu._frames(tree)
             for button: Button in main.reward_choices.find_children("*", "Button", true, false):
                 if not Rect2(Vector2.ZERO, main.size).encloses(button.get_global_rect()) or not main.reward_frame.get_global_rect().encloses(button.get_global_rect()):
-                    outside.append([level, button.text, button.get_global_rect()])
+                    outside.append([case, button.text, button.get_global_rect()])
     check.call(outside.is_empty(), "%s: every answer to a level-up is on the screen: %s" % [css, outside])
     main.free()
     await Guided._with_game(tree, css, func(game) -> void:

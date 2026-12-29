@@ -16,7 +16,7 @@ const SOFT_TERRAIN := [Terrain.GRASSLAND, Terrain.FOREST, Terrain.HILLS, Terrain
 const CARDINAL_DIRECTIONS := [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
 const BRIDGE_AXES := [Vector2i.RIGHT, Vector2i.DOWN]
 const IMPROVEMENT_SITE_KEYS := {"defense_bonus": "fountain", "scouting": "lodge", "experience": "library", "leadership": "academy",
-    "shrine": "shrine"}
+    "shrine": "shrine", "tome": "ancient_tome"}
 const RECRUITMENT_SITE_KEYS := {"Eagle Nest": "eagle_nest", "Eagle Roost": "eagle_nest", "Dragon Lair": "dragon_lair",
     "Mercenary Camp": "mercenary_camp", "Forest Encampment": "forest_encampment", "Wyvern Roost": "wyvern_roost"}
 
@@ -634,6 +634,8 @@ func _draw_locations(origin: Vector2, cell_size: float) -> void:
                 _draw_site("treasure_chest", center, cell_size * 0.80, dimmed)
             Landmark.GOLD:
                 _draw_site("gold_pile", center, cell_size * 0.72, dimmed)
+            Landmark.TOME:
+                _draw_site("ancient_tome", center, cell_size * 0.80, dimmed)
             Landmark.IMPROVEMENT:
                 # A site every hero of the selected army has already used reads as spent (#470).
                 _draw_improvement_site(str(marker.get("improves", "")), center, cell_size, dimmed, _improvement_spent(tile))

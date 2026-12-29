@@ -53,7 +53,7 @@ static func _pace(check: Callable) -> void:
     lysa["class"] = "Ranger"
     lysa.level = 20
     pace = ArmyPace.describe(army, aldric)
-    check.call(pace.army_bonus == 4 and pace.bonus_heroes == ["Lysa"], "and so is a rank")
+    check.call(pace.army_bonus == 9 and pace.bonus_heroes == ["Lysa"], "and so is a rank")
     lysa.level = 1
     for hero: Dictionary in army.heroes:
         hero.movement_bonus = 0

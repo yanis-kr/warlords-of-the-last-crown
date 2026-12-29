@@ -206,6 +206,8 @@ static func source_lines(report: Dictionary, number: int, side: int, own_side: b
     var hero_names := {}
     for hero: Dictionary in report.get("report_initial_heroes", [[], []])[side] + report.get(own, {}).get("heroes", []):
         hero_names[hero.id] = str(hero.get("name", ""))
+    if round.has("first_strike"):
+        lines.append(translated("First strike: took no damage this round" if round.first_strike == own else "Struck too late: dealt no damage this round"))
     if details.is_empty():
         lines.append(translated("Bonus sources not recorded"))
     else:

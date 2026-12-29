@@ -2654,6 +2654,30 @@
       "group": "site"
     },
     {
+      "id": "site_ancient_tome",
+      "category": "site",
+      "path": "assets/raven_crown/objects/ancient_tome.png",
+      "size": [
+        128,
+        128
+      ],
+      "transparent": true,
+      "footprint": [
+        1,
+        1
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "scaling": "fit_cell",
+      "purpose": "Ancient Tome: experience for every hero of the army that finds it.",
+      "status": "final",
+      "filter": "linear",
+      "notes": "Drawn in code by tools/raven_crown/build_ancient_tome.py (#892). Static art only: the amount is not shown in it.",
+      "group": "site"
+    },
+    {
       "id": "site_watchtower_mountain",
       "category": "site",
       "path": "assets/raven_crown/objects/watchtower_mountain.png",

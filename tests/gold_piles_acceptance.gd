@@ -94,6 +94,9 @@ static func _only_gold(check: Callable) -> void:
         var others := game.locations.duplicate()
         for tile: Vector2i in piles(game, false) + piles(game, true):
             others.erase(tile)
+        for tile: Vector2i in game.locations:  # the treasures come even later (#892)
+            if not layout.locations.has(tile) and (game.locations[tile].has("tome") or game.locations[tile].has("chest")):
+                others.erase(tile)
         same = same and layout.terrain == game.terrain and layout.locations == others and layout.burial_tile == game.burial_tile
     check.call(same, "the rest of a map is the same as without the gold")
 

@@ -573,9 +573,7 @@ static func _claim_here(game: GameState, army: Dictionary) -> void:
             for relic: String in carrier.equipment.values() + carrier.backpack:
                 if game.can_forge_crown(faction_id, carrier.id, relic) and game.forge_crown(faction_id, carrier.id, relic):
                     return
-    var improvement := game.improvement_visit(faction_id)
-    if not improvement.get("heroes", []).is_empty():
-        game.visit_improvement(faction_id, improvement.heroes.front().id)
+    game.visit_with_all(faction_id)
     if army.tile == game.revealed_burial_tile(faction_id) and game.can_excavate(faction_id):
         game.start_excavation(faction_id, hero.id)
 
@@ -911,7 +909,7 @@ static func _scouted_goals(game: GameState) -> Array[Dictionary]:
             GameState.Landmark.FRAGMENT:
                 if not game.has_fragment(faction_id, tile):
                     goals.append({"tile": tile, "priority": 10})
-            GameState.Landmark.CHEST:
+            GameState.Landmark.CHEST, GameState.Landmark.TOME:
                 if not defensive:
                     goals.append({"tile": tile, "priority": 8})
             GameState.Landmark.GOLD:
@@ -975,7 +973,7 @@ const DETOUR := 8
 
 static func _improves(game: GameState, tile: Vector2i) -> bool:
     var heroes: Array = game.selected_army(game.player).get("heroes", [])
-    return not heroes.is_empty() and not heroes.front().get("visited_improvements", {}).has(tile)
+    return heroes.any(func(hero: Dictionary) -> bool: return not hero.get("visited_improvements", {}).has(tile))
 
 static func _scouting_value(game: GameState, tile: Vector2i, radius: int, require_unknown := false) -> int:
     var gain := 0
