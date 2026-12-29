@@ -7,7 +7,7 @@ const Game = Scenario.Game
 const Saves = preload("res://scripts/core/campaign_save.gd")
 const SAVE_PATH := "user://guided.save"
 const PROGRESS_PATH := "user://guided_progress.cfg"
-const LESSON := 2  # goes up when steps or map change: kept progress of another lesson fits neither
+const LESSON := 3  # goes up when steps or map change: kept progress of another lesson fits neither
 
 var game: Game
 var index := 0
@@ -84,11 +84,17 @@ func reached(id: String) -> bool:
         "share":
             return ally().is_empty() or not ally().troops.is_empty()
         "sword":
-            return not game.locations.has(Scenario.SWORD)
-        "obelisk":
-            return game.has_fragment(1, Scenario.OBELISKS[0])
+            return carries(Game.Artifacts.SWORD)
         "castle":
-            return game.winner == 1
+            return game.settlement_at(Scenario.RIVAL).get("owner", 0) == 1
+        "ring":
+            return carries(Game.Artifacts.RING)
+        "obelisks":
+            return next_obelisk() == Game.NO_TILE
+        "dig":
+            return game.buried_relic_recovered and carries(Game.Artifacts.HELM)
+        "forge":
+            return game.campaign_outcome == Game.CampaignOutcome.CROWN and game.winner == 1
     return false
 
 const RANGE := "Archery Range"
@@ -105,13 +111,24 @@ func next_place() -> Vector2i:
             return tile
     return Game.NO_TILE
 
+## Whether the hero of the lesson has this Crown Relic, worn or in the backpack. One hero needs them all.
+func carries(relic: String) -> bool:
+    return game.carried_crown_relics(hero()).has(relic)
+
+## The first obelisk the kingdom has not read yet, or NO_TILE.
+func next_obelisk() -> Vector2i:
+    for tile: Vector2i in Scenario.OBELISKS:
+        if not game.has_fragment(1, tile):
+            return tile
+    return Game.NO_TILE
+
 ## Goes on to the first step whose result is still missing. Returns what was achieved, or "".
 func advance() -> String:
     var achieved := ""
-    if not finished and game.winner == 1:  # the last castle fell early
+    if not finished and game.winner == 1:  # forged, or every rival defeated early
         index = Scenario.STEPS.size()
         finished = true
-        return Scenario.STEPS.back()[3]
+        return Scenario.STEPS.back()[3] if reached("forge") else "You defeated every rival and won the campaign!"
     while not finished and reached(current().id):
         achieved = current().result
         index += 1
