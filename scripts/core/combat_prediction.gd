@@ -56,7 +56,10 @@ static func observe(force: Dictionary, tier: int) -> Dictionary:
             for stat in ["level", "attack_bonus", "defense_bonus"]:
                 info[stat] = hero.get(stat, 1 if stat == "level" else 0.0)
         heroes.append(info)
-    return {"troops": troops, "heroes": heroes}
+    var result := {"troops": troops, "heroes": heroes}
+    if force.get("lair", false):
+        result.lair = true
+    return result
 
 # The UI hint and adjacent AI checks use one midpoint force instead of running
 # a full Monte Carlo forecast for every neighbor on every movement step.
@@ -84,7 +87,10 @@ static func _sample(known: Dictionary, rng: RandomNumberGenerator, ground: bool)
         if not hero.has("class"):
             hero["class"] = Heroes.CLASSES.keys()[rng.randi_range(0, Heroes.CLASSES.size() - 1)] if rng else "Warlord"
         heroes.append(hero)
-    return {"troops": troops, "heroes": heroes}
+    var result := {"troops": troops, "heroes": heroes}
+    if known.get("lair", false):
+        result.lair = true
+    return result
 
 static func _likelihood(hits: int, tier: int) -> Variant:
     var percent := roundi(100.0 * hits / SIMULATIONS)

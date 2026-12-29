@@ -7,6 +7,7 @@ const Artifacts = preload("res://scripts/core/artifacts.gd")
 enum Outcome { ATTACKER_WINS, DEFENDER_WINS, MUTUAL_ELIMINATION }
 
 # In TAD casualty order. Faction equivalents share a troop key.
+const LAIR_DRAGON := {"attack": 100, "defense": 20, "hp": 250}
 const TROOPS := {
     "spearmen": {"attack": 1, "defense": 8, "hp": 10},
     "archers": {"attack": 4, "defense": 1, "hp": 8},
@@ -220,7 +221,7 @@ static func _supported(army: Dictionary) -> bool:
 static func _combatants(army: Dictionary) -> Array[Dictionary]:
     var units: Array[Dictionary] = []
     for troop: String in TROOPS:
-        var stats: Dictionary = TROOPS[troop]
+        var stats: Dictionary = LAIR_DRAGON if troop == "dragons" and army.get("lair", false) else TROOPS[troop]
         for i in range(army.troops.get(troop, 0)):
             units.append({"troop": troop, "attack": stats.attack, "defense": stats.defense, "hp": float(stats.hp)})
     var heroes: Array = army.heroes.duplicate()

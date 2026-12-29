@@ -157,7 +157,8 @@ static func _lair(check: Callable) -> void:
     var tile := Vector2i(9, 15)
     var army := game.selected_army(RIVAL)
     army.tile = tile + Vector2i.RIGHT
-    army.troops = {"cavalry": 50}
+    # Strong against one lair guardian, too weak against the midpoint of three.
+    army.troops = {"cavalry": 30}
     army.troop_origins = GameState.TroopRoster.from_counts(army.troops, "Human")
     army.heroes[0].leadership = 400
     game.factions[RIVAL].gold = 1000

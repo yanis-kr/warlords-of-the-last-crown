@@ -268,9 +268,15 @@ func _inspect_square() -> void:
     _preview.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     _preview.size = Vector2(minf(310, size.x), 0)
     _preview.size.y = _preview.get_minimum_size().y
-    _preview.position = Vector2((size.x - _preview.size.x) / 2,
-        6 if _press_position.y > size.y / 2 else maxf(0, size.y - _preview.size.y - 6))
+    _preview.position = _inspection_position(_press_position, _preview.size)
     _preview.show()
+
+func _inspection_position(point: Vector2, panel: Vector2) -> Vector2:
+    const GAP := 36.0
+    var above := point.y - GAP - panel.y
+    var y := above if above >= 0 else point.y + GAP
+    return Vector2(clampf(point.x - panel.x / 2, 0, maxf(0, size.x - panel.x)),
+        clampf(y, 0, maxf(0, size.y - panel.y)))
 
 func _square_text(tile: Vector2i) -> String:
     var viewer: int = state.player
