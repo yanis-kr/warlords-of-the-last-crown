@@ -50,6 +50,11 @@ static func _map_windows(check: Callable, tree: SceneTree, main, size: Vector2i)
     for fragment: Vector2i in main.state._scenario.FRAGMENT_SITES:
         main.state.factions[1].fragments[fragment] = true
     var before: Dictionary = main.state.snapshot()
+    for fragment: Vector2i in main.state._scenario.FRAGMENT_SITES:
+        main.board.focus_region(fragment, true)
+        main._on_tile_pressed(fragment)
+        check.call(main.board.focus_tile == main.state.burial_tile and main.state.snapshot() == before,
+            "Each solved obelisk locates the burial tile without moving")
     main._offer_dig_stop(main.state.burial_tile)
     await Exchange._settle(tree)
     await _dialog(check, tree, main, "%s: Excavation Site" % size, 2)

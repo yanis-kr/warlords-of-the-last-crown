@@ -1334,7 +1334,7 @@ func _observed_defense(acting_player: int, tile: Vector2i, include_offers := fal
     if site.get("guarded", false) and not site.get("guardians", {}).is_empty():
         if not include_offers and site.has("join_offer"):
             return {}
-        defender = {"troops": site.guardians, "heroes": []}
+        defender = _neutral_defense(tile)
     elif _hostile_watch(player, tile) and _army_faction_at(tile) == 0:
         defender = {"troops": _towers[tile].garrison, "heroes": []}
     elif _is_hostile_settlement(player, tile):
@@ -1619,7 +1619,8 @@ func _can_attack_tile(acting_player: int, tile: Vector2i) -> bool:
 
 func _neutral_defense(tile: Vector2i) -> Dictionary:
     var site: Dictionary = locations[tile]
-    return {"troops": site.guardians, "heroes": [], "troop_origins": TroopRoster.from_pool(
+    return {"troops": site.guardians, "heroes": [], "lair": site.get("production", {}).has("dragons"),
+        "troop_origins": TroopRoster.from_pool(
         site.guardians, site.get("guardian_origins", TroopRoster.from_counts(site.guardians, _site_origin(site))))}
 
 func attack_neutral(acting_player: int, tile: Vector2i) -> Dictionary:

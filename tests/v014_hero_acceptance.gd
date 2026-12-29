@@ -292,7 +292,7 @@ static func _in_view(check: Callable, tree: SceneTree) -> void:
     army.heroes[1].equipment = {"boots": "boots_of_the_windwalker"}
     instance._open_hero()
     var added: int = (GameState.Movement.army_allowance(army) - without) / GameState.Movement.UNITS_PER_POINT
-    check.call(added == 2 and panel.card_stats.text.ends_with("movement +%d" % added) and panel.hero_sheet.tiles.movement.value.text == "+1",
+    check.call(panel.card_stats.is_visible_in_tree() and added == 2 and panel.card_stats.text.ends_with("movement +%d" % added) and panel.hero_sheet.tiles.movement.value.text == "+1",
         "the whole-army line names the bonus the army marches with: %s" % panel.card_stats.text)
     army.heroes[0].movement_bonus = own
     army.heroes[1].equipment = worn

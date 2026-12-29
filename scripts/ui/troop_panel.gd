@@ -280,7 +280,7 @@ func _build_hero_card(box: VBoxContainer) -> void:
     rows.add_child(hero_facts)
     card_stats = RealmUi.label("", 20)
     card_stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-    hero_facts.add_child(card_stats)
+    rows.add_child(card_stats)
     hero_extras.reparent(hero_facts)
     hero_extras.add_theme_font_size_override("font_size", 20)
     hero_extras.add_theme_color_override("font_color", RealmUi.TEXT)
@@ -453,7 +453,7 @@ func _refresh_hero_card(army: Dictionary, troops_in_army: Dictionary) -> void:
     _show_pace(ArmyPace.describe(army, hero))
     # Only the best commander counts, so with several heroes the army's bonus can differ from the shown hero's.
     card_stats.visible = army.heroes.size() > 1
-    card_stats.text = tr("Whole army, the best hero counts: troop attack +%s, troop defense +%s, movement +%d") % [
+    card_stats.text = tr("Army: attack +%s, defense +%s, movement +%d") % [
         _format_percent(HeroPresentation.commander_bonus(army.heroes, "attack_bonus")),
         _format_percent(HeroPresentation.commander_bonus(army.heroes, "defense_bonus")),
         Heroes.highest(army.heroes, "movement_bonus")]

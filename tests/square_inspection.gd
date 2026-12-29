@@ -14,6 +14,10 @@ func run() -> void:
     board.size = Vector2(640, 320)
     root.add_child(board)
     board.tile_pressed.connect(func(_tile): taps += 1)
+    var panel := Vector2(310, 80)
+    assert(board._inspection_position(Vector2(5, 130), panel) == Vector2(0, 14))
+    assert(board._inspection_position(Vector2(635, 10), panel) == Vector2(330, 46))
+    assert(board._inspection_position(Vector2(320, 315), panel) == Vector2(165, 199))
     var tile: Vector2i = game.selected_army(game.player).tile
     board.look_at_tile(tile)
     var touch := InputEventScreenTouch.new()

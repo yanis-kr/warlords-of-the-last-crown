@@ -5558,6 +5558,13 @@ func _on_tile_pressed(tile: Vector2i) -> void:
     if handoff.visible:
         return
     _close_unit_popup()  # the map answers a touch with a hint where the stack card lies
+    if not tutorial and state.has_fragment(state.player, tile):
+        var burial: Vector2i = state.revealed_burial_tile(state.player)
+        if state.terrain.has(burial):
+            _last_tap_key = ""
+            board.focus_region(burial, true)
+            move_hint.text = tr("Buried relic: dig on the marked square.")
+            return
     # The city comes before the hero in it (TAD v0.15 9.1). Only its gate, with another hero selected that can walk
     # there, takes the second tap as the order to go.
     var own_city := TerrainBoard.NO_FOCUS if tutorial else _own_city_at(tile)
