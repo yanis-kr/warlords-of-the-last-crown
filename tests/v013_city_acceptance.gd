@@ -264,6 +264,22 @@ static func _recruitment(check: Callable, tree: SceneTree, instance, panel, home
 	panel._refresh()
 	check.call(not panel.lanes.hero_lane.visible and recruit.army_id == 0 and recruit.quantities.is_empty() and recruit.note.text.begins_with("No hero here."),
 		"without a hero in the city the troops join the garrison: %s" % recruit.note.text)
+	# A tired garrison stack tires its recruits (#896).
+	var before := {"fatigue": home.garrison_fatigue, "reserve": home.production.spearmen.reserve, "gold": game.factions[1].gold, "room": home.garrison_capacity}
+	home.garrison_fatigue = {"spearmen": [{"quantity": home.garrison.spearmen, "spent": Vector2i(1, 2)}]}
+	home.production.spearmen.reserve = 5
+	home.garrison_capacity += 10
+	game.factions[1].gold = 1000
+	panel._refresh()
+	var quiet: bool = not recruit.note.text.contains("tired")
+	recruit.rows["spearmen"].plus.pressed.emit()
+	check.call(quiet and recruit.note.text.contains("New Spearmen join tired ones: 4 moves left today."),
+		"Recruit says before payment that new troops join tired ones: %s" % recruit.note.text)
+	recruit.quantities.clear()
+	home.garrison_fatigue = before.fatigue
+	home.production.spearmen.reserve = before.reserve
+	home.garrison_capacity = before.room
+	game.factions[1].gold = before.gold
 	army.tile = tile
 	army.merge(kept_army, true)
 	panel._refresh()

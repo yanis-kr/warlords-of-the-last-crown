@@ -13,6 +13,7 @@ const Economy = preload("res://scripts/core/economy.gd")
 const Movement = preload("res://scripts/core/movement.gd")
 const ArtAssets = preload("res://scripts/ui/art_assets.gd")
 const SettlementSummary = preload("res://scripts/ui/settlement_summary.gd")
+const MovementFormat = preload("res://scripts/core/movement_format.gd")
 const HOLD_SECONDS := 0.4
 const REPEAT_SECONDS := 0.09
 
@@ -511,6 +512,12 @@ func _advice(site: Dictionary, occupied: bool) -> String:
         said.append(tr("%s will move %d a day, not %d.") % [_army_name(), hero.movement_after, hero.movement_before])
     var slower := not said.is_empty() and not hero.is_empty()  # then the rest is brief, to stay on one line
     var garrison: Dictionary = preview.garrison
+    var tired: Dictionary = garrison.get("tired", {})
+    if tired.size() == 1:
+        var troop: String = tired.keys()[0]
+        said.append(tr("New %s join tired ones: %s moves left today.") % [rows[troop].title.text, MovementFormat.from_units(tired[troop])])
+    elif not tired.is_empty():
+        said.append(tr("New troops who join tired ones are as tired today."))
     var short := {"capacity": PackedStringArray(), "gold": PackedStringArray(), "pushes": PackedStringArray()}
     for line: Dictionary in preview.get("lines", []):
         if line.selected == line.maximum and short.has(line.exclusion):

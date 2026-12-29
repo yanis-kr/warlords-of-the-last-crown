@@ -6,6 +6,7 @@ const path = require('node:path');
 const { test, expect } = require('../helpers/test.cjs');
 const H = require('./helpers.cjs');
 const { seedAndResumeRouteConsent } = require('../helpers/campaign-fixture.cjs');
+const { restoreSlot } = require('../helpers/menu.cjs');
 
 test.setTimeout(600000);
 
@@ -37,13 +38,13 @@ test('@acceptance shared square, Merge, Split, capture and garrison transfer nev
     await touch(new RegExp(`^Move ${direction}$`), `Move ${direction}`);
     await page.waitForTimeout(900);
   };
-  const resume = async () => { // a real page reload, then the ordinary Continue button
+  const resume = async () => { // a real page reload, then the ordinary Continue Game and its first slot
     await page.reload();
     // A hidden #status alone also matches a frame that has not loaded yet; the published Continue control proves the game runs.
     await expect(s.frame.locator('#wotlc-visible-controls button[aria-label^="Continue"]').first()).toBeAttached({ timeout: 45000 });
     await expect(s.frame.locator('#status')).toBeHidden();
     await page.waitForTimeout(2500);
-    await touch(/^Continue/, 'Continue');
+    await restoreSlot(page, s.frame);  // Continue lists the saves; the test writes to the first slot
     await expect(s.region.getByRole('button', { name: /Capital/ }).first()).toBeVisible({ timeout: 40000 });
     await page.waitForTimeout(1500);
   };
