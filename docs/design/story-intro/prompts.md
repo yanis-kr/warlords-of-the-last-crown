@@ -26,6 +26,7 @@ If painting 4 is still not good enough after three rounds, there are two other r
 | CROWN | `platform/ios/app-icon.png` | The exact shape of the Crown |
 | SWORD | `assets/raven_crown/artifacts/sword_of_dominion.png` | The Sword of Dominion |
 | HELM | `assets/raven_crown/artifacts/helm_of_sovereignty.png` | The Helm of Sovereignty |
+| SHIELD | `assets/raven_crown/artifacts/shield_of_eternity.png` | The Shield of Eternity |
 | RING | `assets/raven_crown/artifacts/ring_of_abundance.png` | The Ring of Abundance |
 | CLAIMANT | the approved painting 4 | The future ruler in paintings 5 and 6 |
 
@@ -33,11 +34,11 @@ The crown on the title crest (`title-crest.png`, with a red gem) is heraldry. Do
 
 ## Fixed descriptions
 
-Every prompt below already contains these. Keep the wording the same when you change a prompt.
+The prompts below already contain these where they apply. Keep the wording the same when you change a prompt.
 
 - **The Crown:** five tapered, faceted golden points on a plain hammered band: a tall spearhead in the middle, two short points beside it, two tall outer points curving inward. No gems. **Before the breaking** it is whole, with no seams. **After the reforging** a thin line of glowing gold runs down the middle point and branches into the band.
 - **The Ancient Forge:** a round stepped stone platform on a grassy rise above the river, with a black iron anvil in the center and a ring of tall carved standing stones and stone arches. **In painting 3** the stones are whole. **In painting 6** they are weathered and broken, as in VALLEY.
-- **The future ruler:** an adult in a weathered wolf-grey wool cloak with the hood up, over dark mail and worn brown leather, with one bronze raven clasp at the shoulder. Always seen from behind or with the face in shadow. Never describe a gender, age or face.
+- **The future ruler:** an adult in a weathered wolf-grey wool cloak over dark mail and worn brown leather, with one bronze raven clasp at the shoulder. The hood is up in painting 4 and down in 5 and 6. Always seen from behind or with the face in shadow. Never describe a gender, age or face.
 - **The raven:** one small raven watches in every scene. It was the emblem of the First King.
 
 ## Prompt to start Codex
@@ -51,7 +52,7 @@ Use $imagegen. Open the reference files listed for each painting and pass them a
 
 Round 1: make painting 4 only, in three different versions. Save them as PNG in build/story-intro/ with names like 04-first-relic-a.png. Compare each with assets/backgrounds/last-light.webp and with the checklist in prompts.md. Show me all three, say which you recommend and what is wrong with each, then stop and wait for my choice.
 
-Round 2, after I choose: make paintings 1, 3, 6, 2 and 5 in that order. Use the approved painting 4 as the CLAIMANT reference where a prompt names it. Make two versions of each. Fix a small fault with a targeted edit that names the one change and keeps everything else, instead of generating again. Then make one contact sheet of the six best in story order, show it to me and stop.
+Round 2, after I choose: make paintings 1, 3, 6, 2 and 5 in that order. Use the approved painting 4 as the CLAIMANT reference where a prompt names it. Make two versions of each, and use your best painting 1 as the reference for painting 2. Fix a small fault with a targeted edit that names the one change and keeps everything else, instead of generating again. Then make one contact sheet of the six best in story order, show it to me and stop.
 
 Round 3, after I approve all six: export each to assets/story/ as WebP, 1024 x 1536, using the file names in prompts.md. Write assets/story/README.md with, for each picture, the full prompt including any edits, the references, the tool and model if it is reported, the date, the SHA-256 of the master and the license line used in assets/raven_crown/manifest.json.
 
@@ -82,7 +83,7 @@ No text, letters, symbols on the banners, logos, border, frame or interface. No 
 
 ### 2. The fall
 
-File `02-the-fall.webp`. References: VALLEY, approved painting 1.
+File `02-the-fall.webp`. References: VALLEY, the best painting 1.
 
 ```text
 Create an original painted story illustration for a medieval fantasy strategy game. Portrait 2:3, 1024 x 1536, full bleed.
@@ -100,16 +101,16 @@ No crown in this picture. No text, letters, symbols on the banners, logos, borde
 
 ### 3. The breaking of the Crown
 
-File `03-breaking-the-crown.webp`. References: VALLEY, CROWN, SWORD, HELM, RING.
+File `03-breaking-the-crown.webp`. References: VALLEY, CROWN, SWORD, SHIELD, RING. The Helm is left out on purpose: it is the relic buried at the forge.
 
 ```text
 Create an original painted story illustration for a medieval fantasy strategy game. Portrait 2:3, 1024 x 1536, full bleed.
 
-Image 1 is the style reference and shows the forge as a ruin: match its brushwork, and use the same round stepped stone platform, black iron anvil and carved standing stones. Here, centuries earlier, the stones are tall, whole and freshly carved. Image 2 shows the exact shape of the crown. Images 3, 4 and 5 show a sword, a helm and a ring.
+Image 1 is the style reference and shows the forge as a ruin: match its brushwork, and use the same round stepped stone platform, black iron anvil and carved standing stones. Here, centuries earlier, the stones are tall, whole and freshly carved. Image 2 shows the exact shape of the crown. Images 3, 4 and 5 show a sword, a shield and a ring.
 
 Scene: night at the forge on the hill. Four hooded guardians in long plain undyed robes stand around the anvil with their faces in shadow. One has just brought down a heavy hammer. On the anvil the golden crown from image 2, with five tapered points and no gems, is splitting apart. White-gold light bursts up from the break.
 
-Ribbons of golden light rise from the anvil and curve away across the sky in different directions, toward far mountains, forests and the river. Inside three of the nearest ribbons, small and half made of light, are the sword from image 3, the helm from image 4 and the ring from image 5. The other ribbons are only light. A raven flies beside one of them.
+Ribbons of golden light rise from the anvil and curve away across the sky in different directions, toward far mountains, forests and the river. Inside three of the nearest ribbons, small and half made of light, are the sword from image 3, the shield from image 4 and the ring from image 5. The other ribbons are only light. A raven flies beside one of them.
 
 Light: everything is lit from the anvil. Deep midnight blue around it, gold on the inner faces of the stones and robes. The anvil is a little below the center.
 
