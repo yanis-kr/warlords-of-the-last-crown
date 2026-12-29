@@ -2600,6 +2600,7 @@ func _carousel_budget() -> float:
 # Keep the selected hero and city visible in their vertical carousels (TAD v0.10 section 3).
 # Single tap selects and centers; a second tap on the same entity within DOUBLE_TAP_MSEC opens its details.
 const DOUBLE_TAP_MSEC := TerrainBoard.DOUBLE_TAP_MSEC
+var _located_obelisk := TerrainBoard.NO_FOCUS
 var _last_tap_key := ""
 var _last_tap_msec := 0
 
@@ -4091,6 +4092,7 @@ func _show_all_fallen() -> void:
     leave.grab_focus()
 
 func _begin_handoff() -> void:
+    _located_obelisk = TerrainBoard.NO_FOCUS
     _forget_gains()
     preview_destination = Vector2i(-1, -1)
     if state.campaign_outcome != GameState.CampaignOutcome.ONGOING:
@@ -4705,6 +4707,7 @@ func _start_configured_campaign(starter: int, seats: Array[Dictionary]) -> void:
 
 ## Puts a freshly created campaign on the board and opens it.
 func _adopt_new_campaign(candidate: GameState) -> void:
+    _located_obelisk = TerrainBoard.NO_FOCUS
     _forget_gains()
     watchtower_visits.clear()
     seat_views.clear()
@@ -5558,10 +5561,14 @@ func _on_tile_pressed(tile: Vector2i) -> void:
     if handoff.visible:
         return
     _close_unit_popup()  # the map answers a touch with a hint where the stack card lies
-    if not tutorial and state.has_fragment(state.player, tile):
+    # Revisit the same square to select a hero, attack or plan a route normally.
+    if tile != _located_obelisk:
+        _located_obelisk = TerrainBoard.NO_FOCUS
+    if not tutorial and tile != _located_obelisk and state.has_fragment(state.player, tile):
         var burial: Vector2i = state.revealed_burial_tile(state.player)
         if state.terrain.has(burial):
             _last_tap_key = ""
+            _located_obelisk = tile
             board.focus_region(burial, true)
             move_hint.text = tr("Buried relic: dig on the marked square.")
             return

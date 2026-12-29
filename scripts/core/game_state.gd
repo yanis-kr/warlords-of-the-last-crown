@@ -4531,7 +4531,8 @@ func known_army_power(actor: int, tile: Vector2i) -> Dictionary:
         var counts := {}
         for troop: String in target.known.troops:
             counts[troop] = target.known.troops[troop][index]
-        bounds.append(Battle.army_power({"troops": counts, "heroes": []}).total)
+        bounds.append(Battle.army_power({"troops": counts, "heroes": [],
+            "lair": target.known.get("lair", false)}).total)
     return {"low": bounds[0], "high": bounds[1], "exact": bounds[0] == bounds[1], "remembered": false}
 
 func known_towers(viewer: int) -> Dictionary:
