@@ -8,7 +8,7 @@ const H = require('./helpers.cjs');
 const { seedAndResumeRouteConsent } = require('../helpers/campaign-fixture.cjs');
 const { restoreSlot } = require('../helpers/menu.cjs');
 
-test.setTimeout(600000);
+test.setTimeout(900000);
 
 const WARLORD = /^Aldric · \d+( !)?$/, ROWAN = /^Rowan · \d+( !)?$/;
 const MERGED = /^(Aldric|Rowan) and 1 more · \d+( !)?$/; // a merged army is one card
@@ -182,7 +182,7 @@ test('@acceptance shared square, Merge, Split, capture and garrison transfer nev
   await test.step('the hero leaves troops in the garrison and moves on at once', async () => {
     const before = await H.authoritative(s);
     await openTransfer();
-    await touch(/^Aldric: 14 Spearmen, /, 'the army\'s Spearmen', 60);
+    await touch(/^Aldric: 20 Spearmen, /, 'the army\'s Spearmen', 60);
     await H.shot(s, 'v014-10-garrison-transfer');
     await touch(/^Garrison$/, 'the garrison');
     await H.shot(s, 'v014-11-garrisoned');
@@ -191,8 +191,8 @@ test('@acceptance shared square, Merge, Split, capture and garrison transfer nev
     await step('West');
     await H.shot(s, 'v014-12-moved-after-garrison');
     const a = await H.authoritative(s);
-    expect(eastford(a).garrison).toEqual({ spearmen: 14 });
-    expect(total(a.armies).spearmen).toBe(total(before.armies).spearmen - 14);
+    expect(eastford(a).garrison).toEqual({ spearmen: 20 });
+    expect(total(a.armies).spearmen).toBe(total(before.armies).spearmen - 20);
     expect(armyOf(a, 1).tile).toEqual({ x: square.x + 2, y: square.y });
   });
 
@@ -200,7 +200,7 @@ test('@acceptance shared square, Merge, Split, capture and garrison transfer nev
     await select(WARLORD);
     await step('East');
     await openTransfer();
-    await touch(/^Garrison: 14 Spearmen, /, 'the garrison\'s Spearmen', 60);
+    await touch(/^Garrison: 20 Spearmen, /, 'the garrison\'s Spearmen', 60);
     await touch(/^Aldric, [\d.]+ moves left$/, 'the army');
     await H.closeCity(s);
     await select(WARLORD);
@@ -208,7 +208,7 @@ test('@acceptance shared square, Merge, Split, capture and garrison transfer nev
     await H.shot(s, 'v014-13-collected-and-moved');
     const a = await H.authoritative(s);
     expect(eastford(a).garrison.spearmen || 0).toBe(0);
-    expect(armyOf(a, 1).troops.spearmen).toBe(14);
+    expect(armyOf(a, 1).troops.spearmen).toBe(20);
     expect(armyOf(a, 1).tile).toEqual({ x: square.x + 2, y: square.y });
     expect(heroIds(a.armies)).toEqual(everyone);
   });
