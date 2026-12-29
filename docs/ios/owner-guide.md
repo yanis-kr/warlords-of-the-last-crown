@@ -88,11 +88,19 @@ gh secret set ASC_API_ISSUER_ID -R $R --env $E
 ### 4. Send a build
 
 1. Start the workflow on `main` with the signed build on `testflight`.
-2. When the unsigned part is green, GitHub asks you to approve `ios-testflight`. Do it within three days. Nothing goes to Apple before you do.
+2. Once the device and simulator checks pass, the agent asks for [approval in chat](#agent-approval-in-chat). Reply within three days. You can also open the run in GitHub, choose **Review deployments**, select **ios-testflight** and click **Approve and deploy**.
 3. After Apple has processed the build, it says **Ready to Submit**. That is enough for internal testers, who need no review by Apple. In App Store Connect, under TestFlight, create a group next to **Internal Testing** and add yourself to it.
 4. Open the invitation on the iPhone and install.
 
 A TestFlight build works for 90 days.
+
+#### Agent approval in chat
+
+1. For a requested TestFlight release, track the exact `iOS build` workflow run in `yanis-kr/warlords-of-the-last-crown` on `main`. Verify the unsigned device and simulator jobs passed and `Signed build` is waiting for `ios-testflight`. Read the app version from `project.godot` at the run SHA. The build number is the run number followed by a dot and the attempt number.
+2. Link the run and ask the owner in the release chat, for example, **“Approve signing and uploading vX.Y.Z (build N.A, commit abc1234) to TestFlight?”** Wait for an explicit affirmative reply to that question. Silence, ambiguity, refusal or withdrawal leaves the gate untouched. Consent covers one attempt only.
+3. Immediately before approval, recheck the repository, workflow, branch, run ID, full SHA, attempt, successful checks and pending environment ID against the original request. Use `gh api repos/{owner}/{repo}/actions/runs/{run_id}/pending_deployments`. Require the owner's authorized GitHub account and `current_user_can_approve`. If the run changes or is retried, start again with fresh consent. If already approved manually, just monitor. If permissions are missing, give the owner the run link and manual steps above.
+4. With consent, POST to that same endpoint with only the verified `ios-testflight` ID in `environment_ids`, state `approved` and a comment recording the build and owner consent in chat. Keep private chat text out of GitHub. If the response is uncertain, check the status before taking further action.
+5. Monitor signing and upload through completion. Report the version, build, run link and result or failure. Apple processing and availability to testers are separate from a successful upload.
 
 ## The other way: an IPA file
 
@@ -121,5 +129,5 @@ The build that reaches TestFlight can also be submitted for the App Store, by ha
 - On 26 December 2026 the owner installed version 0.15.0 (16.1) from TestFlight on an iPhone and it worked. A detailed test on a device has not been recorded, and no physical iPad has been tried.
 - The `ad-hoc` and `development` ways have never run with real credentials.
 - The simulator check opens the start screen. It does not play the game.
-- The approval protects against other people, not against a program that uses your own GitHub login, such as an agent on your computer. Agents must not approve signed builds.
+- The approval protects against other people, not against a program that uses your own GitHub login, such as an agent on your computer. The only delegated approval is the per-attempt TestFlight procedure above. Agents must never approve development or ad hoc signing, change protection rules or publish to the App Store.
 - Apple [requires](https://developer.apple.com/app-store/submitting/) the iOS 26 SDK for uploads today and the iOS 27 SDK from April 2027. The runner in `ios.yml` must be updated by then ([#823](https://github.com/yanis-kr/warlords-of-the-last-crown/issues/823)). Until then Apple sends the warning ITMS-90725 after an upload; the build still works.
