@@ -93,6 +93,7 @@ static func run(check: Callable, tree: SceneTree) -> void:
     await _battles(check, tree, instance, game, army, other, id, home)
     instance.free()
     await _city(check, tree)
+    await _regroup(check, tree)
     tree.root.size = window
     tree.root.content_scale_size = canvas
 
@@ -452,3 +453,75 @@ static func _city(check: Callable, tree: SceneTree) -> void:
     check.call(game.selected_army(game.player).tile == beside and game.army_ids_at(game.player, beside).size() == 2
         and instance.attack_confirmation.visible and not instance.exchange_panel.visible, "the attack question comes, not the exchange")
     instance.free()
+static func _regroup(check: Callable, tree: SceneTree) -> void:
+    _size(tree, Vector2i(390, 844))
+    var main = await _campaign(tree)
+    var game = main.state
+    var pair: Dictionary = game.selected_army(game.player)
+    var a: int = game.army_id_at(game.player, pair.tile)
+    var tile: Vector2i = pair.tile + Vector2i.RIGHT
+    game.terrain[tile] = Movement.Terrain.GRASSLAND
+    var b := _army(game, "Warlord", "Aldric", tile, {"archers": 19, "giant_eagles": 6})
+    var solo: Dictionary = game.factions[game.player].armies[b]
+    pair.heroes.append(Heroes.create(game._next_hero_id, "Ranger", "Cerys"))
+    pair.heroes[0].leadership = 94
+    pair.heroes[1].leadership = 94
+    solo.heroes[0].leadership = 120
+    solo.movement_spent = Vector2i(1, 2)
+    _fill(pair, {"archers": 59, "dragons": 1})
+    var panel = main.exchange_panel
+    main._open_exchange(a, b)
+    await _settle(tree)
+    var plan = panel.plan
+    var original := [pair, solo].duplicate(true)
+    var final := [{"archers": 78, "giant_eagles": 6}, {"dragons": 1}]
+    check.call(game.regroup(game.player, a, b, original, final, {"dragons": 1}) == "invalid_quantity"
+        and [pair, solo] == original, "A plan cannot also disband a transferred dragon")
+    check.call(game.regroup(game.player, a, b, original, [{"archers": 78}, {"dragons": 1}], {}) == "invalid_quantity"
+        and [pair, solo] == original, "No troops can be left unassigned")
+    var stale := original.duplicate(true)
+    stale[1].movement_spent = Vector2i(0, 1)
+    check.call(game.regroup(game.player, a, b, stale, final, {}) == "state_changed"
+        and [pair, solo] == original, "An old plan cannot replace newer orders")
+    check.call(game.regroup(game.player, a, b, original, [{"archers": 78, "dragons": 1}, {"giant_eagles": 6}], {}) == "capacity"
+        and [pair, solo] == original, "An overloaded destination rejects the whole plan")
+    panel.regroup_button.pressed.emit()
+    await _settle(tree)
+    check.call(plan.visible and plan.size.x <= tree.root.content_scale_size.x and plan.size.y + 48 <= tree.root.content_scale_size.y,
+        "Regroup fits the phone: %s on %s" % [plan.size, tree.root.content_scale_size])
+    plan.select_type(plan.types.find("archers"))
+    plan.split.value = 78
+    check.call(plan.get_ok_button().disabled, "Over capacity is allowed only while planning")
+    plan.get_cancel_button().pressed.emit()
+    check.call(original == [pair, solo], "Cancelling leaves both armies intact")
+    await _settle(tree)
+    panel.regroup_button.pressed.emit()
+    plan.select_type(plan.types.find("archers"))
+    plan.split.value = 78
+    plan.select_type(plan.types.find("giant_eagles"))
+    plan.split.value = 6
+    plan.select_type(plan.types.find("dragons"))
+    plan.split.value = 0
+    check.call(not plan.get_ok_button().disabled and plan.removed.is_empty(), "The final distribution fits without losses")
+    plan.get_ok_button().pressed.emit()
+    await _settle(tree)
+    check.call(pair.troops == {"archers": 78, "giant_eagles": 6} and solo.troops == {"dragons": 1}
+        and pair.troop_origins.archers.Human == 78 and pair.movement_spent == Vector2i(1, 2),
+        "One dragon travels with Aldric and the other two heroes keep every other troop")
+    panel.regroup_button.pressed.emit()
+    plan.select_type(plan.types.find("archers"))
+    plan.dismiss.value = 3
+    plan.get_ok_button().pressed.emit()
+    await _settle(tree)
+    check.call(plan.warning.visible and pair.troops.archers == 78, "Disband requires a separate confirmation")
+    plan.warning.get_cancel_button().pressed.emit()
+    await _settle(tree)
+    check.call(pair.troops.archers == 78, "Cancelling the warning retains all troops")
+    panel.regroup_button.pressed.emit()
+    plan.select_type(plan.types.find("archers"))
+    plan.dismiss.value = 3
+    plan.get_ok_button().pressed.emit()
+    await _settle(tree)
+    plan.warning.get_ok_button().pressed.emit()
+    check.call(pair.troops.archers == 75 and pair.troop_origins.archers.Human == 75, "Disband only the confirmed quantity")
+    main.free()

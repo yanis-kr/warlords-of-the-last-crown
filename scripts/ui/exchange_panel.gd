@@ -31,6 +31,8 @@ var message: Label
 var _column: VBoxContainer
 var _sides: BoxContainer
 var divide_button: Button
+var regroup_button := Button.new()
+var plan := preload("res://scripts/ui/regroup_dialog.gd").new()
 var done_button: Button
 var drag: ItemDrag
 var chosen: Dictionary = {}
@@ -90,6 +92,17 @@ func _ready() -> void:
     divide_button.toggled.connect(_divide_toggled)
     RealmUi.style_button(divide_button)
     shell.add_action(divide_button)
+    regroup_button.text = tr("Regroup")
+    RealmUi.style_button(regroup_button)
+    shell.add_action(regroup_button)
+    regroup_button.pressed.connect(func():
+        _choose({})
+        divide_button.button_pressed = false
+        plan.begin(self))
+    add_child(plan)
+    add_child(plan.warning)
+    for dialog: ConfirmationDialog in [plan, plan.warning]:
+        dialog.visibility_changed.connect(presentation_changed.emit)
     done_button = Button.new()
     done_button.name = "ExchangeDone"
     done_button.text = tr("Done")
@@ -100,7 +113,7 @@ func _ready() -> void:
     drag.at_once = true  # the screen does not scroll, so a finger need not rest first
     drag.sources = func() -> Array: return halves[0].sources + halves[1].sources if is_visible_in_tree() and halves[0].visible else []
     drag.targets = func(item: Dictionary) -> Array: return _targets(item, true)
-    drag.blocked = func() -> bool: return division.visible
+    drag.blocked = func() -> bool: return open_question() != null
     drag.picked_up.connect(_show_choice)  # only shown: a slow tap lifts the picture too and must still count as a tap
     drag.released.connect(func(item: Dictionary) -> void:
         _choose({})  # let go in the open, nothing stays chosen
@@ -128,6 +141,7 @@ func open(game_state, army_id: int, with: Variant) -> void:
     shell.heading.text = tr("Garrison") if with is Vector2i else tr("Exchange")
     halves[0].visible = army_id != 0
     divide_button.visible = army_id != 0
+    regroup_button.visible = army_id != 0 and with is int
     halves[0].side = army_id
     if army_id != 0:
         halves[0].show_side(state, army_id)
@@ -448,12 +462,25 @@ func _division_changed(count: float) -> void:
 
 ## The dialog that covers the screen, for the browser's list of controls.
 func open_question() -> AcceptDialog:
+    if plan.warning.visible:
+        return plan.warning
+    if plan.visible:
+        return plan
     return division if division != null and division.visible else null
 
 func question_buttons() -> Array[Button]:
+    if plan.warning.visible:
+        return [plan.warning.get_ok_button(), plan.warning.get_cancel_button()]
+    if plan.visible:
+        return [plan.get_ok_button(), plan.get_cancel_button(), plan.previous, plan.next,
+            plan.split.minus, plan.split.plus, plan.dismiss.minus, plan.dismiss.plus]
     return [division.get_ok_button(), division.get_cancel_button(), division_quantity.minus, division_quantity.plus]
 
 func question_text() -> PackedStringArray:
+    if plan.warning.visible:
+        return PackedStringArray([plan.warning.title, plan.warning.dialog_text])
+    if plan.visible:
+        return PackedStringArray([plan.title, plan.heading.text, plan.status.text])
     return PackedStringArray([division.title, division_text.text])
 
 func visible_text() -> PackedStringArray:
