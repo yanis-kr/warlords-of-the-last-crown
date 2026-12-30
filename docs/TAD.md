@@ -295,6 +295,15 @@ One group may guard several nearby objects. Not all stationary groups must guard
 
 Validate footprints, entrance connectivity, reachable objectives, guardian placement and safe alternative routes. Essential objectives must not be permanently inaccessible. Preserve the first-day neutral hamlet and anti-capital-rush rules in section 4.2. Avoid spawning a hero inside a hostile aggression zone. Procedural generation must apply the same constraints when introduced.
 
+## 4.6 Classic map
+
+Classic (owner, 2026-12-30, #917) is a fixed, hand-drawn map in the manner of the old warlord games: a tall continent of 80 × 120 squares with six kingdoms, 42 named neutral cities and uneven land. It is an original work. It must not reproduce the layout, place names, art or text of any published game, and its description must not refer to one.
+
+- The coast, terrain, roads, cities and sites are the same in every campaign. The place of the buried relic (one of six), the gold piles and the extra chests and tomes change with the seed.
+- Three kingdoms lie in the west and three in the east. Every capital has one neutral city 2 MP from its gate. No rival capital can be reached on the first day.
+- The land is not mirrored, so kingdoms are not equally placed. Each has the same kinds of sites at comparable distances from its capital.
+- It has 7 ultimate and 24 lesser artifacts, 4 obelisks and a limit of 8 heroes for each kingdom. Rival behavior, income and score are those of Large.
+
 ---
 
 # 5. Game time

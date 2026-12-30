@@ -9,6 +9,7 @@ const Terrain = Movement.Terrain
 
 const MAP_SIZE := Small.MAP_SIZE
 const FACTION_COUNT := Small.FACTION_COUNT
+const NEUTRAL_CITIES := 4
 const STARTING_HERO_CLASS := Small.STARTING_HERO_CLASS
 const FACTION_HERO_LIMIT := Small.FACTION_HERO_LIMIT
 const FRAGMENT_COUNT := Small.FRAGMENT_COUNT

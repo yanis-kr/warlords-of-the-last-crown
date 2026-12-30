@@ -291,18 +291,27 @@ func _build_setup() -> void:
     if tight:
         sheet.add_theme_constant_override("separation", int(_u(3)))
     _section(sheet, tr("Map"))
-    var notes: Array[String] = []
-    for index in CampaignChoices.MAPS.size():
-        notes.append(CampaignChoices.map_note(index, choices.players))
-    _segments(sheet, "Map", tr("Map"), CampaignChoices.MAPS, choices.map, notes, func(index: int) -> void:
+    var narrow := UiStyle.room(self).x / _unit < 350.0
+    _segments(sheet, "Map", tr("Map"), CampaignChoices.MAPS, choices.map, [], func(index: int) -> void:
         var had_rivals := choices.computer_rivals() > 0
         choices.map = index
+        _describe_map(sheet)
         if had_rivals != (choices.computer_rivals() > 0):  # Difficulty comes or goes
-            _build.call_deferred())
+            _build.call_deferred(), true, CampaignChoices.MAPS_SHORT, 3 if narrow else 5)
+    var about := VBoxContainer.new()
+    about.name = "AboutMap"
+    about.add_theme_constant_override("separation", 0)
+    sheet.add_child(about)
+    for line: Array in [["MapCount", RealmUi.GOLD], ["MapNote", RealmUi.QUIET]]:
+        var label := _text("", 15 if line[0] == "MapCount" else 14, true)
+        label.name = line[0]
+        label.add_theme_color_override("font_color", line[1])
+        about.add_child(label)
+    _describe_map(sheet)
     _section(sheet, tr("Players"))
     _segments(sheet, "Players", tr("Players"), CampaignChoices.PLAYERS, choices.players - 1, [], func(index: int) -> void:
         choices.players = index + 1
-        _build.call_deferred())
+        _build.call_deferred(), true)
     if choices.hot_seat():
         var shared := _text(tr(HOT_SEAT_NOTE), 14, true)
         shared.name = "HotSeatNote"
@@ -313,25 +322,32 @@ func _build_setup() -> void:
     if choices.computer_rivals() > 0:
         _section(sheet, tr("Difficulty"))
         _segments(sheet, "Difficulty", tr("Difficulty"), CampaignChoices.DIFFICULTIES, choices.difficulty, DIFFICULTY_NOTES,
-            func(index: int) -> void: choices.difficulty = index)
+            func(index: int) -> void: choices.difficulty = index, true)
     _section(sheet, tr("First turn"))
     var openers: Array[String] = ["Player", "Computer", "Random"]
     if choices.hot_seat():
         openers = ["Blue", "Orange", "Random"]
     _segments(sheet, "FirstTurn", tr("First Turn"), openers, choices.first_turn, [],
-        func(index: int) -> void: choices.first_turn = index)
-    if tight:
-        for id: String in ["Map", "Players", "Difficulty", "FirstTurn"]:
-            if sheet.has_node(id):
-                for button: Button in sheet.get_node(id).get_children():
-                    button.custom_minimum_size.y = _touch(44)
+        func(index: int) -> void: choices.first_turn = index, true)
+    if not tight:  # room between the groups, so that each choice stands on its own
+        for title: Label in sheet.get_children().filter(func(child: Node) -> bool: return child.has_meta("section")).slice(1):
+            var gap := Control.new()
+            gap.custom_minimum_size.y = _u(6)
+            sheet.add_child(gap)
+            sheet.move_child(gap, title.get_index())
     if not saved_summary.is_empty():
         _column.add_child(_text(tr("Latest save: %s") % saved_summary, 14, true, true))
-    _menu_button("StartCampaign", tr("Start Campaign"), _start, true)
+    var start := _menu_button("StartCampaign", tr("Start Campaign"), _start, true)
+    start.custom_minimum_size.y = _touch(50)
+    start.add_theme_font_size_override("font_size", _font(18))
+
+func _describe_map(sheet: Control) -> void:
+    (sheet.get_node("AboutMap/MapCount") as Label).text = CampaignChoices.map_count(choices.map)
+    (sheet.get_node("AboutMap/MapNote") as Label).text = CampaignChoices.map_note(choices.map, choices.players)
 
 func _kingdom_cards(sheet: Control) -> void:
     var kingdoms := HBoxContainer.new()
-    kingdoms.add_theme_constant_override("separation", int(_u(10)))
+    kingdoms.add_theme_constant_override("separation", int(_u(6)))
     sheet.add_child(kingdoms)
     var group := ButtonGroup.new()
     for seat: int in [1, 2]:
@@ -355,78 +371,62 @@ func _kingdom_card(seat: int, group: ButtonGroup) -> Button:
     card.button_group = group
     card.button_pressed = choices.kingdom == seat
     card.accessibility_name = tr("%s Kingdom") % color
-    # The cards give up height first, so that every choice fits a small phone without scrolling.
-    var spare := UiStyle.room(self).y / _unit - (664.0 if saved_summary.is_empty() else 692.0)
-    card.custom_minimum_size.y = _u(clampf(80.0 + spare, 64.0, 118.0))
+    card.custom_minimum_size.y = _touch(44)
     card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    RealmUi.style_button(card, false, _font(17))
-    var stack := VBoxContainer.new()
-    stack.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, int(_u(6)))
-    stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    card.add_child(stack)
+    RealmUi.style_button(card, false, _font(15))
+    _slim(card)
+    var line := HBoxContainer.new()
+    line.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    line.alignment = BoxContainer.ALIGNMENT_CENTER
+    line.add_theme_constant_override("separation", int(_u(8)))
+    line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    card.add_child(line)
     var art := Control.new()
     art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    art.size_flags_vertical = Control.SIZE_EXPAND_FILL
-    art.draw.connect(_draw_kingdom.bind(art, FactionSetup.COLORS[color]))
-    stack.add_child(art)
-    var label := _text(tr("%s Kingdom") % color, 16, true)
+    art.custom_minimum_size = Vector2(_u(20), _u(24))
+    art.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+    art.draw.connect(func() -> void: _draw_shield(art, FactionSetup.COLORS[color], RealmUi.ON_GOLD if card.button_pressed else RealmUi.GOLD))
+    line.add_child(art)
+    var label := RealmUi.label(tr(color), _font(15), RealmUi.GOLD, true)
     label.name = "Name"
-    label.add_theme_font_size_override("font_size", _kingdom_font())
-    stack.add_child(label)
+    label.add_theme_color_override("font_shadow_color", Color.TRANSPARENT)  # it blurs dark words on gold
+    line.add_child(label)
     card.pressed.connect(func() -> void: card.button_pressed = true)
     var tint := func(chosen: bool) -> void:
         label.add_theme_color_override("font_color", RealmUi.ON_GOLD if chosen else RealmUi.GOLD)
     tint.call(card.button_pressed)
     card.toggled.connect(func(chosen: bool) -> void:
         tint.call(chosen)
+        art.queue_redraw()
         if chosen:
             choices.kingdom = seat
         presentation_changed.emit())
     return card
 
-## One size for both names, small enough that neither takes a second line, which would shrink the banner above it.
-func _kingdom_font() -> int:
-    # Less the margins of the sheet, the gap between the cards and the margins inside each.
-    var room := _u((minf(CONTENT_WIDTH, UiStyle.room(self).x / _unit - 32.0) - 28.0 - 10.0) * 0.5 - 12.0) - _u(3)
-    var widest := 0.0
-    for color: String in CampaignChoices.KINGDOMS:
-        widest = maxf(widest, RavenTheme.body_font(false).get_string_size(tr("%s Kingdom") % color, HORIZONTAL_ALIGNMENT_LEFT, -1, _font(16)).x)
-    return int(_font(16) * minf(1.0, room / maxf(widest, 1.0)))
-
-## The kingdom's arms: its shield between two banners of its color.
-func _draw_kingdom(art: Control, color: Color) -> void:
-    var height := minf(art.size.y, art.size.x / 2.2)  # both banner poles stay inside the card
-    var middle := art.size.x * 0.5
+## The kingdom's shield, in its color.
+func _draw_shield(art: Control, color: Color, edge: Color) -> void:
     var deep := Color.from_hsv(color.h, minf(color.s * 1.9, 0.85), 0.72)
-    var line := maxf(_u(2), 2.0)
-    for side: float in [-1.0, 1.0]:
-        var x := middle + side * height * 0.72
-        var half := height * 0.21
-        var top := height * 0.10
-        var cloth := PackedVector2Array([Vector2(x - half, top), Vector2(x + half, top), Vector2(x + half, height * 0.92),
-            Vector2(x, height * 0.74), Vector2(x - half, height * 0.92)])
-        art.draw_colored_polygon(cloth, deep.darkened(0.12))
-        art.draw_rect(Rect2(x - half * 0.18, top, half * 0.36, height * 0.62), RealmUi.GOLD_FILL.darkened(0.15))
-        cloth.append(cloth[0])
-        art.draw_polyline(cloth, RealmUi.GOLD_FILL.darkened(0.55), line * 0.6, true)
-        art.draw_line(Vector2(x - half * 1.35, top), Vector2(x + half * 1.35, top), RealmUi.GOLD, line * 1.5)
-        for end: float in [-1.35, 1.35]:
-            art.draw_circle(Vector2(x + half * end, top), line * 1.3, RealmUi.GOLD)
-    var w := height * 0.80
-    var origin := Vector2(middle - w * 0.5, 0)
     var outline := PackedVector2Array()
     for point: Vector2 in [Vector2(0, 0.06), Vector2(0.5, 0), Vector2(1, 0.06), Vector2(1, 0.5), Vector2(0.86, 0.76),
             Vector2(0.5, 1), Vector2(0.14, 0.76), Vector2(0, 0.5)]:
-        outline.append(origin + point * Vector2(w, height))
+        outline.append(point * art.size)
     art.draw_colored_polygon(outline, deep)
     art.draw_colored_polygon(PackedVector2Array([outline[1], outline[2], outline[3], outline[4], outline[5]]), deep.darkened(0.22))
     outline.append(outline[0])
-    art.draw_polyline(outline, RealmUi.GOLD, line * 1.4, true)
+    art.draw_polyline(outline, edge, maxf(_u(1.5), 1.5), true)
     # A plain three-point crown as the charge.
-    var c := origin + Vector2(w * 0.5, height * 0.44)
-    var r := w * 0.28
+    var c := Vector2(0.5, 0.44) * art.size
+    var r := art.size.x * 0.28
     art.draw_colored_polygon(PackedVector2Array([c + Vector2(-r, r * 0.7), c + Vector2(-r, -r * 0.5), c + Vector2(-r * 0.45, r * 0.1),
         c + Vector2(0, -r * 0.8), c + Vector2(r * 0.45, r * 0.1), c + Vector2(r, -r * 0.5), c + Vector2(r, r * 0.7)]), RealmUi.GOLD)
+
+## The plate is drawn lower than the button, which keeps the height of a finger.
+func _slim(button: Button) -> void:
+    for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+        var plate := button.get_theme_stylebox(state).duplicate() as StyleBoxFlat
+        for side: Side in [SIDE_TOP, SIDE_BOTTOM]:
+            plate.set_expand_margin(side, -_u(3))
+        button.add_theme_stylebox_override(state, plate)
 
 # ---- settings -------------------------------------------------------------------------------------------------
 
@@ -654,7 +654,9 @@ func _sheet(parent: Control, reading := false) -> VBoxContainer:
     return sheet
 
 func _section(parent: Control, title: String) -> void:
-    parent.add_child(RealmUi.label(title, _font(18), RealmUi.GOLD, true))
+    var label := RealmUi.label(title, _font(16 if page == "setup" else 18), RealmUi.GOLD, true)
+    label.set_meta("section", true)
+    parent.add_child(label)
 
 func _text(text: String, css: int, centered := false, outlined := false) -> Label:
     var label := Label.new()
@@ -758,11 +760,12 @@ func _add_button_content(button: Button, text: String, detail: String, primary: 
                 label.add_theme_color_override("font_shadow_color", Color.TRANSPARENT)
             lines.add_child(label)
 
-## One row of choices, with a line below that explains the chosen one where the names do not say enough.
-func _segments(parent: Control, id: String, title: String, labels: Array[String], selected: int, notes: Array[String], choose: Callable) -> void:
+## One row of choices (`slim` for a page with many, `shown` for shorter words on the buttons), with a line below that explains the chosen one where the names do not say enough.
+func _segments(parent: Control, id: String, title: String, labels: Array[String], selected: int, notes: Array[String], choose: Callable,
+        slim := false, shown: Array[String] = labels, columns := 0) -> void:
     var row := GridContainer.new()
     row.name = id
-    row.columns = labels.size() if labels.size() < 5 else 3  # five names do not fit one row on a phone
+    row.columns = columns if columns > 0 else labels.size() if labels.size() < 5 else 3  # five long names do not fit one row on a phone
     for gap: String in ["h_separation", "v_separation"]:
         row.add_theme_constant_override(gap, int(_u(6)))
     parent.add_child(row)
@@ -776,7 +779,7 @@ func _segments(parent: Control, id: String, title: String, labels: Array[String]
     for index in labels.size():
         var button := Button.new()
         button.name = id + labels[index]
-        button.text = tr(labels[index])
+        button.text = tr(shown[index])
         button.accessibility_name = "%s: %s" % [title, tr(labels[index])]
         button.toggle_mode = true
         button.button_group = group
@@ -789,6 +792,10 @@ func _segments(parent: Control, id: String, title: String, labels: Array[String]
             if labels.size() == 4 and " " in button.text:
                 button.autowrap_mode = TextServer.AUTOWRAP_WORD
             button.add_theme_font_size_override("font_size", _font(15))
+        if slim:
+            button.custom_minimum_size.y = _touch(44)
+            button.add_theme_font_size_override("font_size", _font(14 if labels.size() > 4 else 15))
+            _slim(button)
         row.add_child(button)
         button.toggled.connect(func(chosen: bool) -> void:
             if chosen:

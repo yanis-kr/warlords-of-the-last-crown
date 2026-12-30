@@ -13,6 +13,7 @@ const MAPS := {
     "seeded_small": [2000, 40, 40, 1000, 500, 50],
     "standard": [4000, 55, 50, 2000, 1000, 100],
     "large": [8000, 100, 50, 4000, 2000, 100],
+    "classic": [8000, 100, 50, 4000, 2000, 100],
 }
 const DIFFICULTY_PERCENT := [0, 50, 150]  # index = FactionSetup.AiDifficulty
 const TITLES := [[24000, "Sovereign"], [14000, "Regent"], [8000, "Duke"], [4000, "Baron"], [2000, "Knight"], [0, "Squire"]]

@@ -88,7 +88,7 @@ static func _choices(check: Callable) -> void:
             check.call(Choices.load_saved(path).map == map, "the map size is remembered")
             var game: GameState = choices.create()
             var name := "%s, kingdom %d" % [Choices.MAPS[map], kingdom]
-            check.call(game != null and game.map_size.x == [24, 40, 64, 96][map] and game.factions.size() == [2, 2, 4, 6][map],
+            check.call(game != null and game.map_size == [Vector2i(24, 24), Vector2i(40, 40), Vector2i(64, 64), Vector2i(96, 96), Vector2i(80, 120)][map] and game.factions.size() == [2, 2, 4, 6, 6][map],
                 "%s: the campaign has the chosen size and number of kingdoms" % name)
             check.call(Choices.local_seat(game) == kingdom and game.ai_difficulties.size() == game.factions.size() - 1
                 and game.is_computer_turn(), "%s: one player, every other kingdom is a rival, a rival starts" % name)

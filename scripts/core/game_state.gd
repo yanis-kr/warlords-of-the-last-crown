@@ -6,17 +6,20 @@ const SmallScenario = preload("res://scripts/core/small_scenario.gd")
 const SeededSmallScenario = preload("res://scripts/core/seeded_small_scenario.gd")
 const StandardScenario = preload("res://scripts/core/standard_scenario.gd")
 const LargeScenario = preload("res://scripts/core/large_scenario.gd")
+const ClassicScenario = preload("res://scripts/core/classic_scenario.gd")
 const MAP_GENERATOR_VERSION := 8
 const EXTRA_SMALL := "extra_small"
 const SMALL := "small"
 const SEEDED_SMALL := "seeded_small"
 const STANDARD := "standard"
 const LARGE := "large"
+const CLASSIC := "classic"
+const WIDE_MAPS: Array[String] = [SEEDED_SMALL, STANDARD, LARGE, CLASSIC]  # with gold piles, grass lanes and raised lairs
 const TutorialScenario = preload("res://scripts/core/tutorial_scenario.gd")
 const TUTORIAL := "tutorial"
 const SCENARIOS := {
     EXTRA_SMALL: Scenario, SMALL: SmallScenario, SEEDED_SMALL: SeededSmallScenario,
-    STANDARD: StandardScenario, LARGE: LargeScenario, TUTORIAL: TutorialScenario,
+    STANDARD: StandardScenario, LARGE: LargeScenario, CLASSIC: ClassicScenario, TUTORIAL: TutorialScenario,
 }
 const MovementFormat = preload("res://scripts/core/movement_format.gd")
 const Guardians = preload("res://scripts/core/guardians.gd")
@@ -892,22 +895,22 @@ func reset(first_player: int, next_scenario := "", seats: Array = []) -> bool:
     var layout: Dictionary = rules.create_map(match_seed)
     var cells := Footprints.build(layout, selected_scenario, rules.MAP_SIZE)
     var watches := {}
-    if selected_scenario in [SEEDED_SMALL, STANDARD, LARGE]:
+    if selected_scenario in WIDE_MAPS:
         Footprints.clear_perimeter(layout.terrain, cells)
     if not cells.is_empty():
         Footprints.connect_roads(layout.terrain, cells, layout.locations)
-        if selected_scenario in [SEEDED_SMALL, STANDARD, LARGE]:
+        if selected_scenario in WIDE_MAPS:
             LairMountains.raise(layout, cells)
         if selected_scenario != TUTORIAL:
             watches = Watch.place(layout, cells, rules.MAP_SIZE)
             Watch.guard(watches, match_seed)
-        if selected_scenario in [SEEDED_SMALL, STANDARD, LARGE]:
+        if selected_scenario in WIDE_MAPS:
             GoldPiles.place(layout, cells, rules, match_seed, Watch.approaches(watches).keys())
         if selected_scenario != TUTORIAL:
             # The drawn maps are the same in every campaign, and so are their treasures.
             Treasures.place(layout, cells, rules, 0 if selected_scenario in [EXTRA_SMALL, SMALL] else match_seed,
                 Watch.approaches(watches).keys())
-        if selected_scenario in [SEEDED_SMALL, STANDARD, LARGE]:
+        if selected_scenario in WIDE_MAPS:
             OpenLanes.lay(layout, rules, match_seed)
     if cells.is_empty() or not Guardians.valid(layout, cells, true) \
             or not Footprints.valid_positions(layout, cells) or not _valid_opening(layout, cells, selected_scenario):

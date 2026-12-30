@@ -37,6 +37,7 @@ func _run_tests() -> void:
     DailyTips.override = 0  # day 1 opens on the map; daily_tips_acceptance.gd turns them on
     preload("res://tests/artifact_marker_acceptance.gd").run(check)
     preload("res://tests/open_lanes_acceptance.gd").run(check)
+    await preload("res://tests/classic_campaign_acceptance.gd").run(check, self)
     preload("res://tests/v012_milestone_a_acceptance.gd").run(check)
     await preload("res://tests/v012_report_layout_acceptance.gd").run(check, self)
     await preload("res://tests/v014_report_acceptance.gd").run(check, self)
@@ -7726,7 +7727,7 @@ func _test_default_campaign_menu() -> void:
     await process_frame
     check(menu.page == "setup" and menu.choices.players == 1 and menu.choices.kingdom == 1 and menu.choices.difficulty == GameState.AiDifficulty.NORMAL
         and menu.choices.first_turn == 0, "New Campaign opens on Blue, Normal, the player first")
-    check(_start_page_fits(instance, ["Back", "MapExtra Small", "MapSmall", "MapStandard", "MapLarge", "PlayersOne Player", "PlayersHot Seat", "KingdomBlue", "KingdomOrange", "DifficultyEasy", "DifficultyNormal",
+    check(_start_page_fits(instance, ["Back", "MapExtra Small", "MapSmall", "MapStandard", "MapLarge", "MapClassic", "PlayersOne Player", "PlayersHot Seat", "KingdomBlue", "KingdomOrange", "DifficultyEasy", "DifficultyNormal",
         "DifficultyHard", "FirstTurnPlayer", "FirstTurnComputer", "FirstTurnRandom", "StartCampaign"]),
         "every campaign choice and Start fit one screen with Safari's bars showing")
     _press_start_menu(instance, "StartCampaign")

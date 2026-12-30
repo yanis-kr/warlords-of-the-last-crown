@@ -15,9 +15,11 @@ const PLAYER_FIRST := 0
 const COMPUTER_FIRST := 1  # in Hot Seat the first two mean Blue and Orange
 const RANDOM_FIRST := 2
 
-## The maps to choose from. All but Extra Small are generated: every campaign gets a new one.
-const MAPS: Array[String] = ["Extra Small", "Small", "Standard", "Large"]
-const MAP_SCENARIOS: Array[String] = [GameState.EXTRA_SMALL, GameState.SEEDED_SMALL, GameState.STANDARD, GameState.LARGE]
+## The maps to choose from. Extra Small and Classic are drawn by hand; of the others every campaign gets a new one.
+const MAPS: Array[String] = ["Extra Small", "Small", "Standard", "Large", "Classic"]
+const MAPS_SHORT: Array[String] = ["XS", "Small", "Standard", "Large", "Classic"]  # five in a row on a phone
+const MAP_SCENARIOS: Array[String] = [GameState.EXTRA_SMALL, GameState.SEEDED_SMALL, GameState.STANDARD, GameState.LARGE,
+    GameState.CLASSIC]
 const SEED_ATTEMPTS := 20
 
 var map := 0
@@ -84,13 +86,22 @@ static func kingdoms_on(map_index: int) -> int:
 
 ## "40 × 40 squares, one rival. A new map every time."
 static func map_note(map_index: int, people := 1) -> String:
-    var side: int = GameState.SCENARIOS[MAP_SCENARIOS[map_index]].MAP_SIZE.x
+    var land: Vector2i = GameState.SCENARIOS[MAP_SCENARIOS[map_index]].MAP_SIZE
     var rivals := kingdoms_on(map_index) - people
-    var note := TranslationServer.translate("%d × %d squares, no computer rivals.") % [side, side] if rivals == 0 \
-        else TranslationServer.translate("%d × %d squares, one rival.") % [side, side] if rivals == 1 \
-        else TranslationServer.translate("%d × %d squares, %d computer rivals.") % [side, side, rivals] if people > 1 \
-        else TranslationServer.translate("%d × %d squares, %d rivals.") % [side, side, rivals]
-    return note if map_index == 0 else "%s %s" % [note, TranslationServer.translate("A new map every time.")]
+    var note := TranslationServer.translate("%d × %d squares, no computer rivals.") % [land.x, land.y] if rivals == 0 \
+        else TranslationServer.translate("%d × %d squares, one rival.") % [land.x, land.y] if rivals == 1 \
+        else TranslationServer.translate("%d × %d squares, %d computer rivals.") % [land.x, land.y, rivals] if people > 1 \
+        else TranslationServer.translate("%d × %d squares, %d rivals.") % [land.x, land.y, rivals]
+    if map_index == 0:
+        return note
+    return "%s %s" % [note, TranslationServer.translate("The same land every time." if MAP_SCENARIOS[map_index] == GameState.CLASSIC
+        else "A new map every time.")]
+
+## "6 warlords · 24 neutral cities": everyone who starts with a kingdom, and the cities that nobody holds yet.
+static func map_count(map_index: int) -> String:
+    var cities: int = GameState.SCENARIOS[MAP_SCENARIOS[map_index]].NEUTRAL_CITIES
+    return "%s · %s" % [TranslationServer.translate("%d warlords") % kingdoms_on(map_index),
+        TranslationServer.translate("no neutral cities") if cities == 0 else TranslationServer.translate("%d neutral cities") % cities]
 
 ## The campaign these choices describe, or null when none could be made.
 func create() -> GameState:

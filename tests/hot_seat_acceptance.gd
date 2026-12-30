@@ -37,7 +37,7 @@ static func _choices(check: Callable) -> void:
             check.call(Choices.load_saved(path).players == 2, "Hot Seat is remembered")
             var game: GameState = choices.create()
             var computers := {}
-            var orange: int = [2, 2, 3, 4][map]
+            var orange: int = [2, 2, 3, 4, 4][map]
             for seat in range(2, game.factions.size() + 1):
                 if seat != orange:
                     computers[seat] = GameState.AiDifficulty.HARD

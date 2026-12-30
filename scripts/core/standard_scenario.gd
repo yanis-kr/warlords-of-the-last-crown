@@ -9,6 +9,7 @@ const Terrain = Opening.Terrain
 
 const MAP_SIZE := Vector2i(64, 64)
 const FACTION_COUNT := 4
+const NEUTRAL_CITIES := 12
 const FACTION_HERO_LIMIT := 6
 const STARTING_HERO_CLASS := Opening.STARTING_HERO_CLASS
 const FRAGMENT_COUNT := 4
