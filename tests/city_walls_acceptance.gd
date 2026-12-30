@@ -7,6 +7,7 @@ const Heroes = preload("res://scripts/core/heroes.gd")
 const RoundPanel = preload("res://scripts/ui/battle_round_panel.gd")
 const Sheet = preload("res://scripts/ui/city_building_sheet.gd")
 const Guide = preload("res://scripts/ui/game_guide.gd")
+const Opponent = preload("res://scripts/core/computer_opponent.gd")
 const Tips = preload("res://scripts/ui/daily_tips.gd")
 const WALLS := 5
 const MIX := {"spearmen": 80, "archers": 40, "cavalry": 20}
@@ -17,6 +18,34 @@ static func run(check: Callable, _tree: SceneTree) -> void:
     _report(check)
     _campaign(check)
     _texts(check)
+    _sieges(check)
+
+## A computer rival of every difficulty still takes a walled city when its army is strong enough, and leaves it alone when not.
+## Easy never attacks another kingdom's defended city, so for it the city is a neutral one.
+static func _sieges(check: Callable) -> void:
+    for difficulty: int in [Game.AiDifficulty.EASY, Game.AiDifficulty.NORMAL, Game.AiDifficulty.HARD]:
+        for strong: bool in [true, false]:
+            var game := Game.new(1, 7, Game.SEEDED_SMALL)
+            game.ai_difficulties[2] = difficulty
+            var city: Dictionary = game.factions[1].capital
+            if difficulty == Game.AiDifficulty.EASY:
+                city = game.hamlets.values().filter(func(town: Dictionary) -> bool: return town.owner == 0)[0]
+            city.buildings.append("City Walls")
+            city.garrison = {"spearmen": 30, "archers": 10}
+            for id: int in game.factions[1].armies.keys():
+                game.factions[1].armies.erase(id)
+            game.end_turn(1)
+            var army := game.selected_army(2)
+            army.heroes[0].command = 120
+            army.troops = {"cavalry": 40, "archers": 20} if strong else {"spearmen": 30, "archers": 10}
+            for step: Vector2i in [Vector2i.DOWN, Vector2i.UP, Vector2i.LEFT, Vector2i.RIGHT]:
+                if not game.preview_route(2, city.tile + step).is_empty() or game.terrain.get(city.tile + step) == Game.Movement.Terrain.ROAD:
+                    army.tile = city.tile + step
+            game._update_scouting(2)
+            check.call(game.can_attack_settlement(2, city.tile), "City Walls: the fixture stands at the gate")
+            Opponent.play_turn(game)
+            var taken: bool = game.settlement_at(city.tile).owner == 2
+            check.call(taken == strong, "City Walls: difficulty %d %s" % [difficulty, "takes a walled city with a strong army" if strong else "does not attack one with an equal army"])
 
 static func _fight(attacker: Dictionary, defender: Dictionary, walls: int, settlement := true) -> Dictionary:
     return Battle.resolve(attacker, defender, 7, walls, settlement, true).rounds[0].details
