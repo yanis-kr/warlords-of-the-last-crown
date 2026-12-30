@@ -5548,14 +5548,14 @@ func _restart_campaign(scenario_id: String, starter: int) -> void:
     _refresh()
     _present_new_campaign()
 
-## Opens a newly created campaign on its first turn, after the story if this device has not shown it yet (#898).
+## Opens a newly created campaign on its first turn, after the story (#898, #923).
 func _present_new_campaign() -> void:
     if state.campaign_id <= 0:
         state.campaign_id = randi_range(1, 2147483647)
     autosave_warning = ""
     _mark_progress()
     _autosave()
-    if show_campaign_introduction and not CampaignIntroduction.seen(start_menu.preference_path):
+    if show_campaign_introduction:
         board_and_controls.hide()
         campaign_introduction.open(ui_unit)
     else:
@@ -5569,7 +5569,6 @@ func _introduction_finished() -> void:
     if campaign_introduction.replay:
         start_menu.open_legend()
     else:
-        CampaignIntroduction.mark_seen(start_menu.preference_path)
         _begin_first_turn()
 
 func _begin_first_turn() -> void:

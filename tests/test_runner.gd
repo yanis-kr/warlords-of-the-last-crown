@@ -4642,8 +4642,6 @@ func _test_campaign_introduction() -> void:
     root.add_child(instance)
     await process_frame
     var intro = instance.campaign_introduction
-    var fresh := "user://test-story-%d.cfg" % Time.get_ticks_usec()
-    instance.start_menu.preference_path = fresh
     var presentation := FileAccess.get_file_as_string("res://docs/PRESENTATION.md")
     check(not intro.visible and instance.start_menu.visible, "launch opens the main menu without the introduction")
     instance._open_advanced_setup()
@@ -4696,7 +4694,6 @@ func _test_campaign_introduction() -> void:
     intro.begin_button.pressed.emit()
     check(intro._before == -1, "with Reduce Motion on they change without fade or zoom")
     ReducedMotion.override = motion
-    check(not intro.seen(fresh), "the story counts as seen only when it is over")
     var opening: Dictionary = instance.state.snapshot()
     instance._end_turn()
     _confirm_end_turn_warning(instance)
@@ -4704,24 +4701,48 @@ func _test_campaign_introduction() -> void:
         "End Turn is ignored while the introduction is open")
     for index in intro.SCENES.size() - 1:
         intro.begin_button.pressed.emit()
-    check(not intro.visible and intro.seen(fresh) and instance.board.is_visible_in_tree() and instance.state.snapshot() == opening
+    check(not intro.visible and instance.board.is_visible_in_tree() and instance.state.snapshot() == opening
         and instance.player_label.text == "Player 1 · Blue Kingdom", "Begin Campaign opens the unchanged first turn")
 
     instance._open_advanced_setup()
     instance.reward_choices.find_child("NewSmallCampaign", false, false).pressed.emit()
-    check(not intro.visible and instance.board.is_visible_in_tree() and instance.state.scenario_id == GameState.SMALL,
-        "later campaigns on this device go straight to the first turn")
-    DirAccess.remove_absolute(fresh)
-    instance._open_advanced_setup()
-    instance.reward_choices.find_child("NewSmallCampaign", false, false).pressed.emit()
-    var small_opening: Dictionary = instance.state.snapshot()
-    check(intro.visible, "a device that has not seen the story shows it")
-    intro.begin_button.pressed.emit()
+    check(intro.visible and intro.page == 0 and not instance.board.is_visible_in_tree()
+        and instance.state.scenario_id == GameState.SMALL, "the next campaign opens with the story too, from its first painting")
     intro.skip_button.pressed.emit()
-    check(not intro.visible and instance.board.is_visible_in_tree() and instance.state.snapshot() == small_opening,
-        "Skip Introduction opens the same unchanged first turn")
+    for turned: int in intro.SCENES.size():
+        instance._open_advanced_setup()
+        instance.reward_choices.find_child("NewSmallCampaign", false, false).pressed.emit()
+        var small_opening: Dictionary = instance.state.snapshot()
+        for index in turned:
+            intro.begin_button.pressed.emit()
+        check(intro.visible and intro.page == turned, "the story waits on painting %d" % (turned + 1))
+        intro.skip_button.pressed.emit()
+        check(not intro.visible and instance.board.is_visible_in_tree() and instance.state.snapshot() == small_opening,
+            "Skip Introduction on painting %d opens the same unchanged first turn" % (turned + 1))
 
-    DirAccess.remove_absolute(fresh)
+    # Two people on one device, twice in a row: the story once per campaign, then the pass screen. Skipped with the keyboard.
+    for campaign: int in 2:
+        var shared := preload("res://scripts/ui/campaign_choices.gd").new()
+        shared.share(2)
+        instance._start_chosen_campaign(shared)
+        await process_frame
+        check(intro.visible and not instance.handoff.visible and intro.begin_button.has_focus(),
+            "Hot Seat campaign %d opens with the story before anybody is asked to take the device" % (campaign + 1))
+        for key: Key in [KEY_UP if intro._controls.vertical else KEY_LEFT, KEY_ENTER]:
+            for down: bool in [true, false]:
+                var press := InputEventKey.new()
+                press.keycode = key
+                press.physical_keycode = key
+                press.pressed = down
+                root.push_input(press)
+            await process_frame
+        check(not intro.visible and instance.handoff.visible, "an arrow key and Enter skip it and lead to the first player's pass screen")
+        instance.ready_button.pressed.emit()
+        instance._end_turn()
+        _confirm_end_turn_warning(instance)
+        check(instance.state.player == 2 and instance.handoff.visible and not intro.visible, "the second player does not get the story again")
+        instance.ready_button.pressed.emit()
+
     instance._open_advanced_setup()
     var computer: OptionButton = instance.reward_choices.find_child("CampaignComputer", true, false)
     computer.select(computer.get_item_index(1))
@@ -4745,8 +4766,6 @@ func _test_campaign_introduction() -> void:
     instance.campaign_path = save_path
     root.add_child(instance)
     await process_frame
-    DirAccess.remove_absolute(fresh)
-    instance.start_menu.preference_path = fresh
     _restore_manual(instance)
     check(not instance.campaign_introduction.visible and not instance.handoff.visible,
         "resuming a saved campaign skips the introduction")
@@ -4766,14 +4785,11 @@ func _test_campaign_introduction() -> void:
     instance = _new_main_scene(true)
     root.add_child(instance)
     await process_frame
-    DirAccess.remove_absolute(fresh)
-    instance.start_menu.preference_path = fresh
     instance._open_advanced_setup()
     instance.reward_choices.find_child("StartTutorial", true, false).pressed.emit()
     check(not instance.campaign_introduction.visible and instance.board.is_visible_in_tree(),
         "the guided tutorial does not show the campaign introduction")
     instance.free()
-    DirAccess.remove_absolute(fresh)
 
 func _test_small_start_scene() -> void:
     var instance = _new_main_scene()

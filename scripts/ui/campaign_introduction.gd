@@ -1,7 +1,7 @@
 extends Control
 
-## The illustrated story (#898): six paintings with a caption each, before the first campaign started on this device and
-## again from The Legend. Presentation only: Skip on any picture and Begin Campaign lead to the same first turn.
+## The illustrated story (#898): six paintings with a caption each, before every new campaign (#923) and again from
+## The Legend. Presentation only: Skip on any picture and Begin Campaign lead to the same first turn.
 
 signal finished
 signal presentation_changed
@@ -9,7 +9,6 @@ signal presentation_changed
 const UiStyle = preload("res://scripts/ui/ui_style.gd")
 const ReducedMotion = preload("res://scripts/ui/reduced_motion.gd")
 
-const PREFERENCE_PATH := "user://preferences.cfg"
 const SCENES: Array[Dictionary] = [
     {"art": "res://assets/story/01-first-kingdom.webp",
         "caption": "Long ago, the First King united the rival kingdoms beneath a single Crown."},
@@ -45,17 +44,6 @@ var _before := -1  # the picture that fades out
 var _shown := 0.0  # seconds this picture has been on the screen
 var _wide := false
 var _unit := 1.0
-
-## Whether this device has seen the story.
-static func seen(path := PREFERENCE_PATH) -> bool:
-    var config := ConfigFile.new()
-    return config.load(path) == OK and config.get_value("story", "seen", false) is bool and config.get_value("story", "seen", false)
-
-static func mark_seen(path := PREFERENCE_PATH) -> void:
-    var config := ConfigFile.new()
-    config.load(path)  # keeps the other preferences
-    config.set_value("story", "seen", true)
-    config.save(path)
 
 func _ready() -> void:
     set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
