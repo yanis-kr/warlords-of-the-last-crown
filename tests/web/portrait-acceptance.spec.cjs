@@ -123,14 +123,16 @@ test('@fast @turn Hot Seat: two players take turns on one phone and the map is h
   const names = () => controlNames(frame);
   const map = mapVisible(frame.getByRole('region', { name: 'Adventure map' }));
   await tapControl(page, frame, 'New Campaign');
-  await tapControl(page, frame, 'Players: Hot Seat', { wait: 600 });
-  expect(await names()).not.toContain('Blue Kingdom');
-  expect(await names()).not.toContain('Difficulty: Easy');
-  await tapControl(page, frame, 'First Turn: Orange', { wait: 400 });
+  await tapControl(page, frame, 'Preview the map', { wait: 600 });
+  expect(await names(), 'the preview alone can be used').toEqual(['Close']);
+  await testInfo.attach('map-preview.png', { body: await page.screenshot(), contentType: 'image/png' });
+  await tapControl(page, frame, 'Close', { wait: 600 });
+  await tapControl(page, frame, 'More humans', { wait: 400 });
+  expect(await names()).toEqual(expect.arrayContaining(['Blue Kingdom: Human', 'Orange Kingdom: Human']));
   await testInfo.attach('hot-seat-setup.png', { body: await page.screenshot(), contentType: 'image/png' });
   await tapControl(page, frame, 'Start Campaign', { wait: 1500 });
   await tapControl(page, frame, 'Skip Introduction', { wait: 1500 });
-  for (const player of ['Orange', 'Blue']) {
+  for (const player of ['Blue', 'Orange']) {
     await expect.poll(names).toContain('Ready');
     await expect(map).toBeHidden();
     await testInfo.attach(`hot-seat-pass-${player}.png`, { body: await page.screenshot(), contentType: 'image/png' });

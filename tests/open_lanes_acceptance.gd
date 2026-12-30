@@ -6,7 +6,7 @@ const Lanes = preload("res://scripts/core/open_lanes.gd")
 const Terrain = Game.Movement.Terrain
 
 static func run(check: Callable) -> void:
-    for scenario: String in [Game.SEEDED_SMALL, Game.STANDARD, Game.LARGE]:
+    for scenario: String in [Game.SEEDED_SMALL, Game.STANDARD, Game.LARGE, Game.CLASSIC]:
         for map_seed in [1, 11, 42]:
             var rules: GDScript = Game.SCENARIOS[scenario]
             var layout: Dictionary = rules.create_map(map_seed)

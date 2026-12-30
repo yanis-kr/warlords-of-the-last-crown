@@ -86,10 +86,20 @@ static func _walk(check: Callable, tree: SceneTree, window: Vector2i, shot: Call
         if page == "hall":
             check.call(menu.find_child("HallEntry1", true, false) != null, "the Hall of Fame shows a victory at %s" % window)
     menu.open_setup("")
-    menu.choices.players = 2
+    menu.choices.map = 4
+    menu.choices.share(3)
     menu._build()
     await _see(check, tree, instance, menu, "setup-hot-seat", window, shot)
-    menu.choices.players = 1
+    menu.find_child("PreviewMap", true, false).pressed.emit()
+    await _see(check, tree, instance, menu._preview, "setup-preview", window, shot)
+    check.call(instance.get_viewport_rect().grow(0.5).encloses(menu._preview.find_child("Window", true, false).get_global_rect()),
+        "the whole map preview fits %s" % window)
+    menu._preview.dismiss()
+    menu.find_child("ExplainAi", true, false).pressed.emit()
+    await _see(check, tree, instance, menu._ai_help, "setup-ai-levels", window, shot)
+    check.call(instance.get_viewport_rect().grow(0.5).encloses(menu._ai_help.find_child("Window", true, false).get_global_rect()),
+        "the whole window about the AI levels fits %s" % window)
+    menu._ai_help.dismiss()
     instance.free()
 
 static func _see(check: Callable, tree: SceneTree, instance: Control, screen: Control, name: String, window: Vector2i, shot: Callable) -> void:

@@ -36,7 +36,7 @@ static func topics() -> Array[Dictionary]:
         {"title": "Your turn", "art": "plate_journal_spread", "sections": [
             ["What to do each day", "Move your heroes, collect what you find, build in your cities and recruit troops. Then press End Turn."],
             ["Your rivals", "Every rival kingdom then takes its own turn. You see only what happens within sight of your heroes and cities."],
-            ["Hot Seat", "Two players can share one device. Under New Campaign, choose Hot Seat. After each turn the map is hidden until the next player presses Ready. On Standard and Large, computer rivals play too."],
+            ["Hot Seat", "Several players can share one device. Under New Campaign, choose the number of humans. They start far apart; tap a kingdom to change who plays it. After each turn the map is hidden until the next player presses Ready. Computers play the other kingdoms."],
             ["The Kingdom Report", "Each new day opens with a report of your treasury, finished buildings, battles, rumors about your rivals and a tip of the day. Settings turns the rumors or the tips off. Open the menu, then World to see each realm’s cities and heroes. Tap an entry with an arrow to go there."],
         ]},
         {"title": "Moving", "art": "hero_mounted_ranger_human", "sections": [

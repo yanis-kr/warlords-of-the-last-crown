@@ -22,6 +22,12 @@ static func glyph(kind: String) -> Texture2D:
         segments = [[Vector2(12, 6), Vector2(21, 16)], [Vector2(21, 16), Vector2(12, 26)]]
     elif kind == "close":
         segments = [[Vector2(8, 8), Vector2(24, 24)], [Vector2(24, 8), Vector2(8, 24)]]
+    elif kind == "change":
+        segments = [[Vector2(9, 12), Vector2(16, 5)], [Vector2(16, 5), Vector2(23, 12)], [Vector2(9, 20), Vector2(16, 27)], [Vector2(16, 27), Vector2(23, 20)]]
+    elif kind == "info":
+        segments = [[Vector2(16, 15), Vector2(16, 23)], [Vector2(16, 9), Vector2(16, 9.5)]]
+        for step in 24:
+            segments.append([Vector2(16, 16) + Vector2.from_angle(step * TAU / 24.0) * 13.0, Vector2(16, 16) + Vector2.from_angle((step + 1) * TAU / 24.0) * 13.0])
     for y in size:
         for x in size:
             var nearest := 99.0

@@ -99,6 +99,10 @@ static func _facts(check: Callable) -> void:
         var game := _won()
         change.call(game)
         check.call(Score.facts(game).is_empty(), "no score for a defeat, a draw, a running campaign, two players or a lesson")
+    for mixed: Array in [[{2: 2, 3: 0, 4: 0}, 0], [{2: 2, 3: 1, 4: 0}, 1], [{2: 2, 3: 2, 4: 1}, 1], [{2: 2, 3: 2, 4: 2}, 2]]:
+        var several := _won()
+        several.ai_difficulties = mixed[0]
+        check.call(Score.facts(several).get("difficulty") == mixed[1], "rivals %s count as difficulty %d" % mixed)
     var kept := _won()
     kept.campaign_id = 77
     var restored := Game.new()

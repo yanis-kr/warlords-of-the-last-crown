@@ -7,7 +7,7 @@ const Movement = preload("res://scripts/core/movement.gd")
 const Guardians = preload("res://scripts/core/guardians.gd")
 const Watch = preload("res://scripts/core/scout_towers.gd")
 const Terrain = Movement.Terrain
-const SEEDS := {Game.EXTRA_SMALL: 1, Game.SEEDED_SMALL: 40, Game.STANDARD: 10, Game.LARGE: 3}
+const SEEDS := {Game.EXTRA_SMALL: 1, Game.SEEDED_SMALL: 40, Game.STANDARD: 10, Game.LARGE: 3, Game.CLASSIC: 6}
 
 static func run(check: Callable) -> void:
     for scenario: String in SEEDS:

@@ -67,9 +67,7 @@ static func _keeping(check: Callable, root: String) -> void:
     check.call(Slots.write(other, false, Slots.slot_path(root, 2)) == OK and not Slots.unkept_autosave(root).is_empty(),
         "another campaign in a slot does not protect it")
     var slot := Slots.slot_path(root, 3)
-    check.call(Slots.keep_autosave(root, slot) == OK and Slots.unkept_autosave(root).is_empty()
-        and Slots.read(slot).state.snapshot() == game.snapshot() and Slots.read(slot).awaiting_handoff
-        and Slots.read(slot).stamp == Slots.read(auto).stamp, "keeping it copies the whole save, its time and its handoff")
+    check.call(Slots.write(game, true, slot, Slots.read(auto).stamp) == OK and Slots.unkept_autosave(root).is_empty(), "the same day in a slot does")
     game.day = 6
     check.call(Slots.write(game, true, auto) == OK and Slots.unkept_autosave(root).day == 6, "later progress is at risk again")
     game.day = 3
@@ -168,23 +166,15 @@ static func _is_default(dialog, answer: Button) -> bool:
     return answer.has_focus() and dialog.buttons().all(func(button: Button) -> bool:
         return button == answer or button.get_theme_stylebox("normal").bg_color != gold)
 
-## The one autosave belongs to whoever plays, so a new campaign asks about the old one first.
+## A new campaign starts at once and takes the autosave; every slot stays as it was (#920).
 static func _new_campaign(check: Callable, tree: SceneTree, main, root: String) -> void:
     var old := Game.new()
     old.campaign_id = 95
     old.day = 9
     var auto := Slots.auto_path(root)
     check.call(Slots.write(old, false, auto) == OK, "a campaign of day 9 is only in the autosave")
-    var bytes := FileAccess.get_file_as_bytes(auto)
-    var before: Dictionary = main.state.snapshot()
-    main._open_main_menu()
-    main._request_chosen_campaign(Shared._shared(0))
+    var kept := range(1, 4).map(func(number: int) -> PackedByteArray: return FileAccess.get_file_as_bytes(Slots.slot_path(root, number)))
     var dialog = main.confirm_dialog
-    check.call(dialog.visible and dialog.message.text.contains("day 9") and dialog.choices.get_child_count() == 4
-        and dialog.choices.get_node("SaveSlot1").text.begins_with("Keep in Slot 1 · Day ") and dialog.choices.get_node("SaveSlot3").text == "Keep in Slot 3 · Empty",
-        "a new campaign offers to keep the old one")
-    check.call(_is_default(dialog, dialog.choices.get_node("WithoutKeeping")), "starting without keeping it is the default answer (#859)")
-    dialog.cancel_button.pressed.emit()
     dialog.wait("Saving")
     dialog.cancel()
     check.call(dialog.visible and dialog.buttons().is_empty(), "waiting for the browser cannot be dismissed")
@@ -196,25 +186,9 @@ static func _new_campaign(check: Callable, tree: SceneTree, main, root: String) 
     check.call(tree.root.gui_get_focus_owner() == null and dialog.visible, "nor can the keyboard reach what is behind it")
     dialog.done()
     check.call(not dialog.visible, "and ends by itself")
-    var size := tree.root.size
-    for window: Vector2i in [Vector2i(390, 664), Vector2i(320, 568), Vector2i(844, 390), Vector2i(1280, 720)]:
-        tree.root.size = window
-        await tree.process_frame
-        main._request_chosen_campaign(Shared._shared(0))
-        await tree.process_frame
-        await tree.process_frame
-        check.call(main.get_viewport_rect().encloses(dialog._panel.get_global_rect()),
-            "%s: every answer is on the screen (%s in %s)" % [window, dialog._panel.get_global_rect(), main.get_viewport_rect()])
-        dialog.cancel_button.pressed.emit()
-    tree.root.size = size
-    await tree.process_frame
-    check.call(FileAccess.get_file_as_bytes(auto) == bytes and main.state.snapshot() == before, "Back starts nothing")
-    main._request_chosen_campaign(Shared._shared(0))
-    dialog.choices.get_node("SaveSlot1").pressed.emit()
-    check.call(dialog.visible and dialog.confirm_button.visible and FileAccess.get_file_as_bytes(auto) == bytes, "a filled slot asks before it is replaced")
-    dialog.cancel_button.pressed.emit()
-    main._request_chosen_campaign(Shared._shared(0))
-    dialog.choices.get_node("SaveSlot3").pressed.emit()
-    check.call(not dialog.visible and Slots.read(Slots.slot_path(root, 3)).state.snapshot() == old.snapshot()
-        and Slots.read(auto).state.campaign_id == main.state.campaign_id and main.state.campaign_id not in [0, 95],
-        "the old campaign is in Slot 3 and the new one has the autosave")
+    main._open_main_menu()
+    main.start_menu.campaign_requested.emit(Shared._shared(0))
+    check.call(not dialog.visible and Slots.read(auto).state.campaign_id == main.state.campaign_id and main.state.campaign_id not in [0, 95],
+        "a new campaign asks nothing and has the autosave")
+    check.call(kept == range(1, 4).map(func(number: int) -> PackedByteArray: return FileAccess.get_file_as_bytes(Slots.slot_path(root, number))),
+        "and leaves every slot alone")

@@ -295,6 +295,15 @@ One group may guard several nearby objects. Not all stationary groups must guard
 
 Validate footprints, entrance connectivity, reachable objectives, guardian placement and safe alternative routes. Essential objectives must not be permanently inaccessible. Preserve the first-day neutral hamlet and anti-capital-rush rules in section 4.2. Avoid spawning a hero inside a hostile aggression zone. Procedural generation must apply the same constraints when introduced.
 
+## 4.6 Classic map
+
+Classic (owner, 2026-12-30, #917) is a fixed, hand-drawn map in the manner of the old warlord games: a tall continent of 80 × 120 squares with six kingdoms, 42 named neutral cities and uneven land. It is an original work. It must not reproduce the layout, place names, art or text of any published game, and its description must not refer to one.
+
+- The coast, terrain, roads, cities and sites are the same in every campaign. The place of the buried relic (one of six), the gold piles and the extra chests and tomes change with the seed. The grass lanes of Open lanes are laid with one fixed seed, before the gold, so they are the same too.
+- Three kingdoms lie in the west and three in the east. Every capital has one neutral city 2 MP from its gate. No rival capital can be reached on the first day.
+- The land is not mirrored, so kingdoms are not equally placed. Each has the same kinds of sites at comparable distances from its capital.
+- It has 7 ultimate and 24 lesser artifacts, 4 obelisks and a limit of 8 heroes for each kingdom. Rival behavior, income and score are those of Large.
+
 ---
 
 # 5. Game time
@@ -3446,6 +3455,6 @@ Computer players may survey nearby empty towers and post spare infantry. Hard ca
 
 This device has one autosave and three manual slots, shared by all campaigns. Starting a new campaign creates its first autosave. End Turn stores the incoming human turn after the computer seats have played, or the final campaign outcome. In Hot Seat, commit before showing the next human's private handoff. A canceled or blocked End Turn never advances the autosave, and an autosave never writes to a slot. Tutorials stay isolated. The single save of earlier versions is Slot 1.
 
-Saving asks for a slot, and a filled slot asks before it is replaced. Before a new campaign takes over the autosave, offer to keep the autosave in a slot if it holds an unfinished campaign past day 1 that no slot has. Loading a save offers no slots: when progress would be lost, it asks once whether to go on, yes or no (owner, 2026-12-29, #910).
+Saving asks for a slot, and a filled slot asks before it is replaced. A new campaign starts without a question and takes over the autosave; the slots stay as they are (owner, 2026-12-30, #920). Loading a save offers no slots: when progress would be lost, it asks once whether to go on, yes or no (owner, 2026-12-29, #910).
 
 Continue Game and Load Campaign always list the autosave and the three slots, with the campaign identity, map, week, day, active kingdom and time of each, or that it is empty or cannot be read. Shared games always resume behind the handoff curtain. Preserve the pending report until acknowledged. Ask before restoring over unsaved progress. Confirm web persistence against the browser's committed copy. A damaged slot may recover its previous verified generation. Keep earlier compatible campaigns available.

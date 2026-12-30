@@ -44,8 +44,9 @@ A screen sizes things in points (`ui_unit`, `CityUi.unit`) and chooses between a
 | Small | 40x40 | 2 |
 | Standard | 64x64 | 4 |
 | Large | 96x96 | 6 |
+| Classic (0.27.0) | 80x120 | 6 |
 
-**Choosing a map.** New Campaign offers all four sizes. Extra Small is one fixed map. The others are generated, so every campaign gets a new one, and every kingdom but the player's is a computer rival of the chosen difficulty.
+**Choosing a map.** New Campaign offers all of them. Extra Small and [Classic](TAD.md#46-classic-map) are drawn by hand and stay the same. The others are generated, so every campaign gets a new one. Each kingdom is played by a person or by a computer of its own difficulty (`tad-v13-raven-crown.md`, New Campaign).
 
 **View.** Every size follows the same rules: choosing a hero or city brings it into view, the view never leaves the map, and the player can zoom out until the whole map is visible. Settlements, gates, roads, rivers, bridges, neutral armies, artifacts and terrain look the same on every size.
 
@@ -62,7 +63,7 @@ A screen sizes things in points (`ui_unit`, `CityUi.unit`) and chooses between a
 - **Open roads (0.17.9, owner, #864).** Heroes with a small army or none can use the roads without stepping aside. Guards attack on the eight squares around them, so no road that joins castles, villages, crossings or open places runs there, and neither does the road to a watchtower. On Extra Small and generated Small no guarded site has a road beside it at all. On Standard and Large a side road may end at the guarded site it leads to. Bands that only make an offer do not attack and may stand by a road. The authored Small map (`small`), which New Campaign does not offer, keeps its old layout.
 - **Dragon Lairs (0.17.9, owner, #864).** A lair stands on hills at the foot of mountains, never in woods or on open plains, and at least nine squares from every capital. `lair_mountains.gd` raises the mountains after the roads and only where every place stays within reach. On generated Small the other half gets the same hills, so both kingdoms have equally long ways.
 - **Watchtower roads (0.17.9, owner, #865).** The road to a watchtower costs a road's movement. This follows from the tower's position, so it holds in older saves too.
-- **Open lanes (0.25.0, owner, #909).** On generated Small, Standard and Large, at least 30% of every connected area of 16 or more squares of forest, hills, swamp and snow becomes grass: lanes to the sites inside, then to the squares farthest from open ground. `open_lanes.gd` lays them last, so nothing else on the map moves, and mirrors them so that every kingdom has the same. The squares around a Dragon Lair stay as they are. A lane never hints at the buried relic.
+- **Open lanes (0.25.0, owner, #909).** On generated Small, Standard, Large and Classic, at least 30% of every connected area of 16 or more squares of forest, hills, swamp and snow becomes grass: lanes to the sites inside, then to the squares farthest from open ground. `open_lanes.gd` lays them last (on Classic before the gold and the extra treasures, `TAD.md` §4.6), so nothing else on the map moves, and mirrors them so that every kingdom has the same. The squares around a Dragon Lair stay as they are. A lane never hints at the buried relic.
 - New snapshots record `generator_version` (8 since 0.25.0). Missing metadata means version 0. The saved terrain, locations, settlements and burial tile remain authoritative. Loading never regenerates geography from a seed. Increment the generator version when changing layout generation.
 
 **Loot and excavation (#664).** On every size, battle spoils enter the backpack without changing equipment. Automatic pickup stops at 12 backpack items. The player can collect the remainder explicitly. If a second defender holds the square, overflow stays on the winner’s square. A player-controlled hero pauses at a revealed dig site. On Extra Small a player who holds all relics is asked before the Crown is forged (#693, `docs/TAD.md` §2.2).
@@ -287,7 +288,7 @@ On a phone it is nearly as wide as the screen and as tall as its content or the 
 
 **Exchange (0.17.4, #851).** Exchange, Garrison and Split army use the same pages, plates and item tiles as the hero screen; the light tile variant is gone. A place that takes the chosen thing has a light green frame. `exchange_look_acceptance.gd` checks it.
 
-**Hills and starting (0.17.7, #859).** Hills are drawn with their own ochre ground, never as meadow, so a square that looks like grass costs one movement point; costs do not change. When a new campaign would replace the autosave or unsaved progress, starting it is the gold default answer; loading a save asks a plain yes or no (#910) and still defaults to No.
+**Hills and starting (0.17.7, #859).** Hills are drawn with their own ochre ground, never as meadow, so a square that looks like grass costs one movement point; costs do not change. A new campaign starts without a question, also when it replaces the autosave (0.27.0, #920); loading a save asks a plain yes or no (#910) and still defaults to No.
 
 **Holding a map square (0.17.12, #875).** A finger held still on the map for half a second opens a note near it: the terrain and what a step onto the square costs, straight and diagonal, for the selected army (a watchtower approach says straight only, a wall Impassable); a city, watchtower or known site; what a shrine or similar place gives and whether the selected heroes have used it; and Army Power as far as scouting shows it. An unexplored square says only that, and one out of sight says Last seen. Lifting the finger closes the note and does nothing else. Moving the finger or adding a second one closes it too.
 

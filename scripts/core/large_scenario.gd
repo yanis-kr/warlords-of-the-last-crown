@@ -8,6 +8,7 @@ const Artifacts = Opening.Artifacts
 
 const MAP_SIZE := Vector2i(96, 96)
 const FACTION_COUNT := 6
+const NEUTRAL_CITIES := 24
 const FACTION_HERO_LIMIT := 8
 const STARTING_HERO_CLASS := Opening.STARTING_HERO_CLASS
 const FRAGMENT_COUNT := 4

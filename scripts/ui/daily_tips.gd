@@ -12,7 +12,7 @@ const PREFERENCE_PATH := "user://preferences.cfg"
 
 ## Maps where the only cities are the capitals, and maps where piles of gold lie about.
 const CAPITALS_ONLY: Array[String] = [Game.EXTRA_SMALL]
-const GOLD_MAPS: Array[String] = [Game.SEEDED_SMALL, Game.STANDARD, Game.LARGE]
+const GOLD_MAPS: Array[String] = Game.WIDE_MAPS
 
 static var override := -1  # -1 = the player's saved choice, 0 = force off, 1 = force on (tests)
 

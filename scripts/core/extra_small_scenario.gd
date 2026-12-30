@@ -10,6 +10,7 @@ const Terrain = Movement.Terrain
 
 const MAP_SIZE := Vector2i(24, 24)
 const FACTION_COUNT := 2
+const NEUTRAL_CITIES := 0
 const STARTING_HERO_CLASS := "Warlord"
 const FACTION_HERO_LIMIT := 3
 ## Added to the room its buildings give, so that the whole starting army fits in the starting capital (#918).

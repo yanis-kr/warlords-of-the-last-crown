@@ -47,6 +47,6 @@ static func rules() -> PackedStringArray:
         TranslationServer.translate("The map: %s.") % ", ".join(maps),
         TranslationServer.translate("Days: a quick victory adds up to half as much again. Waiting never earns anything."),
         TranslationServer.translate("Battles: a bonus of a quarter, smaller with each battle you lose."),
-        TranslationServer.translate("Rivals: Normal makes the sum %s times as high, Hard %s times.") % [factor(1), factor(2)],
+        TranslationServer.translate("Rivals: Normal makes the sum %s times as high, Hard %s times. Rivals of different strength count as their average, rounded down.") % [factor(1), factor(2)],
         TranslationServer.translate("Steel and Crown count the same."),
     ])
