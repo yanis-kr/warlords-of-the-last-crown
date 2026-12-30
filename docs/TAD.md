@@ -1292,7 +1292,7 @@ A player should be able to conquer the nearest standard neutral hamlet using thi
 | Tavern | 400 | 2 | None | Hero recruitment, +10 garrison |
 | Market | 250 | 2 | None | +50 income/day |
 | Town Hall | 450 | 3 | None | +75 income/day, +10 garrison |
-| City Hall | 600 | 3 | Town Hall | +75 additional income/day, +20 additional garrison, +75 XP for each visiting hero, once |
+| City Hall | 600 | 3 | Town Hall | +75 additional income/day, +20 additional garrison, +75 XP for each visiting hero, once per city |
 | City Walls | 450 | 2 | None | +20 garrison, +5 effective defense |
 
 The Archery Range requires an existing completed Barracks.

@@ -220,10 +220,20 @@ static func _screen(check: Callable, tree: SceneTree) -> void:
     game._store_army(1, Game.Scenario.create_warlord_army(60, city.tile, {}))
     game.start_construction(1, city.tile, "City Hall")
     city.pending_construction.completes_day = game.day + 1
+    var before: Array = game.factions[1].armies.values().map(func(army: Dictionary) -> int: return army.heroes[0].experience)
     game.end_turn(1)
     game.end_turn(2)
-    instance._refresh()
-    instance._show_gold_found()
+    instance._open_day_report()
+    var report: bool = instance.new_day_report.visible
+    await tree.process_frame
+    await tree.process_frame
+    check.call(report and Gains.gain(instance) == null and before == [0, 0], "City Hall: the card waits while the Kingdom Report is open")
+    instance.level_asked = {}
+    for army: Dictionary in game.factions[1].armies.values():
+        instance.level_asked[army.heroes[0].id] = army.heroes[0].level  # the question has a test of its own below
+    instance.new_day_report.done.pressed.emit()
+    await tree.process_frame
+    await tree.process_frame
     var card := Gains.gain(instance)
     var words := "" if card == null else Gains.texts(card)
     var names: Array = []
@@ -231,6 +241,17 @@ static func _screen(check: Callable, tree: SceneTree) -> void:
         names.append(army.heroes[0].name)
     check.call(game.settlement_name(city) in words and "City Hall: +75 XP" in words and "can level up" in words
         and names.size() == 2 and names.all(func(hero: String) -> bool: return hero in words), "City Hall: a card names the city, the bonus and every hero: %s" % words)
+    # The question for a level names the reason, and capturing a city with a City Hall tells of it after the capture card.
+    Gains.Notice.dismiss(instance.map_shell)
+    Gains.capture(instance)
+    check.call(instance.reward_panel.visible and Gains.gain(instance) == null, "City Hall: the capture card comes first")
+    game._site_gains.append({"faction": 1, "name": "Eastford", "description": "City Hall: +75 XP", "picture": "city_hall", "heroes": [game.selected_army(1).heroes[0].id]})
+    game._site_gains.append({"faction": 1, "name": "Westford", "description": "City Hall: +75 XP", "picture": "city_hall", "heroes": [game.selected_army(1).heroes[0].id]})
+    check.call(Gains.press(instance, "Continue"), "City Hall: Continue closes the capture card")
+    await tree.process_frame
+    await tree.process_frame
+    words = "" if Gains.gain(instance) == null else Gains.texts(Gains.gain(instance))
+    check.call("Eastford · City Hall: +75 XP" in words and "Westford · City Hall: +75 XP" in words, "City Hall: then one card tells of every city: %s" % words)
     var facts := "\n".join(Sheet.effects(city, "City Hall"))
     check.call("+75 XP" in facts and not "XP" in "\n".join(Sheet.effects(city, "Market")), "City Hall: its sheet in the Build tab names the bonus")
     var guide := str(Guide.topics())
