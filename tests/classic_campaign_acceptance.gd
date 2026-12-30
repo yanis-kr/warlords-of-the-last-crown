@@ -40,6 +40,8 @@ static func _land(check: Callable) -> void:
         var other: Dictionary = Classic.create_map(map_seed)
         fixed = fixed and other.terrain == drawn.terrain and other.locations == drawn.locations and other.hamlets == drawn.hamlets
         burials[other.burial_tile] = true
+        var played := Game.new(1, map_seed, Game.CLASSIC)
+        fixed = fixed and played.terrain == first.terrain and played._towers.keys() == first._towers.keys()
     check.call(fixed and burials.size() > 2, "the Classic land is the same for every seed, but not where the last relic lies")
     check.call(first.snapshot() == Game.new(1, 1, Game.CLASSIC).snapshot(), "one seed always gives the same Classic campaign")
     var names := {}
@@ -126,4 +128,11 @@ static func _screen(check: Callable, tree: SceneTree) -> void:
     var home: Vector2i = choices.land().factions[1].capital.tile
     check.call(image.get_size() == Classic.MAP_SIZE and image.get_pixel(0, 0).is_equal_approx(picture.LAND[Movement.Terrain.WATER])
         and not image.get_pixelv(home).is_equal_approx(picture.LAND[Movement.Terrain.WATER]), "the preview of Classic shows its land")
+    choices = Choices.new()
+    choices.change(1)
+    picture.open(choices, 1.0)
+    check.call(choices.people().is_empty() and picture.find_child("Picture", true, false) != null, "the preview works before a person has a kingdom")
+    choices.change(2)
+    choices.change(2)
+    check.call(choices.create().ai_difficulties == {1: 0}, "and the campaign then has the players chosen since")
     picture.free()

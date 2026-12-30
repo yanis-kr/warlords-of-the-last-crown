@@ -122,6 +122,13 @@ func _unhandled_key_input(event: InputEvent) -> void:
         dismiss()
     get_viewport().set_input_as_handled()
 
+## The page behind an open window was built again: the focus goes back to the same control of the new page.
+func return_focus_to(control: Control) -> void:
+    _return_focus = control
+
+func return_focus() -> Control:
+    return _return_focus if is_visible_in_tree() and is_instance_valid(_return_focus) else null
+
 func dismiss() -> void:
     if can_leave and is_visible_in_tree():
         hide()

@@ -21,9 +21,14 @@ const SEED_ATTEMPTS := 20
 
 var map := 0:
     set(value):
+        var before := people().size() if not played_by.is_empty() else 0
+        var resized := kingdoms_on(value) != kingdoms_on(map)
         map = value
         _land = null
-        _keep_a_player()
+        if resized and before > 1:  # other seats are far apart on a map with more or fewer kingdoms
+            share(mini(before, kingdoms_on(map)))
+        else:
+            _keep_a_player()
 var played_by: Array[int] = []  # index + 1 = seat, for the largest map; a smaller one uses the first of them
 var _host := 1  # the seat that stays when share() places the other people
 var _land: GameState  # the campaign map that the preview showed, waiting to be played
@@ -159,9 +164,12 @@ func create() -> GameState:
 ## The map that the next campaign will use, to look at before it starts. A new one after create() or another map size.
 func land() -> GameState:
     if _land == null:
+        var players := seats()
+        if people().is_empty():
+            players[0].erase("ai_difficulty")  # the land is the same whoever plays; create() seats the real players
         for attempt in SEED_ATTEMPTS:
             var game := GameState.new(1, 1 if map == 0 else randi_range(1, 2147483647))
-            if game.reset(1, MAP_SCENARIOS[map], seats()):
+            if game.reset(1, MAP_SCENARIOS[map], players):
                 _land = game
                 break
     return _land

@@ -4191,9 +4191,7 @@ func _test_campaign_victory_scene() -> void:
     instance.confirm_dialog.cancel_button.pressed.emit()
     instance.reward_choices.find_child("NewCampaignAfterVictory", true, false).pressed.emit()
     _press_start_menu(instance, "StartCampaign")
-    check(instance.confirm_dialog.visible and instance.state.campaign_outcome != GameState.CampaignOutcome.ONGOING,
-        "replacing an unsaved result asks first")
-    instance.confirm_dialog.confirm_button.pressed.emit()
+    check(not instance.confirm_dialog.visible, "a new campaign replaces the finished one without a question")
     check(not instance.reward_panel.visible and not instance.start_menu.visible and instance.board_and_controls.visible
         and instance.state.campaign_outcome == GameState.CampaignOutcome.ONGOING,
         "the final screen starts a clean campaign")

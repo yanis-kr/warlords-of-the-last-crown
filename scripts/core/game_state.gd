@@ -904,13 +904,15 @@ func reset(first_player: int, next_scenario := "", seats: Array = []) -> bool:
         if selected_scenario != TUTORIAL:
             watches = Watch.place(layout, cells, rules.MAP_SIZE)
             Watch.guard(watches, match_seed)
+        if selected_scenario == CLASSIC:  # before the gold and with one seed, so that the drawn land never changes
+            OpenLanes.lay(layout, rules, 0)
         if selected_scenario in WIDE_MAPS:
             GoldPiles.place(layout, cells, rules, match_seed, Watch.approaches(watches).keys())
         if selected_scenario != TUTORIAL:
             # The drawn maps are the same in every campaign, and so are their treasures.
             Treasures.place(layout, cells, rules, 0 if selected_scenario in [EXTRA_SMALL, SMALL] else match_seed,
                 Watch.approaches(watches).keys())
-        if selected_scenario in WIDE_MAPS:
+        if selected_scenario in WIDE_MAPS and selected_scenario != CLASSIC:
             OpenLanes.lay(layout, rules, match_seed)
     if cells.is_empty() or not Guardians.valid(layout, cells, true) \
             or not Footprints.valid_positions(layout, cells) or not _valid_opening(layout, cells, selected_scenario):

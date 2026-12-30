@@ -154,6 +154,11 @@ func _build() -> void:
     var had_focus := focused != null and _column != null and _column.is_ancestor_of(focused)
     var focused_name := str(focused.name) if had_focus else ""
     var focus_shown := had_focus and focused.has_focus(true)
+    var waiting := {}  # an open window -> the name of the button that gets the focus when it closes
+    for window: Control in [_preview, _ai_help]:
+        var opener: Control = window.return_focus()
+        if opener != null and _column != null and _column.is_ancestor_of(opener):
+            waiting[window] = str(opener.name)
     if _column != null:
         _margin.remove_child(_column)
         _column.queue_free()
@@ -175,6 +180,8 @@ func _build() -> void:
         if next == null or next.disabled:
             next = _column.find_children("*", "Button", true, false).front()
         next.grab_focus(not focus_shown)
+    for window: Control in waiting:
+        window.return_focus_to(_column.find_child(waiting[window], true, false))
     if _preview.visible:
         _open_preview()  # for the new size of the window
     if _ai_help.visible:

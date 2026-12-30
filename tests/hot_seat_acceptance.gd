@@ -90,6 +90,21 @@ static func _choices(check: Callable) -> void:
     moved.set_people([5])
     moved.map = 0
     check.call(moved.people() == [1] and moved.create() != null, "the person moves to Blue when the map has no Yellow")
+    # Two or more people are spread again when the number of kingdoms changes.
+    var again := Choices.new()
+    again.share(2)
+    for step: Array in [[3, [1, 4]], [4, [1, 4]], [2, [1, 3]], [1, [1, 2]], [3, [1, 4]]]:
+        again.map = step[0]
+        check.call(again.people() == step[1], "two people on %s sit at %s" % [Choices.MAPS[step[0]], again.people()])
+    again.share(3)
+    again.map = 2
+    check.call(again.people().size() == 3, "three people stay three on Standard")
+    again.map = 0
+    check.call(again.people() == [1, 2], "a map with two kingdoms has room for two of them")
+    again.map = 3
+    again.set_people([2, 3])
+    again.map = 4
+    check.call(again.people() == [2, 3], "kingdoms picked by hand stay on a map with as many")
     # The map that was looked at is the map that is played.
     for map: int in [1, 4]:
         var seen := Choices.new()
@@ -187,6 +202,14 @@ static func _setup(check: Callable, tree: SceneTree) -> void:
     var land: int = menu.choices.land().match_seed
     preview.find_child("CloseWindow", true, false).pressed.emit()
     check.call(not preview.visible and menu.visible, "Close returns to the choices")
+    var opener: Button = menu.find_child("PreviewMap", true, false)
+    opener.grab_focus()
+    opener.pressed.emit()
+    menu._build()  # as when the phone turns while the window is open
+    await tree.process_frame
+    preview.find_child("CloseWindow", true, false).pressed.emit()
+    var holder: Control = menu.get_viewport().gui_get_focus_owner()
+    check.call(holder != null and holder == menu.find_child("PreviewMap", true, false), "the focus returns to the button on the page that was built again")
     _press(instance, "ExplainAi")
     for step in 3:
         await tree.process_frame
