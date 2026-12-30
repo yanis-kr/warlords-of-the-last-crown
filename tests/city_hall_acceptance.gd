@@ -21,6 +21,7 @@ static func run(check: Callable, tree: SceneTree) -> void:
     _saves(check)
     _rivals(check)
     await _screen(check, tree)
+    await _question(check, tree)
 
 static func _hero(id: int) -> Dictionary:
     return Heroes.create(id, "Warden", "Hero %d" % id)
@@ -209,6 +210,42 @@ static func _rivals(check: Callable) -> void:
     Opponent.play_turn(game)
     check.call(hero.experience >= XP and hero.level == 2, "City Hall: a computer rival learns there too and uses the level")
 
+## A City Hall finished overnight, with the turn ended through the warning and a computer rival in between: the news waits
+## for the player's own turn, and the question for the level names it.
+static func _question(check: Callable, tree: SceneTree) -> void:
+    var instance = await Gains.campaign(tree)
+    var game: Game = instance.state
+    game.locations.clear()
+    game.ai_difficulties[2] = Game.AiDifficulty.EASY
+    var city: Dictionary = game.factions[1].capital
+    var hero: Dictionary = game.selected_army(1).heroes[0]
+    game.selected_army(1).tile = city.tile
+    city.buildings.append("Town Hall")
+    game.factions[1].gold = 5000
+    game.start_construction(1, city.tile, "City Hall")
+    city.pending_construction.completes_day = game.day + 1
+    instance._refresh()
+    instance._end_turn()
+    var warned: bool = instance.reward_panel.visible
+    if warned:
+        instance._confirm_queue_end()
+    var early := false
+    for frame in 600:
+        await tree.process_frame
+        early = early or (Gains.gain(instance) != null and not instance.new_day_report.visible)
+        if instance.new_day_report.visible:
+            break
+    check.call(warned and instance.new_day_report.visible and not early and game.day == 2 and hero.experience == XP,
+        "City Hall: no card during the rival's turn")
+    instance.new_day_report.done.pressed.emit()
+    for frame in 6:
+        await tree.process_frame
+    var question := Gains.texts(instance.reward_panel)
+    check.call(instance.reward_panel.visible and hero.name in question and "City Hall: +75 XP" in question,
+        "City Hall: the question for a level says what the hero gained: %s" % question)
+    instance.free()
+    await tree.process_frame
+
 static func _screen(check: Callable, tree: SceneTree) -> void:
     var instance = await Gains.campaign(tree)
     var game: Game = instance.state
@@ -230,7 +267,7 @@ static func _screen(check: Callable, tree: SceneTree) -> void:
     check.call(report and Gains.gain(instance) == null and before == [0, 0], "City Hall: the card waits while the Kingdom Report is open")
     instance.level_asked = {}
     for army: Dictionary in game.factions[1].armies.values():
-        instance.level_asked[army.heroes[0].id] = army.heroes[0].level  # the question has a test of its own below
+        instance.level_asked[army.heroes[0].id] = army.heroes[0].level  # the question has a test of its own, _question
     instance.new_day_report.done.pressed.emit()
     await tree.process_frame
     await tree.process_frame
@@ -241,11 +278,10 @@ static func _screen(check: Callable, tree: SceneTree) -> void:
         names.append(army.heroes[0].name)
     check.call(game.settlement_name(city) in words and "City Hall: +75 XP" in words and "can level up" in words
         and names.size() == 2 and names.all(func(hero: String) -> bool: return hero in words), "City Hall: a card names the city, the bonus and every hero: %s" % words)
-    # The question for a level names the reason, and capturing a city with a City Hall tells of it after the capture card.
+    # Capturing a city with a City Hall tells of it after the capture card.
     Gains.Notice.dismiss(instance.map_shell)
-    Gains.capture(instance)
+    Gains.capture(instance, ["City Hall"])
     check.call(instance.reward_panel.visible and Gains.gain(instance) == null, "City Hall: the capture card comes first")
-    game._site_gains.append({"faction": 1, "name": "Eastford", "description": "City Hall: +75 XP", "picture": "city_hall", "heroes": [game.selected_army(1).heroes[0].id]})
     game._site_gains.append({"faction": 1, "name": "Westford", "description": "City Hall: +75 XP", "picture": "city_hall", "heroes": [game.selected_army(1).heroes[0].id]})
     check.call(Gains.press(instance, "Continue"), "City Hall: Continue closes the capture card")
     await tree.process_frame
