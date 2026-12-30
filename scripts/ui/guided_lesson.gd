@@ -13,7 +13,7 @@ const NONE := Vector2i(-1, -1)
 ## What each place of power is good for.
 const PLACE_LESSONS := {
     "Library": "A Library gives your hero experience. Tap it.",
-    "Raven Shrine": "A Raven Shrine gives a little experience too. Tap it.",
+    "Raven Shrine": "A Raven Shrine gives experience too. Tap it.",
     "Warrior's Academy": "At a Warrior's Academy your hero learns to lead more troops. Tap it.",
     "Fountain of Endurance": "A Fountain of Endurance makes your troops harder to hurt. Tap it.",
     "Ranger's Lodge": "At a Ranger's Lodge your hero learns to see farther. Tap it.",

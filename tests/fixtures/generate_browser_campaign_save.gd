@@ -135,7 +135,7 @@ func _write_showcase_fixture(directory: String) -> bool:
 		"defense_bonus": ["Fountain of Endurance", 0.05, "+5% troop defense", Vector2i(2, -3)],
 		"scouting": ["Ranger's Lodge", 1, "+1 scouting", Vector2i(3, -3)],
 		"experience": ["Library", 200, "+200 XP", Vector2i(4, -3)],
-		"leadership": ["Warrior's Academy", 5, "+5 leadership", Vector2i(5, -3)],
+		"leadership": ["Warrior's Academy", 10, "+10 leadership", Vector2i(5, -3)],
 	}
 	for attribute: String in sites:
 		var entry: Array = sites[attribute]

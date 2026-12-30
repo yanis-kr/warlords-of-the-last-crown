@@ -65,7 +65,7 @@ func run() -> void:
     game._visible[game.player].erase(guard)
     assert("Defender power" not in board._square_text(guard))
     game.locations[tile] = Board.GameState.Scenario.improvement_site("Raven Shrine")
-    assert("Raven Shrine" in board._square_text(tile) and "+50 XP" in board._square_text(tile))
+    assert("Raven Shrine" in board._square_text(tile) and "+100 XP" in board._square_text(tile))
     game._visible[game.player].erase(tile)
     assert("Army power" not in board._square_text(tile))
     game._explored[game.player].erase(tile)
