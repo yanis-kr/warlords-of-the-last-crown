@@ -1316,6 +1316,9 @@ static func _march(game: GameState, plan: GameState.MovementPlan, army: Dictiona
             if order.has("move"):
                 return order
     for gate in gates:
+        # From a gate too strong it does not leave for another out of sight: it would come back for this one.
+        if barred and game.tile_visibility(p, gate) != Visibility.VISIBLE:
+            continue
         var order := _approach(game, plan, gate, false, visited)
         if not order.is_empty():
             return {"hold": true} if order.get("hold", false) else order
