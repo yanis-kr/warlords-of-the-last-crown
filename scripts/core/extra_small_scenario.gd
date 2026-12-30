@@ -13,6 +13,8 @@ const FACTION_COUNT := 2
 const NEUTRAL_CITIES := 0
 const STARTING_HERO_CLASS := "Warlord"
 const FACTION_HERO_LIMIT := 3
+## Added to the room its buildings give, so that the whole starting army fits in the starting capital (#918).
+const CAPITAL_ROOM_BONUS := 10
 const BURIAL_TILE := Vector2i(10, 13)
 const BURIED_RELIC := Artifacts.HELM
 const FRAGMENT_COUNT := 4
@@ -194,7 +196,9 @@ static func create_warlord_army(hero_id: int, tile: Vector2i, troops: Dictionary
 static func create_faction(civilization: String, capital_tile: Vector2i, hero_id: int) -> Dictionary:
     var capital := Settlement.create(capital_tile, civilization, hero_id, {"spearmen": 10})
     capital.buildings = ["Tavern", "Barracks"]
-    capital.garrison_capacity = 30
+    # Kept apart from the buildings, so that finishing one does not take it away.
+    capital.capacity_bonus = CAPITAL_ROOM_BONUS
+    capital.garrison_capacity = 30 + CAPITAL_ROOM_BONUS
     capital.production = {"spearmen": {"reserve": 12, "days_remaining": Production.CYCLE_DAYS}}
     capital.military_completion_days = {"Barracks": 1}
     var army := create_warlord_army(hero_id, capital_tile, {"spearmen": 8, "archers": 8})

@@ -39,7 +39,7 @@ static func create() -> Game:
     capital.production = {"spearmen": capital.production.spearmen}
     capital.garrison.clear()
     capital.garrison_origins.clear()
-    capital.garrison_capacity = 30
+    capital.garrison_capacity = 40
     var army := g.selected_army(1)
     army.troops = {"dragons": 2}
     army.troop_origins = Game.TroopRoster.from_counts(army.troops, Game.TroopRoster.NEUTRAL)

@@ -2707,6 +2707,7 @@ func _test_capital_transfers() -> void:
         and Movement.leadership_used(hero.troops) == 34, "withdrawing the entire garrison is legal")
     check(faction.gold == opening.gold and capital.production.spearmen == opening.capital.production.spearmen,
         "transfers leave gold and recruitment reserves untouched")
+    capital.garrison_capacity = 30
     check(game.transfer_at_capital(1, "archers", 8, false)
         and not game.transfer_at_capital(1, "spearmen", 18, false)
         and hero.troops.spearmen == 18 and capital.garrison == {"archers": 8},
@@ -2806,7 +2807,7 @@ func _test_main_scene() -> void:
     instance.exchange_panel.moves._drop(instance.exchange_panel.halves[0].side, "")
     instance.exchange_panel.done_button.pressed.emit()
     instance.settlement_management.back_button.pressed.emit()
-    check(instance.troop_panel.summary.text.contains("Garrison room 0 / 30")
+    check(instance.troop_panel.summary.text.contains("Garrison room 0 / 40")
         and instance.state.selected_army(1).troops.spearmen == 18,
         "capital controls can empty the garrison and display the updated leadership")
     instance.troop_panel.army_stacks._choose("spearmen")
@@ -2923,6 +2924,7 @@ func _test_disbanding() -> void:
         "invalid disband commands leave both armies intact")
     game.move_direction(1, Vector2i.RIGHT)
     game.move_direction(1, Vector2i.LEFT)
+    faction.capital.garrison_capacity = 30
     check(game.transfer_at_capital(1, "archers", 8, false)
         and game.transfer_at_capital(1, "spearmen", 4, false)
         and not game.transfer_at_capital(1, "spearmen", 4, false),
@@ -5539,7 +5541,7 @@ func _test_recruitment_and_production() -> void:
     check(not game.recruit_troops(1, tile, "spearmen", 1, false) and stocks.reserve == 32,
         "insufficient gold leaves the reserve intact")
     faction.gold = 400
-    capital.garrison = {"spearmen": 30}
+    capital.garrison = {"spearmen": capital.garrison_capacity}
     check(not game.recruit_troops(1, tile, "spearmen", 1, false) and stocks.reserve == 32,
         "full garrison cannot receive additional troops")
     capital.occupation_turns = 1
@@ -5689,7 +5691,7 @@ func _test_local_settlement_details() -> void:
         "local management identifies the settlement, income, visiting heroes and Tavern candidates")
     check(details.contains("Barracks") and details.contains("Archery Range · 1d left")
         and details.contains("Recruitment reserves") and details.contains("12 / 32 available · 5d")
-        and details.contains("Garrison room 10 / 30") and details.contains("Spearmen · Army 8 · Garrison 10"),
+        and details.contains("Garrison room 10 / 40") and details.contains("Spearmen · Army 8 · Garrison 10"),
         "local management distinguishes progress, reserves, garrison and troops in the visiting army")
     settlement.occupied_this_turn = true
     panel.open(game)
@@ -5733,15 +5735,15 @@ func _test_construction() -> void:
     check(game.start_construction(1, tile, "Town Hall") and game.start_construction(1, annex.tile, "City Walls"),
         "different settlements may construct simultaneously")
     _advance_to_day(game, 9)
-    check(annex.buildings.has("City Walls") and annex.garrison_capacity == 50
+    check(annex.buildings.has("City Walls") and annex.garrison_capacity == 60
         and not home.buildings.has("Town Hall"),
         "projects finish on their own schedules and walls increase capacity")
     _advance_to_day(game, 10)
-    check(home.garrison_capacity == 40 and game.start_construction(1, tile, "City Hall"),
+    check(home.garrison_capacity == 50 and game.start_construction(1, tile, "City Hall"),
         "Town Hall increases capacity and satisfies the city upgrade prerequisite")
     _advance_to_day(game, 13)
     check(home.buildings.has("City Hall") and not home.buildings.has("Town Hall")
-        and home.garrison_capacity == 60 and not game.start_construction(1, tile, "Town Hall"),
+        and home.garrison_capacity == 70 and not game.start_construction(1, tile, "Town Hall"),
         "City Hall replaces Town Hall and applies its combined garrison bonus")
     home.buildings.append("Stables")
     check(game.start_construction(1, tile, "Siege Workshop"),
@@ -5889,7 +5891,7 @@ func _test_kingdom_overview() -> void:
     var rival_spearman: Texture2D = recruitment.rows["spearmen"].portrait.texture
     check(recruitment.is_visible_in_tree() and not dock.hero_lane.visible and not recruitment.recruit_button.disabled
         and recruitment.quantities == {"spearmen": 12} and recruitment.recruit_button.text == "Recruit 12 · 120 gold"
-        and garrison_room == "Leadership 10 / 30"
+        and garrison_room == "Leadership 10 / 40"
         and rival_spearman == ArtAssets.troop_portrait("spearmen"),
         "central recruitment offers a legal maximum and disables remote army recruitment")
     recruitment.recruit_button.pressed.emit()

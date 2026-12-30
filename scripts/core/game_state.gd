@@ -938,8 +938,9 @@ func reset(first_player: int, next_scenario := "", seats: Array = []) -> bool:
                 city.garrison[troop] = city.garrison.get(troop, 0) + extra[troop]
             city.garrison_origins = TroopRoster.from_counts(city.garrison, city.civilization)
         for city: Dictionary in settlements():
-            city.capacity_bonus = Movement.leadership_used(extra)
-            city.garrison_capacity += city.capacity_bonus
+            var allowance := Movement.leadership_used(extra)
+            city.capacity_bonus = city.get("capacity_bonus", 0) + allowance
+            city.garrison_capacity += allowance
     burial_tile = layout.burial_tile
     _scenario_relics = _scenario.crown_relics()
     _first_player = first_player if factions.has(first_player) else 1
@@ -3160,6 +3161,19 @@ func lane(actor: int, side: Variant, viewer_id := 0) -> Dictionary:
     return {"side": side, "army": place.army_id, "hero": place.hero, "troops": troops.duplicate(),
         "capacity": HeroLanes.capacity(place.hero), "used": Movement.leadership_used(troops),
         "power": Battle.army_power({"troops": troops, "heroes": [place.hero]}).total, "movement": left}
+
+## How many of a lane's troops may go to the other side. Over water the last flyer cannot leave its army.
+func can_leave(actor: int, from: Variant, to: Variant, troop: String) -> int:
+    var source := lane(actor, from)
+    var held: int = source.get("troops", {}).get(troop, 0)
+    if held == 0 or source.army == 0 or source.army == lane(actor, to).get("army", 0):
+        return held
+    var army: Dictionary = factions[actor].armies[source.army]
+    var rest: Dictionary = army.troops.duplicate()
+    rest[troop] -= held
+    if rest[troop] == 0:
+        rest.erase(troop)
+    return held if _can_stop_at(army.tile, rest, army.heroes) else held - 1
 
 ## The heroes on a square, army by army in the order the armies were raised.
 func heroes_at(actor: int, tile: Vector2i) -> Array[int]:
