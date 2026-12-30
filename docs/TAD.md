@@ -2145,6 +2145,8 @@ Eligibility uses persistent hero identity.
 
 Death and resurrection do not reset eligibility.
 
+**City names on the map (1.0.0, #928).** Every city whose gate the kingdom has explored, own, rival or neutral, shows its name centered below its walls, dimmed under fog of war. The name says nothing about the owner. It lies on the ground: sites, heroes, routes and forecasts are drawn over it, and a tap on it acts on the square beneath. The letters grow with the zoom from 11 to 16 CSS pixels; when a square is smaller than about 24 CSS pixels, all names are hidden.
+
 ## 24.3 Exploration experience
 
 | Achievement | XP |

@@ -39,6 +39,11 @@ const FOCUS_CELL := 80.0
 const CLOSE_CELL := 160.0
 const SMALLEST_MAP := 24  # Extra Small
 const FAR_MARKER := 11.0
+## City names (#928): the letters grow with the zoom between these sizes. Below this square size (about 24 CSS pixels) they are hidden.
+const CITY_NAME_CELL := 40.0
+const CITY_NAME_SHARE := 0.24
+const CITY_NAME_SMALLEST := 18
+const CITY_NAME_LARGEST := 26
 const SELECTION := Color("ffd84a")
 const SELECTION_INK := Color("2b1a05")
 const DOUBLE_TAP_MSEC := 450
@@ -508,6 +513,9 @@ func _draw() -> void:
     var map_rect := Rect2(origin, Vector2(state.map_size) * cell_size)
     draw_rect(map_rect, MAP_EDGE, false, 2.0)
     _draw_movement_boundary(origin, cell_size)
+    var cells_by_gate := _known_castle_cells()
+    # On the ground, below every site, hero, route and forecast.
+    _draw_city_names(origin, cell_size, cells_by_gate)
     _draw_locations(origin, cell_size)
     _draw_watchtowers(origin, cell_size)
     for tile: Vector2i in state.artifact_bags:
@@ -530,7 +538,6 @@ func _draw() -> void:
         var visible_now: bool = state.tile_visibility(state.player, forge) == Visibility.VISIBLE
         var color := Color("ffb85f") if visible_now else Color("9c744b")
         draw_circle(center, cell_size * 0.43, color, false, 2.0, true)
-    var cells_by_gate := _known_castle_cells()
     for settlement: Dictionary in state.settlements():
         _draw_settlement(settlement, origin, cell_size, cells_by_gate.get(settlement.tile, []))
     if not combat_preview.is_empty():
@@ -1067,6 +1074,47 @@ func _draw_settlement(settlement: Dictionary, origin: Vector2, cell_size: float,
         var kinds := _notice_kinds(state.settlement_notices(settlement))
         for index in kinds.size():
             _draw_settlement_glyph(center + Vector2(-0.35 + 0.30 * index, -0.35) * cell_size, cell_size, kinds[index])
+
+## The name of every city whose gate has been explored, below its walls (#928). It is no tap target: the board handles taps.
+func _draw_city_names(origin: Vector2, cell_size: float, cells_by_gate: Dictionary) -> void:
+    var font := RavenTheme.body_font(true)
+    var font_size := _city_name_size(cell_size)
+    for label: Dictionary in city_names(origin, cell_size, cells_by_gate):
+        var at := Vector2(label.rect.position.x, label.rect.position.y + font.get_ascent(font_size))
+        draw_string_outline(font, at, label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, maxi(4, font_size / 3), Color("14100a", 0.75 if label.dimmed else 0.95))
+        draw_string(font, at, label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color("b3aa98") if label.dimmed else Color("fff3d6"))
+
+static func _city_name_size(cell_size: float) -> int:
+    return clampi(roundi(cell_size * CITY_NAME_SHARE), CITY_NAME_SMALLEST, CITY_NAME_LARGEST)
+
+## [{"text", "rect", "dimmed"}] for the names in view; none when zoomed out so far that they would run together.
+func city_names(origin: Vector2, cell_size: float, cells_by_gate: Dictionary) -> Array[Dictionary]:
+    var labels: Array[Dictionary] = []
+    if cell_size < CITY_NAME_CELL:
+        return labels
+    var font := RavenTheme.body_font(true)
+    var font_size := _city_name_size(cell_size)
+    var view := Rect2(Vector2.ZERO, size)
+    var map := Rect2(origin, Vector2(state.map_size) * cell_size)
+    for settlement: Dictionary in state.settlements():
+        var visibility: int = state.tile_visibility(state.player, settlement.tile)
+        if visibility == Visibility.UNEXPLORED:
+            continue
+        var low: Vector2i = settlement.tile
+        var high: Vector2i = settlement.tile
+        for tile: Vector2i in cells_by_gate.get(settlement.tile, []):
+            low = low.min(tile)
+            high = high.max(tile)
+        var walls := Rect2(origin + Vector2(low) * cell_size, Vector2(high - low + Vector2i.ONE) * cell_size)
+        if not view.intersects(walls.grow(cell_size * 2.0)):
+            continue
+        var text: String = state.settlement_name(settlement)
+        var extent := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
+        var at := Vector2(walls.get_center().x - extent.x / 2.0, walls.end.y - cell_size * 0.04)
+        at.x = clampf(at.x, map.position.x + 4.0, maxf(map.position.x + 4.0, map.end.x - extent.x - 4.0))
+        at.y = minf(at.y, map.end.y - extent.y)
+        labels.append({"text": text, "rect": Rect2(at, extent), "dimmed": visibility == Visibility.EXPLORED})
+    return labels
 
 ## Faction colours are pale so they read as text on dark panels; painted cloth needs the saturated hue of the same colour.
 static func banner_color(color: Color) -> Color:
