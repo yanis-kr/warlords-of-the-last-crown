@@ -1537,12 +1537,18 @@ func _show_gold_found() -> void:
     if gold > 0:
         _show_gain(ArtAssets.site("gold_pile"), tr("+%d gold") % gold, [tr("Treasury %d") % state.factions[state.player].gold])
     for gain: Dictionary in state.take_site_gains(state.player):
-        var army: Dictionary = state.selected_army(state.player)
-        site_news = [army.get("tile", TerrainBoard.NO_FOCUS), state.day]
-        var heroes: Array = army.get("heroes", []).filter(func(hero: Dictionary) -> bool: return gain.heroes.has(hero.id))
+        # A new City Hall also teaches heroes of armies that are not selected (#933).
+        var heroes := []
+        for army: Dictionary in state.factions[state.player].armies.values():
+            var gained: Array = army.heroes.filter(func(hero: Dictionary) -> bool: return gain.heroes.has(hero.id))
+            if not gained.is_empty() and army == state.selected_army(state.player):
+                site_news = [army.tile, state.day]
+            heroes.append_array(gained)
         var lines := [tr(gain.description), ", ".join(heroes.map(func(hero: Dictionary) -> String: return hero.name))]
         lines.append_array(heroes.map(_level_up_line))
-        _show_gain(ArtAssets.site(TerrainBoard.IMPROVEMENT_SITE_KEYS.get(gain.picture, "")), tr(gain.name), lines)
+        var picture: Texture2D = CityUi.building_art("City Hall", "") if gain.picture == "city_hall" \
+            else ArtAssets.site(TerrainBoard.IMPROVEMENT_SITE_KEYS.get(gain.picture, ""))
+        _show_gain(picture, tr(gain.name), lines)
 
 # Standing on a chest or a relic asks the player straight away; "Later" keeps the
 # site for the Visit action in the drawer.
