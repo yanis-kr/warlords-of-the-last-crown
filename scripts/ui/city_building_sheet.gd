@@ -257,5 +257,5 @@ static func effects(site: Dictionary, name_of: String) -> PackedStringArray:
             roundi(Battle.CITY_WALLS.attack_bonus * 100), roundi(Battle.CITY_WALLS.defense_bonus * 100)])
         result.append("+%d defense for every defender, heroes too" % Battle.CITY_WALLS.defense)
     if name_of == "City Hall":
-        result.append("+%d XP for each hero who visits, once" % Construction.CITY_HALL_XP)
+        result.append("+%d XP for each hero who visits, once per city" % Construction.CITY_HALL_XP)
     return result

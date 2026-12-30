@@ -39,7 +39,7 @@ const FOCUS_CELL := 80.0
 const CLOSE_CELL := 160.0
 const SMALLEST_MAP := 24  # Extra Small
 const FAR_MARKER := 11.0
-## City names (#928): the letters grow with the zoom between these sizes. Below this square size (about 24 CSS pixels) they are hidden.
+## City names (#928): the letters grow with the zoom between these sizes. Below this square size (about 24 CSS pixels on a phone, 30 on larger screens) they are hidden.
 const CITY_NAME_CELL := 40.0
 const CITY_NAME_SHARE := 0.24
 const CITY_NAME_SMALLEST := 18

@@ -83,7 +83,7 @@ A screen sizes things in points (`ui_unit`, `CityUi.unit`) and chooses between a
 
 The battle screen shows each round as the engine recorded it. The attacker is on the left and the defender on the right:
 
-1. **Attack bonus** and **Defense bonus:** the bonus applied to the troops in that round. City Walls are named separately, because they add a fixed amount of defense for everyone behind them.
+1. **Attack bonus** and **Defense bonus:** the bonus applied to the troops in that round. City Walls are named separately, because they also add a fixed amount of defense for everyone behind them. A watchtower's fixed defense is named as the tower's. Since 1.0.0 the bonus of the troops behind City Walls includes the walls' 30% (TAD §14.4).
 2. **Luck:** the round's random factor as a signed percentage, from −20% to +20%. Positive is green, negative red, zero brown.
 3. **Damage dealt:** the health the other side lost.
 4. **Troops lost** and **Troops left**, with heroes named separately.
