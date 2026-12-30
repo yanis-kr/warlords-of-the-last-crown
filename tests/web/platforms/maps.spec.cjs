@@ -57,6 +57,23 @@ test('@maps a Large campaign is playable on this screen', async ({ page, request
   await press('Back to map');
   expect((await camera()).army, 'nobody moved').toEqual(home.army);
 
+  // Holding the city opens it too, with a finger and with the mouse, and lifting presses nothing in it (#932).
+  if (mouse) {
+    await page.mouse.move(...gate);
+    await page.mouse.down();
+    await drawn(1200);
+    await page.mouse.up();
+  } else {
+    const touch = await page.context().newCDPSession(page);
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: gate[0], y: gate[1] }] });
+    await drawn(1200);
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  }
+  await drawn(600);
+  expect(await controlNames(frame), 'holding the city opens City Management').toContain('Build tab');
+  await press('Back to map');
+  expect((await camera()).army, 'nobody moved').toEqual(home.army);
+
   await press('Show the whole map', 2500);
   const far = await camera();
   expect(far.cell * 96, 'the whole map is on the screen').toBeLessThanOrEqual(Math.max(...Object.values(page.viewportSize())));
