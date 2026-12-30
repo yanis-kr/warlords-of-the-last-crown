@@ -1,6 +1,6 @@
 # Story introduction: image prompts
 
-Prompts for the six paintings of the illustrated introduction ([#898](https://github.com/yanis-kr/warlords-of-the-last-crown/issues/898)). [LORE.md](../../LORE.md) owns the story and [PRESENTATION.md](../../PRESENTATION.md#illustrated-introduction-planned) owns the captions. These prompts have not been run yet.
+Prompts for the six paintings of the illustrated introduction ([#898](https://github.com/yanis-kr/warlords-of-the-last-crown/issues/898)). [LORE.md](../../LORE.md) owns the story and [PRESENTATION.md](../../PRESENTATION.md#illustrated-introduction) owns the captions. These prompts have not been run yet.
 
 ## Which tool
 

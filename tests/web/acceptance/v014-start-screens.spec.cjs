@@ -59,6 +59,10 @@ test('@acceptance v0.14 New Campaign: the choices reach the game, and replacing 
   await H.shot(s, 'v014-menu-6-orange-hard');
   await tapControl(page, s.frame, 'Start Campaign', { wait: 1500 });
   await H.shot(s, 'v014-menu-7-introduction');
+  await expect(s.frame.getByText('Long ago, the First King united', { exact: false })).toBeAttached();
+  await tapControl(page, s.frame, 'Next', { wait: 1500 });
+  await expect(s.frame.getByText('When he died, every lord reached', { exact: false })).toBeAttached();
+  await H.shot(s, 'v014-menu-7-introduction-2');
   await tapControl(page, s.frame, 'Skip Introduction', { wait: 1500 });
   await closeFirstTip(page, s.frame);
   await expect(s.frame.getByRole('button', { name: 'End Turn', exact: true })).toBeVisible({ timeout: 60000 });
@@ -86,7 +90,7 @@ test('@acceptance v0.14 New Campaign: the choices reach the game, and replacing 
   await tapControl(page, s.frame, 'New Campaign');
   await tapControl(page, s.frame, 'Blue Kingdom', { wait: 400 });
   await tapControl(page, s.frame, 'Start Campaign', { wait: 1500 });
-  await tapControl(page, s.frame, 'Skip Introduction', { wait: 1500 });
+  expect(await controlNames(s.frame), 'the story is shown once on a device').not.toContain('Skip Introduction');
   expect((await H.readSave(s.frame)).stamp, 'starting a campaign leaves the slot alone').toBe(before.stamp);
   await H.press(s, 'Menu');
   await H.shot(s, 'v014-menu-11-campaign-menu');

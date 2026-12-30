@@ -26,7 +26,7 @@ See the [Victory of the Crown rules](TAD.md#22-victory-of-the-crown-ultimate-art
 
 ## The story in six scenes
 
-The illustrated introduction ([#898](https://github.com/yanis-kr/warlords-of-the-last-crown/issues/898)) tells the legend in this order. The captions are in [PRESENTATION.md](PRESENTATION.md#illustrated-introduction-planned).
+The illustrated introduction ([#898](https://github.com/yanis-kr/warlords-of-the-last-crown/issues/898)) tells the legend in this order. The captions are in [PRESENTATION.md](PRESENTATION.md#illustrated-introduction).
 
 1. **The First Kingdom.** The First King unites the rival kingdoms under one Crown.
 2. **The fall.** He dies, the lords fight over the Crown, and the First Kingdom burns.

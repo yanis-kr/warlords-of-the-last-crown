@@ -1071,8 +1071,9 @@ func _ready() -> void:
     layout.add_child(campaign_setup)
     campaign_setup.hide()
     campaign_introduction = CampaignIntroduction.new()
-    campaign_introduction.finished.connect(_begin_first_turn)
-    layout.add_child(campaign_introduction)
+    campaign_introduction.name = "CampaignIntroduction"
+    campaign_introduction.finished.connect(_introduction_finished)
+    campaign_introduction.presentation_changed.connect(_defer_web_semantics_sync)
     campaign_introduction.hide()
     start_menu = StartMenu.new()
     start_menu.name = "StartMenu"
@@ -1083,7 +1084,9 @@ func _ready() -> void:
     start_menu.campaign_requested.connect(_request_chosen_campaign)
     start_menu.tutorial_requested.connect(_start_guided_tutorial)
     start_menu.closed.connect(_return_from_setup)
+    start_menu.story_requested.connect(_replay_story)
     start_menu.presentation_changed.connect(_start_menu_changed)
+    add_child(campaign_introduction)
     add_child(start_menu)
     confirm_dialog = ConfirmDialog.new()
     confirm_dialog.name = "ConfirmDialog"
@@ -5587,18 +5590,28 @@ func _restart_campaign(scenario_id: String, starter: int) -> void:
     _refresh()
     _present_new_campaign()
 
-## Opens a newly created campaign, after the optional introduction, on its first turn.
+## Opens a newly created campaign on its first turn, after the story if this device has not shown it yet (#898).
 func _present_new_campaign() -> void:
     if state.campaign_id <= 0:
         state.campaign_id = randi_range(1, 2147483647)
     autosave_warning = ""
     _mark_progress()
     _autosave()
-    if show_campaign_introduction:
+    if show_campaign_introduction and not CampaignIntroduction.seen(start_menu.preference_path):
         board_and_controls.hide()
-        _show_quiet_backdrop()
         campaign_introduction.open(ui_unit)
     else:
+        _begin_first_turn()
+
+func _replay_story() -> void:
+    start_menu.hide()
+    campaign_introduction.open(ui_unit, true)
+
+func _introduction_finished() -> void:
+    if campaign_introduction.replay:
+        start_menu.open_legend()
+    else:
+        CampaignIntroduction.mark_seen(start_menu.preference_path)
         _begin_first_turn()
 
 func _begin_first_turn() -> void:
