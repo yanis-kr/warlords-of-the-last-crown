@@ -601,7 +601,7 @@ Flying creatures provide strategic mobility rather than superior attack per gold
 
 ### Dragons
 
-In new campaigns (#835), three Dragons guard a Lair, sixteen Giant Eagles guard each Nest or Roost, and 36 Spearmen, 18 Archers and 9 Cavalry (99 leadership) defend each Mercenary Camp or Forest Encampment: one and a half times the guards of #835 (1.0.0, #930). It takes an army of about 105 to 110 leadership to win there. The troops for hire did not change. These guards are separate from recruitment stock. Existing saves keep their defenders and troops. A field Dragon uses 70 leadership, so a lone starting hero must grow or find help. The tutorial provides the leadership needed for its scripted exercises.
+In new campaigns (#835), three Dragons guard a Lair, sixteen Giant Eagles guard each Nest or Roost, and 36 Spearmen, 18 Archers and 9 Cavalry (99 leadership) defend each Mercenary Camp or Forest Encampment: one and a half times the guards of #835 (1.0.0, #930). With Spearmen, Archers and Cavalry it takes about 105 to 110 leadership to win there; one Dragon (70) or 25 Giant Eagles (100) win about nine times out of ten. The troops for hire did not change. These guards are separate from recruitment stock. Existing saves keep their defenders and troops. A field Dragon uses 70 leadership, so a lone starting hero must grow or find help. The tutorial provides the leadership needed for its scripted exercises.
 
 **Lair guardians (0.18.0, #883).** Dragons that guard a Lair are weaker than Dragons in an army: attack 100, defense 20 and 250 health, instead of 145, 30 and 320. Army Power and battle forecasts use the same values. This applies to the guardians only, in existing campaigns too; a recruited Dragon has the full values.
 
@@ -1292,7 +1292,7 @@ A player should be able to conquer the nearest standard neutral hamlet using thi
 | Tavern | 400 | 2 | None | Hero recruitment, +10 garrison |
 | Market | 250 | 2 | None | +50 income/day |
 | Town Hall | 450 | 3 | None | +75 income/day, +10 garrison |
-| City Hall | 600 | 3 | Town Hall | +75 additional income/day, +20 additional garrison, +75 XP for each visiting hero, once |
+| City Hall | 600 | 3 | Town Hall | +75 additional income/day, +20 additional garrison, +75 XP for each visiting hero, once per city |
 | City Walls | 450 | 2 | None | +20 garrison; in defense of the city +5 effective defense for everyone, +30% troop attack and +30% troop defense |
 
 The Archery Range requires an existing completed Barracks.
