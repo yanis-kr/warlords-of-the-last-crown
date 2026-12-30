@@ -134,7 +134,7 @@ static func recruitment_sites(mercenaries: Vector2i, eagles: Vector2i, dragons: 
 
 static func recruitment_site_types() -> Array[Dictionary]:
     var reserves := {"spearmen": 16, "archers": 8, "cavalry": 4}
-    var guards := {"spearmen": 24, "archers": 12, "cavalry": 6}
+    var guards := {"spearmen": 36, "archers": 18, "cavalry": 9}
     return [
         Opening.neutral_recruitment_site("Mercenary Camp", guards, reserves,
             Production.CYCLE_DAYS, "Human"),
