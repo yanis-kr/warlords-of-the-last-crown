@@ -69,6 +69,7 @@ const HARD_OPENING_SPEARMEN := 12
 const HARD_SETTLEMENT_INCOME_PERCENT := 25
 const HARD_WIDE_INCOME_PERCENT := 75  # every map but Extra Small, whose balance was measured with 25 (#730)
 const NO_TILE := Vector2i(-1, -1)
+const CITY_SIGHT := 3  # squares a city with troops in it sees beyond its walls (#922)
 const SNAPSHOT_FIELDS := [
     "scenario_id", "map_size", "terrain", "locations", "factions", "hamlets", "player", "ai_difficulties", "day", "battle_count",
     "campaign_outcome", "winner", "_scenario_relics", "burial_tile", "buried_relic_recovered", "artifact_bags",
@@ -3871,6 +3872,7 @@ func recruit_split(actor: int, tile: Vector2i, army_id: int, accepted: Dictionar
         _invalidate_army_orders(actor, [army_id])
     factions[actor].gold -= current.total_cost
     actions.observe_cities(self, actor)
+    _update_scouting(actor)
     return {"success": true, "reason": "", "total_cost": current.total_cost}
 
 # A side that is over its capacity has no room, and does not stop the other side.
@@ -3953,6 +3955,7 @@ func recruit_troops(acting_player: int, tile: Vector2i, troop: String, quantity:
     source.production[troop].reserve -= quantity
     factions[player].gold -= quantity * line.price
     actions.observe_cities(self, acting_player)
+    _update_scouting(acting_player)
     return true
 
 func neutral_recruitment_site(acting_player: int) -> Dictionary:
@@ -4005,7 +4008,10 @@ func adjacent_transfer_armies(acting_player: int) -> Array[int]:
 
 func transfer_at_capital(acting_player: int, troop: String, quantity: int,
         to_army: bool) -> bool:
-    return _transfer_garrison(acting_player, managed_settlement(acting_player), troop, quantity, to_army)
+    var moved := _transfer_garrison(acting_player, managed_settlement(acting_player), troop, quantity, to_army)
+    if moved:
+        _update_scouting(acting_player)
+    return moved
 
 func _transfer_garrison(acting_player: int, capital: Dictionary, troop: String, quantity: int, to_army: bool, tower := false) -> bool:
     if capital.is_empty() or quantity <= 0:
@@ -4098,6 +4104,7 @@ func disband_troops(acting_player: int, troop: String, quantity: int, hero_id :=
     HeroLanes.store(army, HeroLanes.settle(army.heroes, shares, troops))
     _invalidate_army_orders(player, [army_id])
     actions.observe_cities(self, acting_player)
+    _update_scouting(acting_player)
     return true
 
 func _remove_troops(troops: Dictionary, troop: String, quantity: int) -> void:
@@ -4901,6 +4908,8 @@ func _update_scouting(faction_id: int) -> void:
     for settlement in settlements():
         if settlement.owner == faction_id:
             visible[settlement.tile] = true
+            if _has_troops(settlement):
+                _reveal_around_walls(visible, settlement.tile)
     for army: Dictionary in faction.armies.values():
         var center: Vector2i = army.tile
         var radius := Heroes.highest(army.heroes, "scouting") + (Watch.VIEW_BONUS if _towers.has(center) else 0)
@@ -4922,6 +4931,25 @@ func _update_scouting(faction_id: int) -> void:
             observed_owners[settlement.tile] = settlement.owner
     if buried_relic_recovered and visible.has(burial_tile):
         faction.forge_seen = true
+
+## Any troop counts: in the garrison, or with an army of the owner at the gate.
+func _has_troops(city: Dictionary) -> bool:
+    return not city.garrison.is_empty() or factions[city.owner].armies.values().any(
+        func(army: Dictionary) -> bool: return army.tile == city.tile and not army.troops.is_empty())
+
+func _reveal_around_walls(visible: Dictionary, gate: Vector2i) -> void:
+    var walls := Rect2i(gate, Vector2i.ONE)
+    # No castle is wider than 3 squares, so all of its walls are within 2 squares of the gate.
+    for y in range(gate.y - 2, gate.y + 3):
+        for x in range(gate.x - 2, gate.x + 3):
+            if footprint_cells.get(Vector2i(x, y)) == gate:
+                walls = walls.merge(Rect2i(x, y, 1, 1))
+    var area := walls.grow(CITY_SIGHT)
+    for y in range(area.position.y, area.end.y):
+        for x in range(area.position.x, area.end.x):
+            var tile := Vector2i(x, y)
+            if terrain.has(tile):
+                visible[tile] = true
 
 func army_power(actor: int, army_id: int) -> Dictionary:
     if actor != player or not factions[actor].armies.has(army_id):
