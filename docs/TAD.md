@@ -2076,7 +2076,7 @@ Each map contains exactly one buried ultimate artifact.
 
 The artifact is buried at the Ancient Forge, on an accessible terrain tile without a visible forge marker before successful excavation.
 
-Four or more **obelisks** stand on every map; each one a kingdom visits shows part of the way. An obelisk may be guarded under section 24.4; the visit and its XP count only once the interaction is legal. The player never reads the word "fragment" (1.0.0, #929); only save keys and code use it. A visited obelisk is gray with a green tick, in sight and under fog of war; an unvisited one is in full color in sight and plain gray under fog. Each kingdom sees only its own visits. The hidden Ancient Forge itself has no visible marker before excavation.
+Four **obelisks** stand on every map; each one a kingdom visits shows part of the way. An obelisk may be guarded under section 24.4; the visit and its XP count only once the interaction is legal. The player never reads the word "fragment" (1.0.0, #929); only save keys and code use it. A visited obelisk is gray with a green tick, in sight and under fog of war; an unvisited one is in full color in sight and plain gray under fog. Each kingdom sees only its own visits. The hidden Ancient Forge itself has no visible marker before excavation.
 
 Knowledge is shared across the faction and survives hero death.
 
