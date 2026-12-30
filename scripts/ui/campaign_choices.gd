@@ -57,15 +57,25 @@ func rival() -> int:
 func hot_seat() -> bool:
     return players > 1
 
+## The seats people play. In Hot Seat they start on opposite sides of the map (#915): the larger maps number their
+## seats clockwise, so the seat across from Blue's is half the way round.
+func people() -> Array[int]:
+    if not hot_seat():
+        return [kingdom]
+    return [1, 1 + floori(kingdoms_on(map) / 2.0)]
+
 func computer_rivals() -> int:
     return kingdoms_on(map) - players
 
 func seats() -> Array[Dictionary]:
     var result: Array[Dictionary] = []
     var colors: Array = FactionSetup.COLORS.keys().slice(0, kingdoms_on(map))  # Blue and Orange come first
+    if hot_seat():
+        colors.erase("Orange")
+        colors.insert(people()[1] - 1, "Orange")  # the second player is Orange in any seat
     for color: String in colors:
         result.append({"color": color, "civilization": "Human", "ai_difficulty": difficulty})
-    for seat: int in ([1, 2] if hot_seat() else [kingdom]):
+    for seat: int in people():
         result[seat - 1].erase("ai_difficulty")
     return result
 
@@ -103,7 +113,7 @@ func _create() -> GameState:
 ## The seat that opens. Random is settled here, once per campaign.
 func starting_seat() -> int:
     match first_turn:
-        COMPUTER_FIRST: return 2 if hot_seat() else rival()
+        COMPUTER_FIRST: return people()[1] if hot_seat() else rival()
         RANDOM_FIRST: return randi_range(1, kingdoms_on(map))
     return 1 if hot_seat() else kingdom
 

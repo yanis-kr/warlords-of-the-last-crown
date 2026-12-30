@@ -6403,7 +6403,10 @@ func _note_treasury() -> void:
 
 ## Whose turn it is, when several people share the device. An upright phone has room for the color only.
 func _name_seat() -> void:
-    var full := "Player %d · %s" % [state.player, state.faction_label(state.player)]
+    # People are counted among themselves: the second one is Player 2 in any seat (#915).
+    var people: Array = state.factions.keys().filter(func(seat: int) -> bool: return not state.ai_difficulties.has(seat))
+    var number: int = people.find(state.player) + 1 if people.has(state.player) else state.player
+    var full := "Player %d · %s" % [number, state.faction_label(state.player)]
     player_label.text = full if size.x >= size.y else tr(str(state.factions[state.player].get("color", full)))
     player_label.accessibility_name = full
 

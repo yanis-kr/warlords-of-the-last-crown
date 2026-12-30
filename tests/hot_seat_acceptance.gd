@@ -10,6 +10,7 @@ static func run(check: Callable, tree: SceneTree) -> void:
     _choices(check)
     await _setup(check, tree)
     await _turns(check, tree)
+    await _computers_between(check, tree)
     await _survivor(check, tree)
     await _lone_fallen(check, tree)
     await _both_fallen(check, tree)
@@ -36,10 +37,18 @@ static func _choices(check: Callable) -> void:
             check.call(Choices.load_saved(path).players == 2, "Hot Seat is remembered")
             var game: GameState = choices.create()
             var computers := {}
-            for seat in range(3, game.factions.size() + 1):
-                computers[seat] = GameState.AiDifficulty.HARD
-            check.call(game.ai_difficulties == computers and game.player == first + 1 and not game.is_computer_turn(),
+            var orange: int = [2, 2, 3, 4][map]
+            for seat in range(2, game.factions.size() + 1):
+                if seat != orange:
+                    computers[seat] = GameState.AiDifficulty.HARD
+            check.call(game.ai_difficulties == computers and game.player == [1, orange][first] and not game.is_computer_turn()
+                and game.faction_color_name(1) == "Blue" and game.faction_color_name(orange) == "Orange",
                 "%s: Blue and Orange are played by people, every other seat by a Hard computer, and the chosen one opens" % Choices.MAPS[map])
+            var middle: Vector2i = GameState.SCENARIOS[game.scenario_id].MAP_SIZE / 2
+            var blue_home: Vector2i = game.factions[1].capital.tile
+            var orange_home: Vector2i = game.factions[orange].capital.tile
+            check.call(blue_home.x < middle.x and blue_home.y < middle.y and orange_home.x >= middle.x and orange_home.y >= middle.y,
+                "%s: the two players start in opposite corners (#915)" % Choices.MAPS[map])
     DirAccess.remove_absolute(path)
 
 static func _scene(tree: SceneTree):
@@ -85,7 +94,7 @@ static func _setup(check: Callable, tree: SceneTree) -> void:
     _press(instance, "StartCampaign")
     for step in 3:
         await tree.process_frame
-    check.call(instance.state.scenario_id == GameState.STANDARD and instance.state.player == 2 and instance.state.ai_difficulties.keys() == [3, 4],
+    check.call(instance.state.scenario_id == GameState.STANDARD and instance.state.player == 3 and instance.state.ai_difficulties.keys() == [2, 4],
         "the screen starts the campaign it shows")
     check.call(instance.handoff.visible and not instance.board.is_visible_in_tree() and instance.handoff_label.text.contains("Orange Kingdom")
         and _fits(instance, [instance.ready_button, instance.handoff_save]) and _fits(instance, [instance.handoff_label]),
@@ -160,6 +169,36 @@ static func _turns(check: Callable, tree: SceneTree) -> void:
     DirAccess.remove_absolute(instance.campaign_path)
     instance.free()
 
+## Computer kingdoms play between the two people on the larger maps (#915): nobody's map shows until Ready.
+static func _computers_between(check: Callable, tree: SceneTree) -> void:
+    for map: int in [2, 3]:
+        var instance = await _scene(tree)
+        instance._start_chosen_campaign(_shared(map))
+        instance.ready_button.pressed.emit()
+        for pass_to: Array in [["Orange", 2, map + 1], ["Blue", 1, 1]]:
+            _end_turn(instance)
+            var hidden := true
+            var computers := 0
+            var last := 0
+            for step in 600:
+                hidden = hidden and instance.handoff.visible and not instance.board.is_visible_in_tree()
+                if not instance.state.is_computer_turn():
+                    break
+                hidden = hidden and not instance.ready_button.visible
+                if instance.state.player != last:
+                    last = instance.state.player
+                    computers += 1
+                await tree.process_frame
+            check.call(hidden and computers == map - 1 and instance.state.player == pass_to[2] and instance.ready_button.visible
+                and instance.handoff_label.text.contains("%s Kingdom" % pass_to[0]),
+                "%s: the map stays hidden while computers play, until %s presses Ready" % [Choices.MAPS[map], pass_to[0]])
+            instance.ready_button.pressed.emit()
+            check.call(instance.player_label.accessibility_name == "Player %d · %s Kingdom" % [pass_to[1], pass_to[0]],
+                "%s is Player %d in any seat" % [pass_to[0], pass_to[1]])
+            if instance.new_day_report.visible:
+                instance.new_day_report.done.pressed.emit()
+        instance.free()
+
 static func _fall(game: GameState, seat: int, victor: int) -> void:
     game.factions[seat].armies.clear()
     for settlement: Dictionary in game.settlements():
@@ -172,8 +211,9 @@ static func _survivor(check: Callable, tree: SceneTree) -> void:
     instance.ready_button.pressed.emit()
     check.call(not instance._sole_human_seat(), "two players pass the device")
     instance.state.end_turn(1)
-    _fall(instance.state, 1, 3)  # Blue falls while still holding the device
-    check.call(instance._sole_human_seat() and instance._human_faction() == 2, "the survivor is the only one left at the device")
+    instance.state.end_turn(2)  # the computer between them
+    _fall(instance.state, 1, 2)  # Blue falls while still holding the device
+    check.call(instance._sole_human_seat() and instance._human_faction() == 3, "the survivor is the only one left at the device")
     instance._begin_handoff()
     check.call(instance.handoff.visible and not instance.board.is_visible_in_tree() and instance.handoff_label.text.contains("Orange"),
         "the fallen player still hands the device over once")
@@ -233,18 +273,18 @@ static func _both_fallen(check: Callable, tree: SceneTree) -> void:
     instance._start_chosen_campaign(_shared(2))
     instance.ready_button.pressed.emit()
     var game: GameState = instance.state
-    _fall(game, 1, 3)
-    _fall(game, 2, 4)
-    game.player = 3
+    _fall(game, 1, 2)
+    _fall(game, 3, 4)
+    game.player = 2
     instance._begin_handoff()
     for step in 6:
         await tree.process_frame
     var leave: Button = instance.reward_choices.find_child("MainMenuAfterFall", true, false)
-    check.call(game.campaign_outcome == GameState.CampaignOutcome.ONGOING and game.player == 3 and instance.reward_panel.visible
+    check.call(game.campaign_outcome == GameState.CampaignOutcome.ONGOING and game.player == 2 and instance.reward_panel.visible
         and not instance.handoff.visible and leave != null, "with both players fallen the campaign ends for them while the rivals fight on")
     leave.pressed.emit()
     check.call(instance.start_menu.visible and not instance.reward_panel.visible, "and leads back to the main menu")
-    instance.state.winner = 3
+    instance.state.winner = 2
     instance.state.campaign_outcome = GameState.CampaignOutcome.STEEL
     instance._show_finished_campaign()
     await tree.process_frame
