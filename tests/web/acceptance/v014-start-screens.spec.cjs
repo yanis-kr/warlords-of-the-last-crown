@@ -91,7 +91,7 @@ test('@acceptance v0.14 New Campaign: the choices reach the game, and replacing 
   await tapControl(page, s.frame, 'New Campaign');
   for (const choice of ['Blue Kingdom: AI Hard', 'Orange Kingdom: Human']) await tapControl(page, s.frame, choice, { wait: 400 });
   await tapControl(page, s.frame, 'Start Campaign', { wait: 1500 });
-  expect(await controlNames(s.frame), 'the story is shown once on a device').not.toContain('Skip Introduction');
+  await tapControl(page, s.frame, 'Skip Introduction', { wait: 1500 });  // every new campaign opens with the story (#923)
   expect((await H.readSave(s.frame)).stamp, 'starting a campaign leaves the slot alone').toBe(before.stamp);
   await H.press(s, 'Menu');
   await H.shot(s, 'v014-menu-11-campaign-menu');

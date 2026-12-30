@@ -14,7 +14,7 @@ Show the [official legend](LORE.md#the-legend) over the main artwork or another 
 
 ### Illustrated introduction
 
-[#898](https://github.com/yanis-kr/warlords-of-the-last-crown/issues/898) tells the legend in six paintings (0.26.0). They are shown after campaign configuration and before the first playable turn of the first campaign started on a device. Later campaigns go straight to the first turn, and **Watch the Story** in The Legend replays it. Every picture has **Next** and **Skip Introduction**; on the last, **Begin Campaign** takes the place of Next (**Close** in a replay). A tap on the painting also turns the page, but never begins the campaign. Nothing advances on its own, and there is no voice narration.
+[#898](https://github.com/yanis-kr/warlords-of-the-last-crown/issues/898) tells the legend in six paintings (0.26.0). They are shown after campaign configuration and before the first playable turn of every new campaign (0.29.0, [#923](https://github.com/yanis-kr/warlords-of-the-last-crown/issues/923)). Loaded saves and the tutorials go straight to the game, and **Watch the Story** in The Legend replays it. Every picture has **Next** and **Skip Introduction**; on the last, **Begin Campaign** takes the place of Next (**Close** in a replay). A tap on the painting also turns the page, but never begins the campaign. Nothing advances on its own, and there is no voice narration.
 
 | # | Scene | Caption |
 | --- | --- | --- |
