@@ -3955,6 +3955,7 @@ func recruit_troops(acting_player: int, tile: Vector2i, troop: String, quantity:
     source.production[troop].reserve -= quantity
     factions[player].gold -= quantity * line.price
     actions.observe_cities(self, acting_player)
+    _update_scouting(acting_player)
     return true
 
 func neutral_recruitment_site(acting_player: int) -> Dictionary:

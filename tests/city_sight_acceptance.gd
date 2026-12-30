@@ -9,6 +9,9 @@ static func run(check: Callable) -> void:
         _area(check, layout)
     _hamlet(check)
     _commands(check)
+    _recruit_directly(check)
+    _marching(check)
+    _capture(check)
 
 ## The squares the rule names, worked out the slow way: from every wall and gate square on its own.
 static func _around(game: Game, gate: Vector2i) -> Dictionary:
@@ -95,3 +98,68 @@ static func _commands(check: Callable) -> void:
     var quote := game.preview_recruit_split(1, city.tile, 0, {"spearmen": 1})
     check.call(quote.available and game.recruit_split(1, city.tile, 0, quote).success and watched.call(),
         "The first recruit in an empty city restores it at once")
+
+static func _set_troops(army: Dictionary, troops: Dictionary) -> void:
+    army.troops = troops
+    army.troop_origins = Game.TroopRoster.from_counts(troops, "Human")
+    army.erase("hero_troops")
+
+static func _sees_all(game: Game, seat: int, area: Dictionary) -> bool:
+    return area.keys().all(func(tile): return game.tile_visibility(seat, tile) == Visibility.VISIBLE)
+
+## The command computer players recruit with, for the army at the gate and for the garrison.
+static func _recruit_directly(check: Callable) -> void:
+    for into_army: bool in [true, false]:
+        var game := Game.new(1, 42, Game.SMALL)
+        game._towers.clear()
+        var city: Dictionary = game.factions[1].capital
+        city.garrison = {}
+        city.garrison_origins = {}
+        city.production.spearmen.reserve = 5
+        game.factions[1].gold = 10000
+        _set_troops(game.selected_army(1), {})
+        game._update_scouting(1)
+        var area := _around(game, city.tile)
+        check.call(not _sees_all(game, 1, area) and game.recruit_troops(1, city.tile, "spearmen", 1, into_army) and _sees_all(game, 1, area),
+            "One Spearman recruited for the %s watches from the walls at once" % ("army at the gate" if into_army else "garrison"))
+
+## Marching off takes the sight of an empty city along, and a hero who sees farther still does.
+static func _marching(check: Callable) -> void:
+    var game := Game.new(1, 42, Game.SMALL)
+    game._towers.clear()
+    var city: Dictionary = game.factions[1].capital
+    city.garrison = {}
+    city.garrison_origins = {}
+    var army := game.selected_army(1)
+    army.heroes[0].scouting = 8
+    game._update_scouting(1)
+    var far := game.terrain.keys().filter(func(tile): return Game.Watch.distance(tile, city.tile) == 8)
+    check.call(not far.is_empty() and far.all(func(tile): return game.tile_visibility(1, tile) == Visibility.VISIBLE),
+        "A hero in the city who sees farther than its walls still does")
+    army.heroes[0].scouting = 0
+    game._update_scouting(1)
+    var area := _around(game, city.tile)
+    check.call(_sees_all(game, 1, area), "The army at the gate watches from the walls")
+    var left := false
+    for step: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+        left = left or game.move_direction(1, step)
+    check.call(left and army.tile != city.tile and not _sees_all(game, 1, area), "The sight of an empty city leaves with its army")
+
+## A real capture: the attacker gains the sight and the defender loses it.
+static func _capture(check: Callable) -> void:
+    var game := Game.new(1, 42, Game.SMALL)
+    game._towers.clear()
+    var hamlet: Dictionary = game.hamlets.values()[0]
+    hamlet.owner = 2
+    hamlet.garrison = {"spearmen": 1}
+    hamlet.garrison_origins = Game.TroopRoster.from_counts(hamlet.garrison, "Human")
+    var area := _around(game, hamlet.tile)
+    game._update_scouting(2)
+    check.call(_sees_all(game, 2, area), "The defender sees around the walls before the attack")
+    var army := game.selected_army(1)
+    army.tile = hamlet.tile + Game.Footprints.orientations(game.footprint_cells)[hamlet.tile]
+    _set_troops(army, {"dragons": 2})
+    army.movement_spent = Vector2i(0, 1)
+    game._update_scouting(1)
+    check.call(game.attack_settlement(1, hamlet.tile).get("captured", false) and _sees_all(game, 1, area) and not _sees_all(game, 2, area),
+        "Capturing a city hands its sight to the attacker at once")
