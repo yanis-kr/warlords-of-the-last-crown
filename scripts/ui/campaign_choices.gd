@@ -32,6 +32,7 @@ var map := 0:
 var played_by: Array[int] = []  # index + 1 = seat, for the largest map; a smaller one uses the first of them
 var _host := 1  # the seat that stays when share() places the other people
 var _land: GameState  # the campaign map that the preview showed, waiting to be played
+var _land_seats: Array[Dictionary] = []  # the players it was made for
 
 func _init() -> void:
     played_by.resize(FactionSetup.COLORS.size())
@@ -156,7 +157,8 @@ func create() -> GameState:
         return null
     var game := land()
     _land = null
-    if game == null or not game.reset(1, MAP_SCENARIOS[map], seats()):
+    # Making a large map takes seconds: only once, unless the players changed after the preview.
+    if game == null or (_land_seats != seats() and not game.reset(1, MAP_SCENARIOS[map], seats())):
         return null
     game.campaign_id = randi_range(1, 2147483647)
     return game
@@ -171,6 +173,7 @@ func land() -> GameState:
             var game := GameState.new(1, 1 if map == 0 else randi_range(1, 2147483647))
             if game.reset(1, MAP_SCENARIOS[map], players):
                 _land = game
+                _land_seats = players
                 break
     return _land
 

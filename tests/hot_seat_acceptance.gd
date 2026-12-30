@@ -118,6 +118,14 @@ static func _choices(check: Callable) -> void:
         fresh.campaign_id = played.campaign_id
         check.call(played.match_seed == land.match_seed and played.snapshot() == fresh.snapshot(),
             "%s: the campaign uses the previewed map and nothing else of the preview" % Choices.MAPS[map])
+        var same := Choices.new()
+        same.map = map
+        same.land()
+        played = same.create()
+        fresh = GameState.new(1, played.match_seed)
+        fresh.reset(1, Choices.MAP_SCENARIOS[map], same.seats())
+        fresh.campaign_id = played.campaign_id
+        check.call(played.snapshot() == fresh.snapshot(), "%s: a campaign with the previewed players is a fresh one" % Choices.MAPS[map])
 
 static func _scene(tree: SceneTree):
     var instance = load("res://scenes/main.tscn").instantiate()
