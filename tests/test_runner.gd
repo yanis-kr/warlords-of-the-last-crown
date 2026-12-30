@@ -1483,7 +1483,7 @@ func _test_improvement_sites() -> void:
     check(game.split_army(1, companion.id, {}, split_tile), "an improved hero can leave their original army")
     game.select_army(1, game.army_id_at(1, split_tile))
     check(game.merge_with_army(1, 1) and not game.visit_improvement(1, companion.id)
-        and companion.leadership == 65, "splitting and merging preserves identity and visit history")
+        and companion.leadership == 70, "splitting and merging preserves identity and visit history")
     army.tile = visits.scouting
     game._update_scouting(1)
     var distant_tile: Vector2i = army.tile + Vector2i(4, 0)

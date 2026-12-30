@@ -731,7 +731,7 @@ func _draw_site_guard(marker: Dictionary, center: Vector2, cell_size: float, dim
         Color("828a92") if dimmed else Color.WHITE)
 
 ## One recognisable building per kind of improvement (#470): fountain (troop defense), lodge (scouting),
-## library (experience), academy (leadership), shrine (a little experience). Full colour while available; once every hero of the selected
+## library (experience), academy (leadership), shrine (experience too). Full colour while available; once every hero of the selected
 ## army has used it, or while only remembered, it is greyed and a tick marks it spent.
 func _draw_improvement_site(improves: String, center: Vector2, cell_size: float, remembered: bool, spent: bool) -> void:
     var art := ArtAssets.site(IMPROVEMENT_SITE_KEYS.get(improves, "shrine"))
