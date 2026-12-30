@@ -1198,6 +1198,8 @@ const SEARCH_STEP := 6
 const SEARCH_STRIDE := 24
 ## Fresh troops, in leadership, that are worth a way to a city.
 const REFILL_LEAST := 12
+## A marching army goes back for recruits that add at least one part in so many to it.
+const DEPOT_SHARE := 3
 ## Up to this level a chest teaches the champion instead of paying the kingdom.
 const TRAINING_LEVEL := 8
 
@@ -1288,7 +1290,7 @@ static func _may_walk(game: GameState, plan: GameState.MovementPlan, tile: Vecto
         and not route.encounters.any(func(foe: Vector2i) -> bool: return game.observed_estimate(game.player, foe) != "Favorable")
 
 ## To the nearest rival city it has seen, or on into the unknown toward the far corners to find one. Before a city that
-## is too strong the army goes home for more.
+## is too strong the army waits until its own cities have many recruits for it, then fetches them.
 static func _march(game: GameState, plan: GameState.MovementPlan, army: Dictionary, cities: Array[Dictionary],
         visited: Dictionary) -> Dictionary:
     var p := game.player
@@ -1306,12 +1308,19 @@ static func _march(game: GameState, plan: GameState.MovementPlan, army: Dictiona
         var near := _range(army.tile, a)
         var far := _range(army.tile, b)
         return near < far or (near == far and a < b))
+    if barred or not gates.is_empty():
+        # The same rule in sight of the gate and out of it, or the army would turn around every day.
+        var depot := _depot(game, army, cities)
+        if depot != NO_TARGET:
+            var order := _approach(game, plan, depot, true, visited)
+            if order.has("move"):
+                return order
     for gate in gates:
         var order := _approach(game, plan, gate, false, visited)
         if not order.is_empty():
             return {"hold": true} if order.get("hold", false) else order
     if barred:
-        return _wait_in_city(game, plan, army, cities, visited)
+        return {"hold": true}
     var sector := _expedition(game, army)
     if sector == NO_TARGET:
         return {}
@@ -1321,6 +1330,18 @@ static func _march(game: GameState, plan: GameState.MovementPlan, army: Dictiona
         ahead[tile] += _range(tile, sector) * SEARCH_STEP + (SEARCH_STRIDE if _range(tile, plan.source) < 3 else 0)
     var next := _nearest_frontier(game.map_size, plan.terrain, GameState.Heroes.highest(army.heroes, "scouting"), visited, ahead)
     return {"move": next} if next != NO_TARGET and _may_walk(game, plan, next, visited) else {}
+
+## The nearest own city with so many recruits for the army that it is worth going back for them.
+static func _depot(game: GameState, army: Dictionary, cities: Array[Dictionary]) -> Vector2i:
+    var rivals := _visible_rivals(game)
+    var best := NO_TARGET
+    for city: Dictionary in cities:
+        if city.tile == army.tile or GameState.Economy.is_occupied(city) \
+                or (best != NO_TARGET and _range(army.tile, city.tile) >= _range(army.tile, best)):
+            continue
+        if _refill_gain(game, army, city, rivals) * DEPOT_SHARE >= Movement.leadership_used(army.troops):
+            best = city.tile
+    return best
 
 ## What the army could gain around the own cities, cheapest first after its worth.
 static func _realm_goals(game: GameState, army: Dictionary, army_id: int, leads: bool, ready: bool, cities: Array[Dictionary],

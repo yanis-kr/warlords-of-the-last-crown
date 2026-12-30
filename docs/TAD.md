@@ -266,7 +266,7 @@ Normal prioritizes a reachable free artifact on day one when no opening hamlet i
 1. Armies collect the unguarded artifacts, tomes, chests, gold, fragments and improvements they know within 18 squares of an own city (24 for helpers), cheapest first, beat guards where the estimate is Favorable, and explore the land around their cities.
 2. The hero with the highest leadership limit is the champion. Tomes are left to it, it takes experience from chests up to level 8 while at least half its limit is filled, and other heroes join its army while it has room for their troops.
 3. Neutral villages near home are taken as soon as the estimate allows. Every city builds and recruits as before, and armies return for recruits.
-4. The champion marches with troops worth 60 leadership plus 2 for every day, or 90% of its limit. It goes to the nearest rival city it has seen, or explores toward the far corners to find one, and goes home for more before a city that is too strong. The others keep gathering or wait in a city.
+4. The champion marches with troops worth 60 leadership plus 2 for every day, or 90% of its limit. It goes to the nearest rival city it has seen, or explores toward the far corners to find one, and while it knows a rival city it goes back for recruits that add at least a third to it. Before a city that is too strong it waits for them. The others keep gathering or wait in a city.
 
 The plan uses the same scouting, estimates and commands as a player, and keeps no memory outside the campaign state. `tests/hard_rival_benchmark.gd` measures it.
 

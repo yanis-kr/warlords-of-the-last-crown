@@ -99,8 +99,11 @@ static func _ways(layout: Dictionary, rules: GDScript, area: Array[Vector2i], sl
     for tile in area:
         members[tile] = true
     if queue.is_empty() and grass.is_empty():  # closed in by water and mountains: begin anywhere
-        ways[area[0]] = {"steps": 1, "next": Vector2i(-1, -1)}
-        queue.append(area[0])
+        for tile in area:
+            if not kept.has(tile):
+                ways[tile] = {"steps": 1, "next": Vector2i(-1, -1)}
+                queue.append(tile)
+                break
     var index := 0
     while index < queue.size():
         var tile := queue[index]

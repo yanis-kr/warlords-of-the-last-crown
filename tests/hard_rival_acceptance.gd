@@ -156,5 +156,24 @@ static func _campaign_plan(check: Callable) -> void:
         check.call(cities >= 3, "map %d: a Hard rival holds three cities by day 18: %d" % [map_seed, cities])
         check.call(near.call() * 2 <= at_first, "map %d: most treasures near its home are gone: %d of %d left" % [map_seed, near.call(), at_first])
         check.call(strongest >= 90, "map %d: one strong army, not several small ones: %d" % [map_seed, strongest])
+        if map_seed == 105:
+            continue
+        # The fortress is too strong for it. The champion waits or fetches troops, but does not pace to and fro.
+        var trail: Array[Vector2i] = []
+        var turned := 0
+        while game.day <= 30:
+            if game.player == 1:
+                game.end_turn(1)
+                continue
+            AI.play_turn(game)
+            var armies: Dictionary = game.factions[2].armies
+            if armies.is_empty():
+                continue
+            var tile: Vector2i = armies.values().reduce(func(a: Dictionary, b: Dictionary) -> Dictionary:
+                return b if Game.Movement.leadership_used(b.troops) > Game.Movement.leadership_used(a.troops) else a).tile
+            if trail.size() > 1 and trail[-2] == tile and trail[-1] != tile:
+                turned += 1
+            trail.append(tile)
+        check.call(turned <= 2, "map %d: before a city too strong the champion does not pace: %d times back" % [map_seed, turned])
     var calm := Game.new(1, 101, Game.SEEDED_SMALL)
     check.call(not AI._presses(calm), "Normal does not follow the plan")
