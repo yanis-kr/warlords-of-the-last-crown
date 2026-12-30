@@ -1245,6 +1245,9 @@ func _ready() -> void:
     Music.follow(battle_report)
     neutral_confirmation.visibility_changed.connect(_defer_web_semantics_sync)
     board_and_controls.visibility_changed.connect(_note_treasury, CONNECT_DEFERRED)
+    # What heroes gained while a window covered the map, such as a new City Hall overnight or a captured one (#933).
+    board_and_controls.visibility_changed.connect(_show_gold_found, CONNECT_DEFERRED)
+    reward_panel.visibility_changed.connect(_show_gold_found, CONNECT_DEFERRED)
     campaign_introduction.visibility_changed.connect(_defer_web_semantics_sync)
     layout.move_child(guided_bar, -1)  # the lesson card stays below every screen
     add_child(confirm_dialog)  # above everything else
@@ -1531,11 +1534,12 @@ func _after_movement(hint: String, original_army_id := 0) -> void:
 ## Tome and a place that improves heroes, for everyone in the army (#892).
 ## While a window covers the map the news waits; closing the window brings it.
 func _show_gold_found() -> void:
-    if not board_and_controls.visible or reward_panel.visible:
+    if not is_inside_tree() or state == null or not board_and_controls.visible or reward_panel.visible or handoff.visible or state.is_computer_turn():
         return
     var gold: int = state.take_gold_found(state.player)
     if gold > 0:
         _show_gain(ArtAssets.site("gold_pile"), tr("+%d gold") % gold, [tr("Treasury %d") % state.factions[state.player].gold])
+    var cards := []
     for gain: Dictionary in state.take_site_gains(state.player):
         # A new City Hall also teaches heroes of armies that are not selected (#933).
         var heroes := []
@@ -1548,7 +1552,15 @@ func _show_gold_found() -> void:
         lines.append_array(heroes.map(_level_up_line))
         var picture: Texture2D = CityUi.building_art("City Hall", "") if gain.picture == "city_hall" \
             else ArtAssets.site(TerrainBoard.IMPROVEMENT_SITE_KEYS.get(gain.picture, ""))
-        _show_gain(picture, tr(gain.name), lines)
+        cards.append([picture, tr(gain.name), lines])
+    if cards.size() == 1:
+        _show_gain(cards[0][0], cards[0][1], cards[0][2])
+    elif not cards.is_empty():  # one card replaces another, so places that gave something at the same time share one
+        var all := []
+        for card: Array in cards:
+            all.append("%s · %s" % [card[1], card[2][0]])
+            all.append_array(card[2].slice(1))
+        _show_gain(cards[0][0], tr("Experience gained"), all)
 
 # Standing on a chest or a relic asks the player straight away; "Later" keeps the
 # site for the Visit action in the drawer.
@@ -3583,6 +3595,7 @@ func _offer_level_up() -> void:
         if army_id == 0:
             break
         if _map_is_free() and not crown_question_waiting:  # a campaign that can be won now is asked about first
+            _show_gold_found()  # the question repeats what the hero just gained
             var chosen: Dictionary = state.selected_army(state.player)
             level_return_army = state.army_id_at(state.player, chosen.tile) if not chosen.is_empty() else 0
             level_return_selected = board.selected
