@@ -3159,6 +3159,19 @@ func lane(actor: int, side: Variant, viewer_id := 0) -> Dictionary:
         "capacity": HeroLanes.capacity(place.hero), "used": Movement.leadership_used(troops),
         "power": Battle.army_power({"troops": troops, "heroes": [place.hero]}).total, "movement": left}
 
+## How many of a lane's troops may go to the other side. Over water the last flyer cannot leave its army.
+func can_leave(actor: int, from: Variant, to: Variant, troop: String) -> int:
+    var source := lane(actor, from)
+    var held: int = source.get("troops", {}).get(troop, 0)
+    if held == 0 or source.army == 0 or source.army == lane(actor, to).get("army", 0):
+        return held
+    var army: Dictionary = factions[actor].armies[source.army]
+    var rest: Dictionary = army.troops.duplicate()
+    rest[troop] -= held
+    if rest[troop] == 0:
+        rest.erase(troop)
+    return held if _can_stop_at(army.tile, rest, army.heroes) else held - 1
+
 ## The heroes on a square, army by army in the order the armies were raised.
 func heroes_at(actor: int, tile: Vector2i) -> Array[int]:
     var ids: Array[int] = []

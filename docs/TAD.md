@@ -1918,7 +1918,7 @@ Compare available army capacities:
 | Starting Ranger | 50 |
 | Starting Warlord | 60 |
 | Starting Warden | 60 |
-| Fully developed city garrison | 80 |
+| Fully developed city garrison | 80, or 90 in a starting capital |
 | Combined Warlord, Warden and Ranger | 170 |
 
 An empty fully developed city garrison can accommodate one complete military production cycle.

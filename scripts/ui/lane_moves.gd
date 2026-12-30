@@ -212,7 +212,12 @@ func most(from: Variant, to: Variant, troop: String) -> Dictionary:
     var target: Dictionary = state.lane(state.player, to)
     @warning_ignore("integer_division")
     var fits := mini(held, maxi(0, target.capacity - target.used) / maxi(1, HeroLanes.weight(troop)))
-    var result := {"held": held, "max": fits, "reason": "capacity" if fits < held else "", "short": 0}
+    var leaving: int = state.can_leave(state.player, from, to, troop)
+    var result := {"held": held, "leaving": leaving, "max": fits, "reason": "capacity" if fits < held else "", "short": 0}
+    if held > 0 and leaving == 0:
+        result.max = 0
+        result.reason = "terrain"
+        return result
     if fits < held:
         result.short = maxi(0, HeroLanes.weight(troop) - (target.capacity - target.used))
     for count: int in [fits, fits - 1]:
@@ -310,7 +315,11 @@ func _commit(preview: Dictionary, done: String) -> void:
 func _for_all(troop: String, limit: Dictionary) -> String:
     if limit.held < 2:
         return ""
-    var together: int = limit.short + (limit.held - 1) * HeroLanes.weight(troop)
+    if limit.leaving < 2:
+        return tr(" for one")
+    var together: int = limit.short + (limit.leaving - 1) * HeroLanes.weight(troop)
+    if limit.leaving < limit.held:
+        return tr(" for one, %d for %d") % [together, limit.leaving]
     return tr(" for one, %d for both") % together if limit.held == 2 else tr(" for one, %d for all %d") % [together, limit.held]
 
 func _why(refusal: Dictionary, detail := "") -> String:
