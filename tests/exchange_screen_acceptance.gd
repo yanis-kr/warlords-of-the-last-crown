@@ -217,8 +217,14 @@ static func _limits(check: Callable, tree: SceneTree, instance: Node, game, army
     check.call(other.troops.spearmen == fits + 1 and army.troops.spearmen == 3, "and as many go")
     var before: Dictionary = game.snapshot()
     await Items._drag(tree, _source(mine, "troop", "spearmen"), hers.lane.figure, 0.0)
-    check.call(game.snapshot() == before and panel.open_question() == null and panel.message.text == "Mira needs 1 more leadership for one of them. Nothing moved.",
+    check.call(game.snapshot() == before and panel.open_question() == null and panel.message.text == "Mira needs 1 more leadership for one, 3 for all 3. Nothing moved.",
         "a full hero takes none and the line says why: %s" % panel.message.text)
+    for some: Array in [[2, "Mira needs 1 more leadership for one, 2 for both. Nothing moved."], [1, "Mira needs 1 more leadership. Nothing moved."]]:
+        _fill(army, {"spearmen": some[0]})
+        panel.refresh()
+        await _settle(tree)
+        await Items._drag(tree, _source(mine, "troop", "spearmen"), hers.lane.figure, 0.0)
+        check.call(army.troops.spearmen == some[0] and panel.message.text == some[1], "%d left behind: %s" % [some[0], panel.message.text])
     # Tired troops cost the rested hero moves: the player is asked first.
     _fill(army, {"spearmen": 4})
     _fill(other, {"giant_eagles": 1})

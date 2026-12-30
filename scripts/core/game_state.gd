@@ -935,8 +935,9 @@ func reset(first_player: int, next_scenario := "", seats: Array = []) -> bool:
                 city.garrison[troop] = city.garrison.get(troop, 0) + extra[troop]
             city.garrison_origins = TroopRoster.from_counts(city.garrison, city.civilization)
         for city: Dictionary in settlements():
-            city.capacity_bonus = Movement.leadership_used(extra)
-            city.garrison_capacity += city.capacity_bonus
+            var allowance := Movement.leadership_used(extra)
+            city.capacity_bonus = city.get("capacity_bonus", 0) + allowance
+            city.garrison_capacity += allowance
     burial_tile = layout.burial_tile
     _scenario_relics = _scenario.crown_relics()
     _first_player = first_player if factions.has(first_player) else 1

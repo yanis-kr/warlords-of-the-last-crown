@@ -125,7 +125,7 @@ static func _part_of_a_stack(check: Callable, tree: SceneTree, css: Vector2) -> 
         await Menu._frames(tree)
         var text: String = panel.message.text if free == 0 else panel.moves.words.text
         check.call(limit.max == free and (panel.open_question() != null) == (free > 0)
-            and text.contains("more leadership for one of them" if free == 0 else "Only %d of 12 can go to Mira." % free),
+            and text.contains("more leadership for one, %d for all 12" % (each * 12) if free == 0 else "Only %d of 12 can go to Mira." % free),
             "%s: %d of 12 can go, and the screen says so: %s" % [css, free, text])
         panel.moves.question.hide()
         var lines: float = panel.message.get_line_count() * panel.message.get_line_height()

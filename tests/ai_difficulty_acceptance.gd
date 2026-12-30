@@ -184,7 +184,7 @@ static func _verify_capital_reserve(check: Callable) -> void:
 static func _verify_frontier(check: Callable) -> void:
     var game := GameState.new(1, 42)
     game.computer_faction = 2
-    check.call(game.reset(1, GameState.SEEDED_SMALL) and game.factions[1].capital.garrison_capacity == 46,
+    check.call(game.reset(1, GameState.SEEDED_SMALL) and game.factions[1].capital.garrison_capacity == 56,
         "the two-seat seeded setup applies Normal defenses")
     var hard := _configured_game(42, Difficulty.HARD)
     var home: Vector2i = hard.factions[1].capital.tile
@@ -225,8 +225,8 @@ static func _verify_resources(check: Callable) -> void:
         var capacity: int = [20, 36, 56][game.ai_difficulty(2)]
         var city: Dictionary = game.hamlets.values().front()
         check.call(city.garrison_capacity == capacity and GameState.Movement.leadership_used(city.garrison) == capacity
-            and game.factions[1].capital.garrison_capacity == capacity + 10
-            and game.factions[2].capital.garrison_capacity == capacity + 10,
+            and game.factions[1].capital.garrison_capacity == capacity + 20
+            and game.factions[2].capital.garrison_capacity == capacity + 20,
             "frontier and capital capacities match the shared difficulty %d" % capacity)
         var copy := GameState.new()
         check.call(copy.restore_snapshot(game.snapshot()) and copy.hamlets[city.tile].garrison == city.garrison,
@@ -234,7 +234,7 @@ static func _verify_resources(check: Callable) -> void:
         var capital: Dictionary = copy.factions[1].capital
         capital.pending_construction = {"building": "City Walls", "completes_day": 3}
         GameState.Construction.complete_due(capital, 3)
-        check.call(capital.garrison_capacity == capacity + 30, "walls preserve the saved frontier allowance")
+        check.call(capital.garrison_capacity == capacity + 40, "walls preserve the saved frontier allowance and the room of a starting capital")
         game.end_turn(1)
     check.call(easy.daily_income(2) == 200 and normal.daily_income(2) == 200 and hard.daily_income(2) == 256,
         "Hard adds floor(75 × 75%) to the capital revenue and leaves the faction stipend unchanged")

@@ -256,7 +256,7 @@ func _drop(to: Variant, key: String) -> void:
     var limit := most(from, to, troop)
     if limit.max == 0:
         clear()
-        say(_why({"reason": limit.reason, "side": to, "shortfall": limit.short}, tr(" for one of them")), true)
+        say(_why({"reason": limit.reason, "side": to, "shortfall": limit.short}, _for_all(troop, limit)), true)
     elif (divide and held > 1) or limit.max < held:
         _ask_amount(from, to, troop, limit, maxi(1, mini(limit.max, held >> 1)) if divide else limit.max)
     else:
@@ -305,6 +305,13 @@ func _commit(preview: Dictionary, done: String) -> void:
     else:
         changed.emit()
         say(_why(result), true)
+
+# What the rest of a chosen stack would need, after the shortfall of one troop. A single troop needs no more words.
+func _for_all(troop: String, limit: Dictionary) -> String:
+    if limit.held < 2:
+        return ""
+    var together: int = limit.short + (limit.held - 1) * HeroLanes.weight(troop)
+    return tr(" for one, %d for both") % together if limit.held == 2 else tr(" for one, %d for all %d") % [together, limit.held]
 
 func _why(refusal: Dictionary, detail := "") -> String:
     match refusal.get("reason", ""):
