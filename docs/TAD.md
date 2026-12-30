@@ -175,7 +175,7 @@ Do not introduce:
 | Ultimate artifacts | 3 | 3 | 5 | 7 |
 | Lesser artifacts | 6 | 12 | 20 | 28 |
 | Buried ultimate artifacts | 1 | 1 | 1 | 1 |
-| Treasure map fragments | 4 | 4 | 4 | 4 |
+| Obelisks | 4 | 4 | 4 | 4 |
 | Maximum heroes per faction | 3 | 4 | 6 | 8 |
 | Maximum heroes per army | 3 | 3 | 3 | 3 |
 | Target duration | 15–30 min | 45–90 min | 2–3 hours | 3–4 hours |
@@ -259,11 +259,11 @@ On maps larger than Extra Small, expedition forces scout unexplored sectors oppo
 
 On maps with neutral hamlets (#806), use the highest configured AI difficulty for all settlements at creation. Easy and human-only games retain the baseline. Normal adds 8 Spearmen and 4 Archers per neutral hamlet and 16 capacity to every settlement. Hard adds 20 Spearmen and 8 Archers and 36 capacity respectively. Apply capacity after the ordinary building calculation in §15.1, including after capture. Existing campaigns retain their original defenses and capacities.
 
-Normal prioritizes a reachable free artifact on day one when no opening hamlet is in sight and gives nearby neutral settlements priority over fragments for three days. Outside Extra Small, Normal and Hard equip fresh armies immediately, route depleted armies toward a recruiting gate after urgent orders and may wait at a recruiting gate below 16 troop leadership when no rival is within three tiles. A lone hero can also hold the recruiting gate under threat. Hard can spend the first day mobilizing Archers, prioritizes Stables then City Walls at an unattended capital (#809) and protects 24 leadership there after day one. It defers discretionary hires at that gate until 16 more leadership is available or a threat appears. On Extra Small a computer player gives up that opening only for a goal its hero sees; what only the walls of its city see (section 7) can wait a day (#922).
+Normal prioritizes a reachable free artifact on day one when no opening hamlet is in sight and gives nearby neutral settlements priority over obelisks for three days. Outside Extra Small, Normal and Hard equip fresh armies immediately, route depleted armies toward a recruiting gate after urgent orders and may wait at a recruiting gate below 16 troop leadership when no rival is within three tiles. A lone hero can also hold the recruiting gate under threat. Hard can spend the first day mobilizing Archers, prioritizes Stables then City Walls at an unattended capital (#809) and protects 24 leadership there after day one. It defers discretionary hires at that gate until 16 more leadership is available or a threat appears. On Extra Small a computer player gives up that opening only for a goal its hero sees; what only the walls of its city see (section 7) can wait a day (#922).
 
 **Hard campaign plan (owner, 2026-12-29, #908).** On every map but Extra Small a Hard rival gathers strength before it marches. Threats and clear chances come first; then:
 
-1. Armies collect the unguarded artifacts, tomes, chests, gold, fragments and improvements they know within 18 squares of an own city (24 for helpers), cheapest first, beat guards where the estimate is Favorable, and explore the land around their cities.
+1. Armies collect the unguarded artifacts, tomes, chests, gold, obelisks and improvements they know within 18 squares of an own city (24 for helpers), cheapest first, beat guards where the estimate is Favorable, and explore the land around their cities.
 2. The hero with the highest leadership limit is the champion. Tomes are left to it, it takes experience from chests up to level 8 while at least half its limit is filled, and other heroes join its army while it has room for their troops.
 3. Neutral villages near home are taken as soon as the estimate allows. Every city builds and recruits as before, and armies return for recruits.
 4. The champion marches with troops worth 60 leadership plus 2 for every day, or 90% of its limit. It goes to the nearest rival city it has seen, or explores toward the far corners to find one, and while it knows a rival city it goes back for recruits that add at least a third to it (a quarter once it is out of sight of the gate, so that it doesn't turn around on the road). Before a city that is too strong it waits for them. The others keep gathering or wait in a city.
@@ -281,7 +281,7 @@ The following guarded-object counts are provisional playtest targets, not mandat
 | Object | Extra Small count | Proposed guarded |
 |---|---:|---:|
 | Chests | 10 | 5 |
-| Obelisks / fragment discovery sites | 4 | 2 |
+| Obelisks | 4 | 2 |
 | Lesser artifacts | 6 | 3 |
 | Visible Crown Relics | 2 | 2 |
 | Buried Crown Relic | 1 | 0 directly |
@@ -2076,13 +2076,13 @@ Each map contains exactly one buried ultimate artifact.
 
 The artifact is buried at the Ancient Forge, on an accessible terrain tile without a visible forge marker before successful excavation.
 
-Four discovery locations, represented as obelisks or equivalent ancient monuments, reveal treasure map fragments. A location may be guarded under section 24.4; no fragment or discovery XP is granted until the interaction is legal. The hidden Ancient Forge itself has no visible marker before excavation.
+Four or more **obelisks** stand on every map; each one a kingdom visits shows part of the way. An obelisk may be guarded under section 24.4; the visit and its XP count only once the interaction is legal. The player never reads the word "fragment" (1.0.0, #929); only save keys and code use it. A visited obelisk is gray with a green tick, in sight and under fog of war; an unvisited one is in full color in sight and plain gray under fog. Each kingdom sees only its own visits. The hidden Ancient Forge itself has no visible marker before excavation.
 
 Knowledge is shared across the faction and survives hero death.
 
-Collecting all fragments reveals the exact excavation location.
+Visiting all obelisks reveals the exact excavation location.
 
-A hero may attempt excavation without all fragments.
+A hero may attempt excavation without having visited all obelisks.
 
 Excavation:
 
@@ -2149,7 +2149,7 @@ Death and resurrection do not reset eligibility.
 
 | Achievement | XP |
 |---|---:|
-| First discovery of a treasure map fragment by faction | 100 |
+| First visit to each obelisk by a faction | 100 |
 | First recovery of a particular ultimate artifact by faction | 300 |
 | First capture of a particular settlement by faction | 200 |
 | Each later capture by the same faction, even undefended (#827) | 25 |
@@ -2447,7 +2447,7 @@ Automatically record meaningful hero events:
 - Settlements captured.
 - Dragons defeated.
 - Artifacts discovered.
-- Treasure map fragments discovered.
+- Obelisks visited.
 - Class milestones.
 - Death.
 - Resurrection.

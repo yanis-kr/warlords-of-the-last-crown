@@ -761,7 +761,7 @@ func _refresh() -> void:
     ]
     var burial: Vector2i = state.revealed_burial_tile(state.player)
     var progress: Dictionary = state.victory_progress(state.player)
-    heading.text += " · Crown Relics %d / %d · Map fragments: %d / %d" % [
+    heading.text += " · Crown Relics %d / %d · Obelisks: %d / %d" % [
         progress.relics, progress.total_relics, state.fragment_count(state.player), state.fragment_total(),
     ]
     title.text = state.faction_label(state.player)
@@ -1054,7 +1054,8 @@ func _hero_progress(hero: Dictionary) -> String:
 func _hero_history_lines(hero: Dictionary) -> PackedStringArray:
     var lines := PackedStringArray()
     for entry: Dictionary in hero.get("history", []):
-        var label: String = entry.event
+        # Saves from before 1.0.0 (#929) keep the old words in the hero's history.
+        var label: String = "Obelisk visited" if entry.event == "Map fragment discovered" else entry.event
         if entry.has("day"):
             label = "Day %d · %s" % [entry.day, label]
         if entry.has("detail"):

@@ -57,6 +57,7 @@ var known_tower_sites: Dictionary = {}
 var selected := false
 var tutorial_target := NO_FOCUS
 var focus_tile := NO_FOCUS
+var used_ticks := 0  # places drawn as used in the last frame
 var reachable: Dictionary
 var preview: Dictionary
 # Authoritative combat preview (GameState.preview_combat_route): route up to the battle tile, drawn with crossed swords.
@@ -364,6 +365,10 @@ func _square_text(tile: Vector2i) -> String:
             lines.append("%s - %s" % [site.name, site.improvement.description])
             if _improvement_spent(tile):
                 lines.append("Already used by selected heroes")
+        elif marker.kind == Landmark.FRAGMENT:
+            lines.append("Obelisk")
+            if state.has_fragment(viewer, tile):
+                lines.append("Already visited by your kingdom")
         elif sight == Visibility.VISIBLE:
             lines.append(site.get("name", "Site"))
         else:
@@ -666,6 +671,7 @@ func _known_road_connections(tile: Vector2i) -> Array[Vector2i]:
     return connections
 
 func _draw_locations(origin: Vector2, cell_size: float) -> void:
+    used_ticks = 0
     var landmarks: Dictionary = state.scouted_landmarks(state.player)
     for tile: Vector2i in landmarks:
         var visibility: int = state.tile_visibility(state.player, tile)
@@ -677,8 +683,10 @@ func _draw_locations(origin: Vector2, cell_size: float) -> void:
         var guarded: bool = marker.guarded
         match marker.kind:
             Landmark.FRAGMENT:
-                _draw_site("fragment_obelisk", center, cell_size * 0.80,
-                    dimmed or state.has_fragment(state.player, tile))
+                var visited: bool = state.has_fragment(state.player, tile)
+                _draw_site("fragment_obelisk", center, cell_size * 0.80, dimmed or visited)
+                if visited:
+                    _draw_used_tick(center, cell_size)
             Landmark.CHEST:
                 _draw_site("treasure_chest", center, cell_size * 0.80, dimmed)
             Landmark.GOLD:
@@ -731,8 +739,8 @@ func _draw_site_guard(marker: Dictionary, center: Vector2, cell_size: float, dim
         Color("828a92") if dimmed else Color.WHITE)
 
 ## One recognisable building per kind of improvement (#470): fountain (troop defense), lodge (scouting),
-## library (experience), academy (leadership), shrine (experience too). Full colour while available; once every hero of the selected
-## army has used it, or while only remembered, it is greyed and a tick marks it spent.
+## library (experience), academy (leadership), shrine (experience too). Full colour while available, grey once every hero of the
+## selected army has used it or while only remembered. The tick marks it spent, also under fog (#929).
 func _draw_improvement_site(improves: String, center: Vector2, cell_size: float, remembered: bool, spent: bool) -> void:
     var art := ArtAssets.site(IMPROVEMENT_SITE_KEYS.get(improves, "shrine"))
     var extent := Vector2.ONE * cell_size * 0.96
@@ -740,13 +748,18 @@ func _draw_improvement_site(improves: String, center: Vector2, cell_size: float,
     if remembered or spent:
         tint = Color("7f858c")
     draw_texture_rect(art, Rect2(center - extent / 2.0, extent), false, tint)
-    if spent and not remembered:
-        var tick := center + Vector2(0.28, -0.28) * cell_size
-        draw_circle(tick, cell_size * 0.16, Color("25313b"), true, -1, true)
-        draw_circle(tick, cell_size * 0.13, Color("5fbf6e"), true, -1, true)
-        var r := cell_size * 0.07
-        draw_polyline(PackedVector2Array([tick + Vector2(-r, 0.0), tick + Vector2(-r * 0.2, r * 0.8), tick + Vector2(r, -r * 0.7)]),
-            Color.WHITE, maxf(1.5, cell_size * 0.035), true)
+    if spent:
+        _draw_used_tick(center, cell_size)
+
+## A place with nothing left to give: an obelisk the kingdom has read, or an improvement the selected heroes have used.
+func _draw_used_tick(center: Vector2, cell_size: float) -> void:
+    used_ticks += 1
+    var tick := center + Vector2(0.28, -0.28) * cell_size
+    draw_circle(tick, cell_size * 0.16, Color("25313b"), true, -1, true)
+    draw_circle(tick, cell_size * 0.13, Color("5fbf6e"), true, -1, true)
+    var r := cell_size * 0.07
+    draw_polyline(PackedVector2Array([tick + Vector2(-r, 0.0), tick + Vector2(-r * 0.2, r * 0.8), tick + Vector2(r, -r * 0.7)]),
+        Color.WHITE, maxf(1.5, cell_size * 0.035), true)
 
 func _improvement_spent(tile: Vector2i) -> bool:
     var army: Dictionary = state.selected_army(state.player)

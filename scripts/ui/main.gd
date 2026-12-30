@@ -6324,7 +6324,7 @@ func _movement_result(blocked := false, moved := true) -> String:
             if tutorial != null:  # the short tutorial has no buttons for places
                 return "Burial site revealed at %d, %d." % [found.x + 1, found.y + 1]
             return tr("All obelisks visited · Tap Burial Site")
-        return "Map fragments: %d / %d" % [
+        return tr("Obelisks: %d / %d") % [
             state.fragment_count(state.player), state.fragment_total(),
         ]
     if state.locations.has(army.tile):
