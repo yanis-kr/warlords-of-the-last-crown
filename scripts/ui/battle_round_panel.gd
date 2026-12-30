@@ -216,12 +216,17 @@ static func source_lines(report: Dictionary, number: int, side: int, own_side: b
         for entry: Array in [["_attack", "Attack"], ["_defense", "Defense"]] if own_side else []:
             var commander: Dictionary = details.get(own + entry[0], {}).get("commander", {})
             if commander.is_empty():
-                lines.append(translated(entry[1] + ": no troop bonus"))
+                if not details.get(own + entry[0], {}).has("wall_bonus"):
+                    lines.append(translated(entry[1] + ": no troop bonus"))
                 continue
             var leader: String = hero_names.get(commander.get("hero_id"), "")
             lines.append("%s: %s%s" % [translated(entry[1]), leader + ", " if not leader.is_empty() else "", ", ".join(bonus_parts(commander))])
         var walls := int(details.get(own + "_defense", {}).get("wall_defense", 0))
-        if walls > 0:
+        # Reports from before #926 hold no percentages for the walls.
+        if details.get(own + "_defense", {}).has("wall_bonus"):
+            lines.append(translated("City Walls: %s attack and %s defense for troops, +%d defense for everyone") % [
+                percent(details.get(own + "_attack", {}).get("wall_bonus", 0.0)), percent(details[own + "_defense"].wall_bonus), walls])
+        elif walls > 0:
             lines.append(translated("Fortification: +%d defense for everyone") % walls)
         var stats: Variant = details.get(own + "_attack", {}).get("troop_stats")
         if stats == null:

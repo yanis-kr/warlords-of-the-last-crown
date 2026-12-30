@@ -3,6 +3,7 @@ extends RefCounted
 ## The Tip of the day (issue #889): one short piece of advice in the report that opens each day. The day and the map
 ## alone decide which one, so a resumed day shows the same tip and saves hold nothing about it. Numbers are the engine's.
 
+const Battle = preload("res://scripts/core/battle.gd")
 const Construction = preload("res://scripts/core/construction.gd")
 const Economy = preload("res://scripts/core/economy.gd")
 const Game = preload("res://scripts/core/game_state.gd")
@@ -70,7 +71,8 @@ static func general(scenario_id: String) -> Array[String]:
         _tr("A captured city earns nothing and trains no one on the first day after. Leave some troops to hold it."),
         _tr("Special places improve each hero once. Bring your other heroes there too."),
         _tr("Cavalry moves %d points a day, twice as far as Spearmen. An army of Cavalry alone is good for quick strikes.") % Movement.TROOPS.cavalry.points,
-        _tr("City Walls make every defender harder to hurt and give the garrison more room."),
+        _tr("City Walls give the troops inside +%d%% attack and +%d%% defense, and the garrison more room.")
+            % [roundi(Battle.CITY_WALLS.attack_bonus * 100), roundi(Battle.CITY_WALLS.defense_bonus * 100)],
         _tr("More leadership means more troops. If your hero has no room left, choose it when a level up offers it."),
         _tr("An army on a watchtower sees farther. Leave troops there to keep watch and report enemies on the road."),
         _tr("Up to %d heroes can share an army. Each leads their own troops, but only the best bonus of each kind counts.") % Game.ARMY_HERO_LIMIT,

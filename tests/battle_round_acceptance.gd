@@ -52,7 +52,10 @@ static func run(check: Callable, tree: SceneTree) -> void:
     var sources := "\n".join(RoundPanel.source_lines(report, 1, 0, true))
     check.call(sources.contains("Attack: Isolde, class +10%, level-ups +5%") and sources.contains("Defense: Rowan, class +10%"),
         "battle rounds: the sources name the hero who leads each bonus")
-    check.call("\n".join(RoundPanel.source_lines(report, 1, 1, false)).contains("Fortification: +5"), "battle rounds: the sources name the fortification bonus")
+    check.call("\n".join(RoundPanel.source_lines(report, 1, 1, false)).contains("City Walls: +30% attack and +30% defense for troops, +5 defense"),
+        "battle rounds: the sources name what the City Walls give")
+    var tower := Battle.resolve(report.initial[0].merged({"heroes": []}, true), report.initial[1].merged({"heroes": []}, true), 5, 5, false, true)
+    check.call("\n".join(RoundPanel.source_lines(tower, 1, 1, false)).contains("Fortification: +5"), "battle rounds: the sources name the fortification bonus")
     var foreign := ""
     for number in range(1, total + 1):
         foreign += "\n".join(RoundPanel.source_lines(report, number, 0, false)) + "\n".join(RoundPanel.source_lines(report, number, 1, false))

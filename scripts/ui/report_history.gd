@@ -203,6 +203,9 @@ static func describe_rounds(payload: Dictionary) -> String:
                         and defense.has("troop_bonus") and defense.has("wall_defense"):
                     lines.append("%s modifiers · troop attack %s · troop defense %s · fortification %s · hero attack %.1f" % [
                         side.capitalize(), RoundPanel.percent(attack.troop_bonus), RoundPanel.percent(defense.troop_bonus), str(defense.wall_defense), attack.hero_attack])
+                    if defense.has("wall_bonus"):
+                        lines.append("of these, City Walls · troop attack %s · troop defense %s" % [
+                            RoundPanel.percent(attack.get("wall_bonus", 0.0)), RoundPanel.percent(defense.wall_bonus)])
                 else:
                     lines.append("%s modifiers unavailable" % side.capitalize())
     return "\n".join(lines)
