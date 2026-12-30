@@ -592,6 +592,8 @@ Flying creatures provide strategic mobility rather than superior attack per gold
 
 In new campaigns (#835), three Dragons guard a Lair, sixteen Giant Eagles guard each Nest or Roost, and 24 Spearmen, 12 Archers and 6 Cavalry defend each Mercenary Camp or Forest Encampment. These guards are separate from recruitment stock. Existing saves keep their defenders and troops. A field Dragon uses 70 leadership, so a lone starting hero must grow or find help. The tutorial provides the leadership needed for its scripted exercises.
 
+**Lair guardians (0.18.0, #883).** Dragons that guard a Lair are weaker than Dragons in an army: attack 100, defense 20 and 250 health, instead of 145, 30 and 320. Army Power and battle forecasts use the same values. This applies to the guardians only, in existing campaigns too; a recruited Dragon has the full values.
+
 - Rare and expensive.
 - High individual durability.
 - Powerful attack.
