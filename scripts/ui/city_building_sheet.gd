@@ -17,7 +17,7 @@ const PURPOSES := {
     "Stables": "Trains fast cavalry.", "Aerie": "Trains flying troops.",
     "Siege Workshop": "Builds heavy shooters for sieges.", "Tavern": "Hires heroes and houses more defenders.",
     "Market": "Earns more gold every day.", "Town Hall": "Earns more gold and houses more defenders.",
-    "City Hall": "Replaces the Town Hall with a greater one.", "City Walls": "Strengthens the city's defence.",
+    "City Hall": "Replaces the Town Hall with a greater one.", "City Walls": "Strengthens the city's defense.",
 }
 ## A second tap of a double tap must not land on Build.
 const GUARD_MS := 350
