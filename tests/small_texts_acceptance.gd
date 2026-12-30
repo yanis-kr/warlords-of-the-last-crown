@@ -25,7 +25,7 @@ static func _banners(check: Callable, tree: SceneTree, main, css: Vector2) -> vo
         await Menu._frames(tree)
         var heights: Array[float] = []
         for color: String in ["Blue", "Orange"]:
-            var name: Label = main.start_menu.find_child("Kingdom" + color, true, false).find_child("Name", true, false)
+            var name: Label = main.start_menu.find_child("Kingdom" + color, true, false).find_child("Color", true, false)
             var points := name.get_theme_font_size("font_size") * UiStyle.canvas_scale(name)
             check.call(name.get_line_count() == 1 and points >= 13.9, "%s Kingdom takes one line at %s (%.1f points)" % [color, css, points])
             heights.append(name.get_parent().get_child(0).size.y)

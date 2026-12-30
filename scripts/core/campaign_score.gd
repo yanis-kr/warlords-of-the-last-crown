@@ -27,13 +27,18 @@ static func facts(state: GameState) -> Dictionary:
     if humans != [state.winner] or state.ai_difficulties.is_empty():
         return {}
     var stats: Dictionary = state.campaign_stats(state.winner)
-    var found := {"scenario_id": state.scenario_id, "difficulty": int(state.ai_difficulties.values().max()), "day": state.day,
+    var found := {"scenario_id": state.scenario_id, "difficulty": average(state.ai_difficulties.values()), "day": state.day,
         "tracked": bool(stats.tracked), "outcome": int(state.campaign_outcome), "rivals": state.factions.size() - 1,
         "color": str(state.factions[state.winner].get("color", "")), "campaign_id": state.campaign_id,
         "match_seed": state.match_seed, "first_seat": state._first_player, "seat": state.winner}
     for key: String in GameState._empty_stats():
         found[key] = int(stats.get(key, 0))
     return found
+
+## Rivals of different strength count as their average, rounded down: one Hard rival among Easy ones adds nothing (#920).
+static func average(levels: Array) -> int:
+    @warning_ignore("integer_division")
+    return levels.reduce(func(sum: int, level: int) -> int: return sum + level, 0) / levels.size()
 
 ## {"score": total, "map", "speed", "defeats", "rivals": the four parts, which add up to it}
 static func calculate(found: Dictionary) -> Dictionary:

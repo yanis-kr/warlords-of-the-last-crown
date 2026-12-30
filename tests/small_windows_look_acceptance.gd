@@ -27,7 +27,7 @@ static func _walk(check: Callable, tree: SceneTree, window: Vector2i, shot: Call
     army.troops = {"cavalry": 6, "archers": 14}
     var see := func(name: String, part: Node) -> void: await _see(check, tree, main, name, part, window, shot)
 
-    main.confirm_dialog.ask("Start a New Campaign?", "Your progress since the last save on Day 188 will be lost.", "Start New Campaign", "Keep Playing", Callable())
+    main.confirm_dialog.ask("Load this save?", "Your current progress (day 188, Orange Kingdom) will be lost.", "Yes", "No", Callable())
     await see.call("confirm", main.confirm_dialog)
     main.confirm_dialog.cancel()
     var slots: Array[Dictionary] = []

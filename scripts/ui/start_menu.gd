@@ -26,14 +26,12 @@ const HallOfFame = preload("res://scripts/core/hall_of_fame.gd")
 const ScoreText = preload("res://scripts/ui/score_text.gd")
 const DailyTips = preload("res://scripts/ui/daily_tips.gd")
 const DailyRumors = preload("res://scripts/ui/daily_rumors.gd")
+const KingdomShield = preload("res://scripts/ui/kingdom_shield.gd")
+const MapPreview = preload("res://scripts/ui/map_preview.gd")
+const AiHelp = preload("res://scripts/ui/ai_help.gd")
 
 const CONTENT_WIDTH := 358.0  # CSS px; a phone's width less its margins
-const DIFFICULTY_NOTES: Array[String] = [
-    "Rivals explore and seldom attack, but take undefended cities. They leave treasure chests alone.",
-    "Rivals attack when the odds are in their favor. On maps above Extra Small they come looking for you.",
-    "Rivals start richer, earn more and take even fights. On maps above Extra Small they set out within days.",
-]
-const HOT_SEAT_NOTE := "Two players share this device, one as Blue and one as Orange. The map is hidden between turns."
+const RIVAL_NOTES: Array[String] = ["Rivals seldom attack.", "Rivals attack when the odds favor them.", "Rivals start stronger and attack sooner."]
 const SOUND_LABELS: Array[String] = ["On", "Off"]
 const SOUND_NOTES: Array[String] = ["Short sounds for buttons, moves, battles and rewards.", "No sound effects."]
 const MUSIC_NOTES: Array[String] = ["Quiet music on the map, drums in battle.", "No music."]
@@ -63,6 +61,8 @@ var css_unit := Callable()  # canvas px per CSS px, from the scene that owns thi
 var _unit := 1.0
 var _topic := 0
 var _refit_pending := false
+var _preview: MapPreview
+var _ai_help: AiHelp
 
 func _ready() -> void:
     set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -70,6 +70,11 @@ func _ready() -> void:
     _margin = MarginContainer.new()
     _margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     add_child(_margin)
+    _preview = MapPreview.new()
+    _ai_help = AiHelp.new()
+    for window: Control in [_preview, _ai_help]:
+        add_child(window)
+        window.visibility_changed.connect(func() -> void: presentation_changed.emit())
     resized.connect(_refit)
     hide()
 
@@ -113,6 +118,8 @@ func open_hall(running := false, map := 0) -> void:
 
 func _show(next: String) -> void:
     page = next
+    _preview.hide()
+    _ai_help.hide()
     show()
     _build()
 
@@ -168,6 +175,10 @@ func _build() -> void:
         if next == null or next.disabled:
             next = _column.find_children("*", "Button", true, false).front()
         next.grab_focus(not focus_shown)
+    if _preview.visible:
+        _open_preview()  # for the new size of the window
+    if _ai_help.visible:
+        _open_ai_help()
     presentation_changed.emit()
 
 # ---- main menu ------------------------------------------------------------------------------------------------
@@ -293,65 +304,211 @@ func _build_setup() -> void:
     _section(sheet, tr("Map"))
     var narrow := UiStyle.room(self).x / _unit < 350.0
     _segments(sheet, "Map", tr("Map"), CampaignChoices.MAPS, choices.map, [], func(index: int) -> void:
-        var had_rivals := choices.computer_rivals() > 0
         choices.map = index
-        _describe_map(sheet)
-        if had_rivals != (choices.computer_rivals() > 0):  # Difficulty comes or goes
-            _build.call_deferred(), true, CampaignChoices.MAPS_SHORT, 3 if narrow else 5)
-    var about := VBoxContainer.new()
-    about.name = "AboutMap"
-    about.add_theme_constant_override("separation", 0)
+        _build.call_deferred(), true, CampaignChoices.MAPS_SHORT, 3 if narrow else 5)
+    _map_facts(sheet)
+    _section(sheet, tr("Kingdoms"))
+    _player_presets(sheet)
+    var rows := GridContainer.new()
+    rows.name = "Kingdoms"
+    rows.add_theme_constant_override("h_separation", int(_u(6)))
+    rows.add_theme_constant_override("v_separation", 0)
+    sheet.add_child(rows)
+    # Six rows need the height of a tall phone and four that of a middling one; a shorter screen has them in pairs.
+    var kingdoms := CampaignChoices.kingdoms_on(choices.map)
+    var height := UiStyle.room(self).y / _unit
+    rows.columns = 2 if not narrow and (kingdoms > 4 and height < 800.0 or kingdoms > 2 and height < 700.0) else 1
+    for seat in range(1, CampaignChoices.kingdoms_on(choices.map) + 1):
+        rows.add_child(_kingdom_row(seat, rows.columns > 1))
+    var about := HBoxContainer.new()
+    about.add_theme_constant_override("separation", int(_u(6)))
     sheet.add_child(about)
-    for line: Array in [["MapCount", RealmUi.GOLD], ["MapNote", RealmUi.QUIET]]:
-        var label := _text("", 15 if line[0] == "MapCount" else 14, true)
-        label.name = line[0]
-        label.add_theme_color_override("font_color", line[1])
-        about.add_child(label)
-    _describe_map(sheet)
-    _section(sheet, tr("Players"))
-    _segments(sheet, "Players", tr("Players"), CampaignChoices.PLAYERS, choices.players - 1, [], func(index: int) -> void:
-        choices.players = index + 1
-        _build.call_deferred(), true)
-    if choices.hot_seat():
-        var shared := _text(tr(HOT_SEAT_NOTE), 14, true)
-        shared.name = "HotSeatNote"
-        shared.add_theme_color_override("font_color", RealmUi.QUIET)
-        sheet.add_child(shared)
-    else:
-        _kingdom_cards(sheet)
-    if choices.computer_rivals() > 0:
-        _section(sheet, tr("Difficulty"))
-        _segments(sheet, "Difficulty", tr("Difficulty"), CampaignChoices.DIFFICULTIES, choices.difficulty, DIFFICULTY_NOTES,
-            func(index: int) -> void: choices.difficulty = index, true)
-    _section(sheet, tr("First turn"))
-    var openers: Array[String] = ["Player", "Computer", "Random"]
-    if choices.hot_seat():
-        openers = ["Blue", "Orange", "Random"]
-    _segments(sheet, "FirstTurn", tr("First Turn"), openers, choices.first_turn, [],
-        func(index: int) -> void: choices.first_turn = index, true)
+    var note := _text("", 14)
+    note.name = "PlayersNote"
+    note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    note.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+    about.add_child(note)
+    about.add_child(_info_button("ExplainAi", tr("What the AI levels mean"), _open_ai_help))
     if not tight:  # room between the groups, so that each choice stands on its own
         for title: Label in sheet.get_children().filter(func(child: Node) -> bool: return child.has_meta("section")).slice(1):
             var gap := Control.new()
             gap.custom_minimum_size.y = _u(6)
             sheet.add_child(gap)
             sheet.move_child(gap, title.get_index())
-    if not saved_summary.is_empty():
-        _column.add_child(_text(tr("Latest save: %s") % saved_summary, 14, true, true))
     var start := _menu_button("StartCampaign", tr("Start Campaign"), _start, true)
     start.custom_minimum_size.y = _touch(50)
     start.add_theme_font_size_override("font_size", _font(18))
+    _describe_players()
 
-func _describe_map(sheet: Control) -> void:
-    (sheet.get_node("AboutMap/MapCount") as Label).text = CampaignChoices.map_count(choices.map)
-    (sheet.get_node("AboutMap/MapNote") as Label).text = CampaignChoices.map_note(choices.map, choices.players)
+## What the chosen map has, beside the button that shows it.
+func _map_facts(sheet: Control) -> void:
+    var row := HBoxContainer.new()
+    row.name = "AboutMap"
+    row.add_theme_constant_override("separation", int(_u(6)))
+    sheet.add_child(row)
+    var lines := VBoxContainer.new()
+    lines.add_theme_constant_override("separation", 0)
+    lines.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    lines.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+    row.add_child(lines)
+    for line: Array in [["MapCount", CampaignChoices.map_count(choices.map), 15, RealmUi.GOLD],
+            ["MapNote", CampaignChoices.map_note(choices.map), 14, RealmUi.QUIET]]:
+        var label := _text(line[1], line[2])
+        label.name = line[0]
+        label.add_theme_color_override("font_color", line[3])
+        lines.add_child(label)
+    row.add_child(_info_button("PreviewMap", tr("Preview the map"), _open_preview))
 
-func _kingdom_cards(sheet: Control) -> void:
-    var kingdoms := HBoxContainer.new()
-    kingdoms.add_theme_constant_override("separation", int(_u(6)))
-    sheet.add_child(kingdoms)
-    var group := ButtonGroup.new()
-    for seat: int in [1, 2]:
-        kingdoms.add_child(_kingdom_card(seat, group))
+func _info_button(id: String, words: String, action: Callable) -> Button:
+    var button := Button.new()
+    button.name = id
+    button.icon = UiStyle.glyph("info")
+    button.expand_icon = true
+    button.add_theme_constant_override("icon_max_width", int(_u(22)))
+    button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    button.accessibility_name = words
+    button.tooltip_text = words
+    button.custom_minimum_size = Vector2.ONE * _touch(44)
+    button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+    RealmUi.style_button(button, false, _font(15))
+    _slim(button)
+    for state: String in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color", "icon_hover_pressed_color"]:
+        button.add_theme_color_override(state, RealmUi.GOLD)
+    button.pressed.connect(action)
+    return button
+
+func _open_ai_help() -> void:
+    _ai_help.open(_unit)
+
+func _open_preview() -> void:
+    _preview.open(choices, _unit)
+
+## How many people play, who are spread over the map, and one tap for the strength of every computer kingdom.
+func _player_presets(sheet: Control) -> void:
+    var rows := GridContainer.new()
+    rows.columns = 2
+    rows.add_theme_constant_override("h_separation", int(_u(8)))
+    rows.add_theme_constant_override("v_separation", 0)
+    sheet.add_child(rows)
+    _preset_title(rows, tr("Humans"))
+    var stepper := HBoxContainer.new()
+    stepper.name = "Humans"
+    stepper.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    stepper.add_theme_constant_override("separation", int(_u(6)))
+    rows.add_child(stepper)
+    for step: Array in [["FewerHumans", "–", tr("Fewer humans"), -1], ["HumanCount", "", "", 0], ["MoreHumans", "+", tr("More humans"), 1]]:
+        if step[3] == 0:
+            var count := RealmUi.label("", _font(17), RealmUi.TEXT, true)
+            count.name = step[0]
+            count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+            count.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+            stepper.add_child(count)
+            continue
+        var button := Button.new()
+        button.name = step[0]
+        button.text = step[1]
+        button.accessibility_name = step[2]
+        button.custom_minimum_size.y = _touch(44)
+        button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        RealmUi.style_button(button, false, _font(18))
+        _slim(button)
+        button.pressed.connect(func() -> void:
+            choices.share(choices.people().size() + int(step[3]))
+            _describe_players())
+        stepper.add_child(button)
+    _preset_title(rows, tr("All AI"))
+    _segments(rows, "Rivals", tr("All AI"), CampaignChoices.DIFFICULTIES, -1, [], func(index: int) -> void:
+        choices.set_rivals(index)
+        _describe_players.call_deferred(), true)
+    rows.get_child(-1).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
+func _preset_title(rows: Control, title: String) -> void:
+    var words := _text(title, 15)
+    words.autowrap_mode = TextServer.AUTOWRAP_OFF
+    words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+    rows.add_child(words)
+
+## A kingdom and who plays it. Each tap names the next player.
+func _kingdom_row(seat: int, paired: bool) -> Button:
+    var color: String = FactionSetup.COLORS.keys()[seat - 1]
+    var button := Button.new()
+    button.name = "Kingdom" + color
+    button.custom_minimum_size.y = _touch(44)
+    button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    button.set_meta("seat", seat)
+    var line := HBoxContainer.new()
+    line.name = "Line"
+    line.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 0)
+    line.offset_left = _u(8 if paired else 12)
+    line.offset_right = -_u(8 if paired else 12)
+    line.add_theme_constant_override("separation", int(_u(6 if paired else 10)))
+    line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    button.add_child(line)
+    var shield := KingdomShield.new()
+    shield.name = "Shield"
+    shield.color = FactionSetup.COLORS[color]
+    shield.line = maxf(_u(1.5), 1.5)
+    shield.custom_minimum_size = Vector2(_u(20), _u(24))
+    shield.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+    line.add_child(shield)
+    for id: String in ["Color", "Player"]:
+        var label := RealmUi.label(tr(color) if id == "Color" else "", _font(15), RealmUi.GOLD, id == "Color")
+        label.name = id
+        label.add_theme_color_override("font_shadow_color", Color.TRANSPARENT)  # it blurs dark words on gold
+        line.add_child(label)
+    line.get_node("Color").size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    if not paired:
+        var arrows := TextureRect.new()
+        arrows.name = "Arrows"
+        arrows.texture = UiStyle.glyph("change")
+        arrows.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+        arrows.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+        arrows.custom_minimum_size.x = _u(16)
+        arrows.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        line.add_child(arrows)
+    button.pressed.connect(func() -> void:
+        choices.change(seat)
+        _describe_players())
+    return button
+
+## Shows who plays what on the rows, the presets and the line below them. Someone has to play before a campaign starts.
+func _describe_players() -> void:
+    if page != "setup":
+        return
+    for button: Button in _column.find_child("Kingdoms", true, false).get_children():
+        var who: int = choices.played_by[button.get_meta("seat") - 1]
+        var human := who == CampaignChoices.HUMAN
+        RealmUi.style_button(button, human, _font(15))
+        _slim(button)
+        var ink := RealmUi.ON_GOLD if human else RealmUi.GOLD
+        var line := button.get_node("Line")
+        line.get_node("Shield").edge = ink
+        line.get_node("Color").add_theme_color_override("font_color", ink)
+        var played_by := tr(CampaignChoices.PLAYED_BY[who])
+        # Half a row has room for one word.
+        line.get_node("Player").text = played_by if human or line.has_node("Arrows") else tr(CampaignChoices.DIFFICULTIES[who])
+        line.get_node("Player").add_theme_color_override("font_color", ink if human else RealmUi.TEXT)
+        if line.has_node("Arrows"):
+            line.get_node("Arrows").modulate = ink
+        button.accessibility_name = "%s: %s" % [tr("%s Kingdom") % line.get_node("Color").text, played_by]
+    var levels := choices.rival_levels()
+    for index in CampaignChoices.DIFFICULTIES.size():
+        var preset: Button = _column.find_child("Rivals" + CampaignChoices.DIFFICULTIES[index], true, false)
+        preset.set_pressed_no_signal(not levels.is_empty() and levels.all(func(level: int) -> bool: return level == index))
+        preset.disabled = levels.is_empty()
+    var people := choices.people().size()
+    (_column.find_child("HumanCount", true, false) as Label).text = str(people)
+    (_column.find_child("FewerHumans", true, false) as Button).disabled = people <= 1
+    (_column.find_child("MoreHumans", true, false) as Button).disabled = people >= CampaignChoices.kingdoms_on(choices.map)
+    var note: Label = _column.find_child("PlayersNote", true, false)
+    var average := 0 if levels.is_empty() else ScoreText.Score.average(levels)
+    note.text = tr("Tap a kingdom until it says Human. Someone has to play.") if people == 0 \
+        else tr("%d players share this device. The map is hidden between turns. No score.") % people if people > 1 \
+        else "%s %s" % [tr(RIVAL_NOTES[average] if levels.min() == levels.max() else "Rivals of different strength."),
+            tr("Score ×%s.") % ScoreText.factor(average)]
+    note.add_theme_color_override("font_color", RealmUi.GOLD if people == 0 else RealmUi.QUIET)
+    (_column.find_child("StartCampaign", true, false) as Button).disabled = people == 0
+    presentation_changed.emit()
 
 func _start() -> void:
     choices.save(preference_path)
@@ -362,63 +519,6 @@ func _leave_setup() -> void:
         closed.emit()
     else:
         _show("main")
-
-func _kingdom_card(seat: int, group: ButtonGroup) -> Button:
-    var color: String = CampaignChoices.KINGDOMS[seat - 1]
-    var card := Button.new()
-    card.name = "Kingdom" + color
-    card.toggle_mode = true
-    card.button_group = group
-    card.button_pressed = choices.kingdom == seat
-    card.accessibility_name = tr("%s Kingdom") % color
-    card.custom_minimum_size.y = _touch(44)
-    card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    RealmUi.style_button(card, false, _font(15))
-    _slim(card)
-    var line := HBoxContainer.new()
-    line.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    line.alignment = BoxContainer.ALIGNMENT_CENTER
-    line.add_theme_constant_override("separation", int(_u(8)))
-    line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    card.add_child(line)
-    var art := Control.new()
-    art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    art.custom_minimum_size = Vector2(_u(20), _u(24))
-    art.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-    art.draw.connect(func() -> void: _draw_shield(art, FactionSetup.COLORS[color], RealmUi.ON_GOLD if card.button_pressed else RealmUi.GOLD))
-    line.add_child(art)
-    var label := RealmUi.label(tr(color), _font(15), RealmUi.GOLD, true)
-    label.name = "Name"
-    label.add_theme_color_override("font_shadow_color", Color.TRANSPARENT)  # it blurs dark words on gold
-    line.add_child(label)
-    card.pressed.connect(func() -> void: card.button_pressed = true)
-    var tint := func(chosen: bool) -> void:
-        label.add_theme_color_override("font_color", RealmUi.ON_GOLD if chosen else RealmUi.GOLD)
-    tint.call(card.button_pressed)
-    card.toggled.connect(func(chosen: bool) -> void:
-        tint.call(chosen)
-        art.queue_redraw()
-        if chosen:
-            choices.kingdom = seat
-        presentation_changed.emit())
-    return card
-
-## The kingdom's shield, in its color.
-func _draw_shield(art: Control, color: Color, edge: Color) -> void:
-    var deep := Color.from_hsv(color.h, minf(color.s * 1.9, 0.85), 0.72)
-    var outline := PackedVector2Array()
-    for point: Vector2 in [Vector2(0, 0.06), Vector2(0.5, 0), Vector2(1, 0.06), Vector2(1, 0.5), Vector2(0.86, 0.76),
-            Vector2(0.5, 1), Vector2(0.14, 0.76), Vector2(0, 0.5)]:
-        outline.append(point * art.size)
-    art.draw_colored_polygon(outline, deep)
-    art.draw_colored_polygon(PackedVector2Array([outline[1], outline[2], outline[3], outline[4], outline[5]]), deep.darkened(0.22))
-    outline.append(outline[0])
-    art.draw_polyline(outline, edge, maxf(_u(1.5), 1.5), true)
-    # A plain three-point crown as the charge.
-    var c := Vector2(0.5, 0.44) * art.size
-    var r := art.size.x * 0.28
-    art.draw_colored_polygon(PackedVector2Array([c + Vector2(-r, r * 0.7), c + Vector2(-r, -r * 0.5), c + Vector2(-r * 0.45, r * 0.1),
-        c + Vector2(0, -r * 0.8), c + Vector2(r * 0.45, r * 0.1), c + Vector2(r, -r * 0.5), c + Vector2(r, r * 0.7)]), RealmUi.GOLD)
 
 ## The plate is drawn lower than the button, which keeps the height of a finger.
 func _slim(button: Button) -> void:

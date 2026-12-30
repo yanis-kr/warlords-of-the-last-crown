@@ -223,7 +223,7 @@ static func _screen(check: Callable, tree: SceneTree) -> void:
 static func _hot_seat(check: Callable, tree: SceneTree) -> void:
     var instance = await _scene(tree)
     var choices := Choices.new()
-    choices.players = 2
+    choices.share(2)
     instance._start_chosen_campaign(choices)
     instance.state.end_turn(1)
     instance.state.factions[2].fragments[Vector2i(1, 1)] = true

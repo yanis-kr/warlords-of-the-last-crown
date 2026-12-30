@@ -7725,10 +7725,9 @@ func _test_default_campaign_menu() -> void:
     _press_start_menu(instance, "OpenNewGame")
     await process_frame
     await process_frame
-    check(menu.page == "setup" and menu.choices.players == 1 and menu.choices.kingdom == 1 and menu.choices.difficulty == GameState.AiDifficulty.NORMAL
-        and menu.choices.first_turn == 0, "New Campaign opens on Blue, Normal, the player first")
-    check(_start_page_fits(instance, ["Back", "MapExtra Small", "MapSmall", "MapStandard", "MapLarge", "MapClassic", "PlayersOne Player", "PlayersHot Seat", "KingdomBlue", "KingdomOrange", "DifficultyEasy", "DifficultyNormal",
-        "DifficultyHard", "FirstTurnPlayer", "FirstTurnComputer", "FirstTurnRandom", "StartCampaign"]),
+    check(menu.page == "setup" and menu.choices.map == 0 and menu.choices.played_by == [3, 1, 1, 1, 1, 1], "New Campaign opens on a person as Blue against Normal")
+    check(_start_page_fits(instance, ["Back", "MapExtra Small", "MapSmall", "MapStandard", "MapLarge", "MapClassic", "PreviewMap", "ExplainAi", "FewerHumans", "MoreHumans", "KingdomBlue", "KingdomOrange",
+        "RivalsEasy", "RivalsNormal", "RivalsHard", "StartCampaign"]),
         "every campaign choice and Start fit one screen with Safari's bars showing")
     _press_start_menu(instance, "StartCampaign")
     await process_frame
@@ -7755,28 +7754,24 @@ func _test_default_campaign_menu() -> void:
     var running: Dictionary = instance.state.snapshot()
 
     instance._open_new_campaign_setup()
-    _press_start_menu(instance, "KingdomOrange")
-    _press_start_menu(instance, "DifficultyHard")
-    _press_start_menu(instance, "FirstTurnComputer")
+    for tap in 3:  # Blue: Easy, Normal, Hard
+        _press_start_menu(instance, "KingdomBlue")
+    for tap in 2:  # Orange: Hard, Human
+        _press_start_menu(instance, "KingdomOrange")
     _press_start_menu(instance, "Back")
     check(not menu.visible and instance.board.is_visible_in_tree() and instance.state.snapshot() == running
         and FileAccess.get_file_as_bytes(path) == first_save, "leaving the setup keeps the running campaign and its save")
     instance._open_new_campaign_setup()
-    _press_start_menu(instance, "KingdomOrange")
-    _press_start_menu(instance, "DifficultyHard")
-    _press_start_menu(instance, "FirstTurnComputer")
-    check(menu.choices.kingdom == 2 and menu.choices.difficulty == GameState.AiDifficulty.HARD
-        and menu.choices.first_turn == 1 and not menu.find_child("KingdomBlue", true, false).button_pressed,
-        "each choice replaces the one before")
-    _press_start_menu(instance, "StartCampaign")
+    for tap in 3:  # Blue: Easy, Normal, Hard
+        _press_start_menu(instance, "KingdomBlue")
+    for tap in 2:  # Orange: Hard, Human
+        _press_start_menu(instance, "KingdomOrange")
+    check(menu.choices.played_by.slice(0, 2) == [2, 3], "each tap names the next player of a kingdom")
     var dialog = instance.confirm_dialog
-    check(dialog.visible and instance.state.snapshot() == running, "starting over unsaved progress asks first")
-    dialog.find_child("CancelAction", true, false).pressed.emit()
-    check(not dialog.visible and instance.state.snapshot() == running and menu.visible, "Cancel keeps the running campaign")
     menu.find_child("StartCampaign", true, false).grab_focus()
-    _press_start_menu(instance, "StartCampaign")
+    dialog.ask("Question", "", "Yes", "No", Callable(), true)
     check(root.gui_get_focus_owner() == dialog.confirm_button and dialog.cancel_button.find_next_valid_focus() == dialog.confirm_button
-        and dialog.confirm_button.find_next_valid_focus() == dialog.cancel_button, "Tab stays inside the question")
+        and dialog.confirm_button.find_next_valid_focus() == dialog.cancel_button, "Tab stays inside a question")
     var escape := InputEventAction.new()
     escape.action = "ui_cancel"
     escape.pressed = true
@@ -7784,7 +7779,7 @@ func _test_default_campaign_menu() -> void:
     check(not dialog.visible and root.gui_get_focus_owner() == menu.find_child("StartCampaign", true, false),
         "Escape cancels and focus returns to the button that asked")
     _press_start_menu(instance, "StartCampaign")
-    dialog.find_child("ConfirmAction", true, false).pressed.emit()
+    check(not dialog.visible and not menu.visible, "a campaign starts without a question")
     await _await_enemy_turn(instance)
     check(instance.state.player == 2 and instance.state.day == 1 and instance.state.first_player() == 1
         and instance.state.computer_faction == 1 and instance.state.ai_difficulty(1) == GameState.AiDifficulty.HARD
@@ -7810,17 +7805,11 @@ func _test_default_campaign_menu() -> void:
     instance.unconfirmed_slots.clear()
     instance._open_main_menu()
     _press_start_menu(instance, "OpenNewGame")
-    check(menu.choices.kingdom == 2 and menu.choices.difficulty == GameState.AiDifficulty.HARD
-        and menu.choices.first_turn == 1 and menu.find_child("KingdomOrange", true, false).button_pressed,
+    check(menu.choices.played_by.slice(0, 2) == [2, 3] and menu.find_child("KingdomOrange", true, false).accessibility_name == "Orange Kingdom: Human",
         "the last started choices are remembered")
     menu.find_child("Back", true, false).grab_focus()
     _press_start_menu(instance, "Back")
     check(menu.page == "main" and menu.is_ancestor_of(root.gui_get_focus_owner()), "keyboard focus follows the menu page")
-    var openers := {}
-    menu.choices.first_turn = 2
-    for _draw in 64:
-        openers[menu.choices.starting_seat()] = true
-    check(openers.size() == 2, "a random first turn can open with either kingdom")
     instance.state.campaign_outcome = GameState.CampaignOutcome.STEEL
     check(instance._has_unsaved_progress(), "an unsaved result is worth asking about too")
     check(menu.saved_summary == "Day 1 · Hard · Orange Kingdom", "Continue describes the saved campaign (got %s)" % menu.saved_summary)

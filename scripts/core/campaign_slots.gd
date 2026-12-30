@@ -94,7 +94,3 @@ static func unkept_autosave(root: String) -> Dictionary:
                     and slot.state.day >= saved.state.day:
                 return {}
     return {"day": saved.state.day, "kingdom": saved.state.faction_label(saved.state.player)}
-
-static func keep_autosave(root: String, path: String) -> Error:
-    var saved := read(auto_path(root))
-    return saved.error if saved.error != OK else write(saved.state, saved.awaiting_handoff, path, saved.stamp)

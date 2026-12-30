@@ -27,7 +27,7 @@ static func _counts(check: Callable) -> void:
         var words := "%d warlords · %s" % [game.factions.size(), "no neutral cities" if cities == 0 else "%d neutral cities" % cities]
         check.call(game.scenario_id == Choices.MAP_SCENARIOS[map] and Choices.map_count(map) == words,
             "%s says how many warlords and neutral cities it has: %s" % [Choices.MAPS[map], Choices.map_count(map)])
-    check.call(Choices.map_note(4) == "80 × 120 squares, 5 rivals. The same land every time.", "Classic is announced as a map that stays the same")
+    check.call(Choices.map_note(4) == "80 × 120 squares. The same land every time.", "Classic is announced as a map that stays the same")
 
 ## Land, cities, roads and sites never change; the last relic, the gold and the extra treasures do.
 static func _land(check: Callable) -> void:
@@ -117,3 +117,13 @@ static func _screen(check: Callable, tree: SceneTree) -> void:
         check.call(low.is_empty(), "every New Campaign button has the height of a finger at %s: %s" % [css, low])
         main.free()
     tree.root.size = window
+    var picture = load("res://scripts/ui/map_preview.gd").new()
+    tree.root.add_child(picture)
+    var choices := Choices.new()
+    choices.map = 4
+    picture.open(choices, 1.0)
+    var image: Image = picture.find_child("Picture", true, false).texture.get_image()
+    var home: Vector2i = choices.land().factions[1].capital.tile
+    check.call(image.get_size() == Classic.MAP_SIZE and image.get_pixel(0, 0).is_equal_approx(picture.LAND[Movement.Terrain.WATER])
+        and not image.get_pixelv(home).is_equal_approx(picture.LAND[Movement.Terrain.WATER]), "the preview of Classic shows its land")
+    picture.free()

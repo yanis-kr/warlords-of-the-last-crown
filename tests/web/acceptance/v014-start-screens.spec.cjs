@@ -55,7 +55,8 @@ test('@acceptance v0.14 start screens: every page opens, fits and leads back', a
 test('@acceptance v0.14 New Campaign: the choices reach the game, and replacing a save asks first', async ({ page, request }, testInfo) => {
   const s = await open(page, request, testInfo);
   await tapControl(page, s.frame, 'New Campaign');
-  for (const choice of ['Orange Kingdom', 'Difficulty: Hard', 'First Turn: Player']) await tapControl(page, s.frame, choice, { wait: 400 });
+  // Blue moves first, so a computer opens before Orange plays.
+  for (const choice of ['Orange Kingdom: AI Normal', 'Orange Kingdom: AI Hard', 'Blue Kingdom: Human', 'All AI: Hard']) await tapControl(page, s.frame, choice, { wait: 400 });
   await H.shot(s, 'v014-menu-6-orange-hard');
   await tapControl(page, s.frame, 'Start Campaign', { wait: 1500 });
   await H.shot(s, 'v014-menu-7-introduction');
@@ -69,7 +70,7 @@ test('@acceptance v0.14 New Campaign: the choices reach the game, and replacing 
   await H.shot(s, 'v014-menu-8-first-turn');
   const saved = await H.authoritative(s);
   expect(saved.day).toBe(1);
-  expect(saved.c.player, 'the Orange seat opens').toBe(2);
+  expect(saved.c.player, 'the person plays Orange').toBe(2);
   expect(Object.values(saved.c.ai_difficulties).map(Number), 'the computer plays Hard').toEqual([2]);
   const seats = JSON.stringify(saved.raw);
   await testInfo.attach('saved-campaign.json', { body: seats, contentType: 'application/json' });
@@ -88,7 +89,7 @@ test('@acceptance v0.14 New Campaign: the choices reach the game, and replacing 
 
   // Another campaign goes to its own slot. Replacing a filled one needs confirmation.
   await tapControl(page, s.frame, 'New Campaign');
-  await tapControl(page, s.frame, 'Blue Kingdom', { wait: 400 });
+  for (const choice of ['Blue Kingdom: AI Hard', 'Orange Kingdom: Human']) await tapControl(page, s.frame, choice, { wait: 400 });
   await tapControl(page, s.frame, 'Start Campaign', { wait: 1500 });
   expect(await controlNames(s.frame), 'the story is shown once on a device').not.toContain('Skip Introduction');
   expect((await H.readSave(s.frame)).stamp, 'starting a campaign leaves the slot alone').toBe(before.stamp);

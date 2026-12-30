@@ -171,7 +171,7 @@ static func _unread(check: Callable, tree: SceneTree) -> void:
     for players in [1, 2]:
         var instance = await _scene(tree)
         var choices := Choices.new()
-        choices.players = players
+        choices.share(players)
         instance._start_chosen_campaign(choices)
         instance._write_campaign(true, func(_message: String) -> void: pass, null, instance.campaign_path)
         instance.new_day_report.hide()
@@ -184,18 +184,18 @@ static func _unread(check: Callable, tree: SceneTree) -> void:
 static func _computer_first(check: Callable, tree: SceneTree) -> void:
     var instance = await _scene(tree)
     var choices := Choices.new()
-    choices.first_turn = Choices.COMPUTER_FIRST
+    choices.set_people([2])  # Blue, a computer, moves first
     instance._start_chosen_campaign(choices)
     check.call(not instance.new_day_report.visible, "no tip while the rival opens")
     await _until_report(instance, tree)
-    check.call(instance.state.day == 1 and instance.state.player == 1 and not _tip(instance).is_empty()
+    check.call(instance.state.day == 1 and instance.state.player == 2 and not _tip(instance).is_empty()
         and _tip(instance) == DailyTips.for_day(1, instance.state.scenario_id), "the tip follows the rival's first turn")
     _leave(instance)
 
 static func _hot_seat(check: Callable, tree: SceneTree) -> void:
     var instance = await _scene(tree)
     var choices := Choices.new()
-    choices.players = 2
+    choices.share(2)
     instance._start_chosen_campaign(choices)
     for player in [1, 2]:
         check.call(instance.handoff.visible and not instance.new_day_report.visible, "no tip before player %d presses Ready" % player)
