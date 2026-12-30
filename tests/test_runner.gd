@@ -4716,6 +4716,29 @@ func _test_campaign_introduction() -> void:
         check(not intro.visible and instance.board.is_visible_in_tree() and instance.state.snapshot() == small_opening,
             "Skip Introduction on painting %d opens the same unchanged first turn" % (turned + 1))
 
+    # Two people on one device, twice in a row: the story once per campaign, then the pass screen. Skipped with the keyboard.
+    for campaign: int in 2:
+        var shared := preload("res://scripts/ui/campaign_choices.gd").new()
+        shared.share(2)
+        instance._start_chosen_campaign(shared)
+        await process_frame
+        check(intro.visible and not instance.handoff.visible and intro.begin_button.has_focus(),
+            "Hot Seat campaign %d opens with the story before anybody is asked to take the device" % (campaign + 1))
+        for key: Key in [KEY_UP if intro._controls.vertical else KEY_LEFT, KEY_ENTER]:
+            for down: bool in [true, false]:
+                var press := InputEventKey.new()
+                press.keycode = key
+                press.physical_keycode = key
+                press.pressed = down
+                root.push_input(press)
+            await process_frame
+        check(not intro.visible and instance.handoff.visible, "an arrow key and Enter skip it and lead to the first player's pass screen")
+        instance.ready_button.pressed.emit()
+        instance._end_turn()
+        _confirm_end_turn_warning(instance)
+        check(instance.state.player == 2 and instance.handoff.visible and not intro.visible, "the second player does not get the story again")
+        instance.ready_button.pressed.emit()
+
     instance._open_advanced_setup()
     var computer: OptionButton = instance.reward_choices.find_child("CampaignComputer", true, false)
     computer.select(computer.get_item_index(1))
