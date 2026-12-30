@@ -259,7 +259,7 @@ On maps larger than Extra Small, expedition forces scout unexplored sectors oppo
 
 On maps with neutral hamlets (#806), use the highest configured AI difficulty for all settlements at creation. Easy and human-only games retain the baseline. Normal adds 8 Spearmen and 4 Archers per neutral hamlet and 16 capacity to every settlement. Hard adds 20 Spearmen and 8 Archers and 36 capacity respectively. Apply capacity after the ordinary building calculation in §15.1, including after capture. Existing campaigns retain their original defenses and capacities.
 
-Normal prioritizes a reachable free artifact on day one when no opening hamlet is in sight and gives nearby neutral settlements priority over fragments for three days. Outside Extra Small, Normal and Hard equip fresh armies immediately, route depleted armies toward a recruiting gate after urgent orders and may wait at a recruiting gate below 16 troop leadership when no rival is within three tiles. A lone hero can also hold the recruiting gate under threat. Hard can spend the first day mobilizing Archers, prioritizes Stables then City Walls at an unattended capital (#809) and protects 24 leadership there after day one. It defers discretionary hires at that gate until 16 more leadership is available or a threat appears.
+Normal prioritizes a reachable free artifact on day one when no opening hamlet is in sight and gives nearby neutral settlements priority over fragments for three days. Outside Extra Small, Normal and Hard equip fresh armies immediately, route depleted armies toward a recruiting gate after urgent orders and may wait at a recruiting gate below 16 troop leadership when no rival is within three tiles. A lone hero can also hold the recruiting gate under threat. Hard can spend the first day mobilizing Archers, prioritizes Stables then City Walls at an unattended capital (#809) and protects 24 leadership there after day one. It defers discretionary hires at that gate until 16 more leadership is available or a threat appears. On Extra Small a computer player gives up that opening only for a goal its hero sees; what only the walls of its city see (section 7) can wait a day (#922).
 
 **Hard campaign plan (owner, 2026-12-29, #908).** On every map but Extra Small a Hard rival gathers strength before it marches. Threats and clear chances come first; then:
 
@@ -493,6 +493,8 @@ Visibility states:
 3. Currently visible.
 
 Scouting radius determines visible terrain.
+
+A city with at least one troop in it, in its garrison or with an army of its owner at the gate, also shows its owner every square within 3 squares of any of its walls, diagonals included (owner decision, #922). This holds for capitals and hamlets of every kingdom, computer players included. An empty city shows only its own gate, and a neutral city gives nobody sight. The sight ends when the last troop leaves or the city is lost; ground already seen stays explored.
 
 Effective scouting controls visibility and the precision of enemy information and battle predictions (sections 9.10 and 12.6).
 

@@ -580,8 +580,10 @@ static func _mobilize(game: GameState) -> bool:
     # Normal explores when there is no known opposition.
     if not hard and not game.scouted_landmarks(p).values().any(func(marker: Dictionary) -> bool: return marker.hostile):
         return false
+    # Extra Small was balanced with the hero's own sight: there, what only the walls see (#922) can wait a day.
+    var sight: int = GameState.Heroes.highest(army.heroes, "scouting") if game.scenario_id == GameState.EXTRA_SMALL else game.map_size.x + game.map_size.y
     for goal: Dictionary in _scouted_goals(game):
-        if goal.priority > 7:
+        if goal.priority > 7 and _range(home, goal.tile) <= sight:
             return false
     if not game.start_construction(p, home, line.building):
         return false
