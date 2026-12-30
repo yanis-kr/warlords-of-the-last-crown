@@ -120,6 +120,8 @@ static func _first_things_first(check: Callable) -> void:
     var army := game.selected_army(1)
     var tower := Vector2i(3, 11)
     game._clear_watch(tower)
+    game.factions[1].capital.garrison = {}  # its walls would show better things (#922)
+    game.factions[1].scouted_landmarks.clear()
     army.tile = Vector2i(6, 11)
     army.movement_spent = Vector2i(0, 1)
     game._update_scouting(1)

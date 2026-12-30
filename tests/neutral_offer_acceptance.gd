@@ -7,6 +7,7 @@ const Target := Fixture.Target
 static func run(check: Callable) -> void:
     _encounters(check)
     var game := Fixture._fixture()
+    game.factions[1].capital.garrison = {}  # nobody watches from the walls (#922)
     game.selected_army(2).tile = Vector2i(19, 8)
     game.locations[Target] = {"name": "Travellers", "guarded": true,
         "neutral_encounter": true, "join_offer": "paid", "guardians": {"archers": 3}}

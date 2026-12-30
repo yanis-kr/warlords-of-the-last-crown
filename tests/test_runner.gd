@@ -117,6 +117,7 @@ func _run_tests() -> void:
     preload("res://tests/report_history_ui_acceptance.gd").run(check)
     preload("res://tests/report_history_ui_acceptance.gd").run_playback_preference(check)
     preload("res://tests/report_history_acceptance.gd").run(check)
+    preload("res://tests/city_sight_acceptance.gd").run(check)
     preload("res://tests/scout_towers_acceptance.gd").run(check)
     preload("res://tests/watch_edges_acceptance.gd").run(check)
     preload("res://tests/watchtower_guards_acceptance.gd").run(check)
@@ -564,6 +565,7 @@ func _test_visibility_and_routes() -> void:
     check(not game.move_direction(2, road) and not game.move_direction(1, road * 2),
         "direction movement rejects inactive players and non-adjacent offsets")
     check(game.preview_route(1, Vector2i(10, 4)).is_empty(), "unexplored routes are hidden")
+    game.factions[1].capital.garrison = {}  # nobody watches from the walls once the army leaves (#922)
     for i in range(7):
         game.move_direction(1, road)
     check(hero.tile == Vector2i(11, 4) and game.movement_left(1) == 18,
@@ -677,6 +679,7 @@ func _test_forge_route_stop() -> void:
         game.terrain[tile] = Terrain.ROAD
         game._explored[1][tile] = true
     army.tile = start
+    game.factions[1].capital.garrison = {}
     game.burial_tile = forge
     game._update_scouting(1)
     var buried_preview := game.preview_route(1, beyond)
@@ -706,6 +709,7 @@ func _test_scouted_landmark_memory() -> void:
     var hamlet := preload("res://scripts/core/settlement.gd").create(hamlet_tile, "Human", 0, {})
     game.hamlets[hamlet_tile] = hamlet
     game.locations[chest] = {"name": "Roadside Chest", "guarded": false, "chest": {"gold": 150, "xp": 100}}
+    game.factions[1].capital.garrison = {}  # its walls would keep the hamlet in sight (#922)
     human.tile = Vector2i(6, 4)
     game._update_scouting(1)
     check(game.scouted_landmarks(1)[chest].kind == GameState.Landmark.CHEST
@@ -1327,7 +1331,7 @@ func _test_artifact_bonuses() -> void:
     army.troops = {"spearmen": 8}
     check(game.equip_artifact(1, 1, artifacts.HELM, false) and game.leadership(army) == 60,
         "backpack leadership provides no capacity")
-    var edge: Vector2i = army.tile + Vector2i(-4, 0)
+    var edge: Vector2i = army.tile + Vector2i(4, 0)  # past what the city's walls see (#922)
     hero.backpack.append("scout_amulet")
     check(game.tile_visibility(1, edge) == Visibility.UNEXPLORED
         and game.equip_artifact(1, 1, "scout_amulet", true)
@@ -4990,6 +4994,8 @@ func _test_computer_opponent() -> void:
     game.hamlets[site].name = "Bridge Hamlet"
     game.footprint_cells = GameState.Footprints.build(game.snapshot(), game.scenario_id, game.map_size)
     game._record_gate_orientation(game.factions, game.hamlets)
+    game.selected_army(1).heroes[0].scouting = 4  # the hamlet is in sight from the start
+    game._update_scouting(1)
     var legacy_opponent := GameState.new()
     check(legacy_opponent.restore_snapshot(game.snapshot()), "computer controller is included in the campaign snapshot")
     check(ComputerOpponent.play_turn(game) and game.player == 2 and game.day == 1
