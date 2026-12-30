@@ -4637,6 +4637,8 @@ func _test_campaign_introduction() -> void:
     root.add_child(instance)
     await process_frame
     var intro = instance.campaign_introduction
+    var fresh := "user://test-story-%d.cfg" % Time.get_ticks_usec()
+    instance.start_menu.preference_path = fresh
     var presentation := FileAccess.get_file_as_string("res://docs/PRESENTATION.md")
     check(not intro.visible and instance.start_menu.visible, "launch opens the main menu without the introduction")
     instance._open_advanced_setup()
@@ -4644,43 +4646,77 @@ func _test_campaign_introduction() -> void:
     check(intro.visible and not instance.board.is_visible_in_tree() and not instance.reward_panel.visible
         and instance.state.scenario_id == GameState.EXTRA_SMALL and instance.state.day == 1,
         "a new campaign shows the introduction before the first playable turn")
-    var paragraphs_match: bool = intro.PARAGRAPHS.size() == 3
-    for paragraph: String in intro.PARAGRAPHS:
-        paragraphs_match = paragraphs_match and presentation.contains("> " + paragraph)
-        paragraphs_match = paragraphs_match and intro.story.text.contains(paragraph)
-    check(paragraphs_match and intro.begin_button.text == "Begin Campaign"
-        and intro.skip_button.text == "Skip Introduction",
-        "the introduction shows the approved text with Begin Campaign and Skip Introduction")
+    var captions_match: bool = intro.SCENES.size() == 6
+    for index: int in intro.SCENES.size():
+        captions_match = captions_match and presentation.contains("| %s |" % intro.SCENES[index].caption) \
+            and load(intro.SCENES[index].art) is Texture2D
+    check(captions_match, "six paintings have the approved captions")
+    check(instance._semantic_entries().map(func(entry: Dictionary) -> String: return entry.name) == ["Skip Introduction", "Next"]
+        and not instance._map_is_free(), "nothing but the story can be used while it is open: %s" % [instance._semantic_entries()])
     var previous_size := root.size
-    root.size = Vector2i(390, 664)
-    await process_frame
-    var viewport: Rect2 = intro.get_viewport_rect()
-    var pixels_per_unit := float(root.size.y) / viewport.size.y
-    var intro_fits: bool = viewport.encloses(intro.story.get_global_rect())
-    for button: Button in [intro.begin_button, intro.skip_button]:
-        intro_fits = intro_fits and viewport.encloses(button.get_global_rect()) \
-            and button.size.y * pixels_per_unit >= 44
-    check(intro_fits, "the introduction text and both 44-pixel touch targets fit a phone with the browser bars showing")
+    for window_size: Vector2i in [Vector2i(390, 664), Vector2i(390, 844), Vector2i(844, 390), Vector2i(1280, 720)]:
+        root.size = window_size
+        intro.open(instance.ui_unit)
+        for index: int in intro.SCENES.size():
+            await process_frame
+            await process_frame
+            var viewport: Rect2 = intro.get_viewport_rect().grow(0.5)
+            var pixels_per_unit: float = float(root.size.y) / intro.get_viewport_rect().size.y
+            var words: Rect2 = intro.story.get_global_rect()
+            var fits: bool = viewport.encloses(words) and intro.story.get_visible_line_count() == intro.story.get_line_count() \
+                and intro.story.get_line_count() * intro.story.get_line_height() <= words.size.y + 0.5
+            for button: Button in [intro.begin_button, intro.skip_button]:
+                fits = fits and viewport.encloses(button.get_global_rect()) and button.size.y * pixels_per_unit >= 43.9 \
+                    and button.size.x + 0.5 >= button.get_combined_minimum_size().x and not button.get_global_rect().intersects(words)
+            # The painting may end behind the first line, where it has faded, but never lies beside the words.
+            var picture: Rect2 = intro.picture_rect
+            fits = fits and picture.size.x > 0 and (picture.end.x <= words.position.x if window_size.x > window_size.y
+                else picture.end.y - picture.size.y * 0.1 <= words.position.y + 0.5)
+            check(fits and intro.story.text == intro.SCENES[index].caption and intro.begin_button.has_focus()
+                and intro.skip_button.text == "Skip Introduction"
+                and intro.begin_button.text == ("Next" if index < 5 else "Begin Campaign"),
+                "painting %d, its caption and both 44-pixel buttons fit at %s" % [index + 1, window_size])
+            if index < 5:
+                intro.begin_button.pressed.emit()
+        check(intro.visible and instance.state.day == 1, "the last painting waits for an answer")
     root.size = previous_size
     await process_frame
+    var motion: int = ReducedMotion.override
+    ReducedMotion.override = 0
+    intro.open(instance.ui_unit)
+    intro.begin_button.pressed.emit()
+    check(intro.is_processing() and intro._before == 0, "the paintings fade into each other")
+    ReducedMotion.override = 1
+    intro.open(instance.ui_unit)
+    intro.begin_button.pressed.emit()
+    check(intro._before == -1, "with Reduce Motion on they change without fade or zoom")
+    ReducedMotion.override = motion
+    check(not intro.seen(fresh), "the story counts as seen only when it is over")
     var opening: Dictionary = instance.state.snapshot()
     instance._end_turn()
     _confirm_end_turn_warning(instance)
     check(instance.state.snapshot() == opening and not instance.handoff.visible,
         "End Turn is ignored while the introduction is open")
-    intro.begin_button.pressed.emit()
-    check(not intro.visible and instance.board.is_visible_in_tree() and instance.state.snapshot() == opening
+    for index in intro.SCENES.size() - 1:
+        intro.begin_button.pressed.emit()
+    check(not intro.visible and intro.seen(fresh) and instance.board.is_visible_in_tree() and instance.state.snapshot() == opening
         and instance.player_label.text == "Player 1 · Blue Kingdom", "Begin Campaign opens the unchanged first turn")
 
     instance._open_advanced_setup()
     instance.reward_choices.find_child("NewSmallCampaign", false, false).pressed.emit()
+    check(not intro.visible and instance.board.is_visible_in_tree() and instance.state.scenario_id == GameState.SMALL,
+        "later campaigns on this device go straight to the first turn")
+    DirAccess.remove_absolute(fresh)
+    instance._open_advanced_setup()
+    instance.reward_choices.find_child("NewSmallCampaign", false, false).pressed.emit()
     var small_opening: Dictionary = instance.state.snapshot()
-    check(intro.visible and instance.state.scenario_id == GameState.SMALL,
-        "every new regular campaign shows the introduction")
+    check(intro.visible, "a device that has not seen the story shows it")
+    intro.begin_button.pressed.emit()
     intro.skip_button.pressed.emit()
     check(not intro.visible and instance.board.is_visible_in_tree() and instance.state.snapshot() == small_opening,
         "Skip Introduction opens the same unchanged first turn")
 
+    DirAccess.remove_absolute(fresh)
     instance._open_advanced_setup()
     var computer: OptionButton = instance.reward_choices.find_child("CampaignComputer", true, false)
     computer.select(computer.get_item_index(1))
@@ -4704,6 +4740,8 @@ func _test_campaign_introduction() -> void:
     instance.campaign_path = save_path
     root.add_child(instance)
     await process_frame
+    DirAccess.remove_absolute(fresh)
+    instance.start_menu.preference_path = fresh
     _restore_manual(instance)
     check(not instance.campaign_introduction.visible and not instance.handoff.visible,
         "resuming a saved campaign skips the introduction")
@@ -4714,7 +4752,7 @@ func _test_campaign_introduction() -> void:
     check(instance.campaign_introduction.visible and not instance.campaign_setup.visible
         and not instance.board.is_visible_in_tree() and instance.state.scenario_id == GameState.STANDARD,
         "a configured Standard campaign shows the introduction before its first turn")
-    instance.campaign_introduction.begin_button.pressed.emit()
+    instance.campaign_introduction.skip_button.pressed.emit()
     check(instance.board.is_visible_in_tree() and instance.state.player == 1,
         "the Standard campaign begins on its first human turn")
     instance.free()
@@ -4723,11 +4761,14 @@ func _test_campaign_introduction() -> void:
     instance = _new_main_scene(true)
     root.add_child(instance)
     await process_frame
+    DirAccess.remove_absolute(fresh)
+    instance.start_menu.preference_path = fresh
     instance._open_advanced_setup()
     instance.reward_choices.find_child("StartTutorial", true, false).pressed.emit()
     check(not instance.campaign_introduction.visible and instance.board.is_visible_in_tree(),
         "the guided tutorial does not show the campaign introduction")
     instance.free()
+    DirAccess.remove_absolute(fresh)
 
 func _test_small_start_scene() -> void:
     var instance = _new_main_scene()
@@ -7540,6 +7581,16 @@ func _test_legend_screen() -> void:
         check(story.text == approved and not approved.is_empty() and not instance.board.is_visible_in_tree()
             and story.size.y >= story.get_combined_minimum_size().y and _start_page_fits(instance, ["Back"]),
             "the Legend shows the complete official text at %s" % window_size)
+        _press_start_menu(instance, "WatchStory")
+        var intro = instance.campaign_introduction
+        check(intro.visible and not menu.visible, "the Legend plays the story again")
+        for index in intro.SCENES.size() - 1:
+            intro.begin_button.pressed.emit()
+        check(intro.visible and intro.begin_button.text == "Close", "a replay ends with Close, not with a campaign")
+        intro.begin_button.pressed.emit()
+        check(not intro.visible and menu.visible and menu.page == "legend" and instance.state.snapshot() == snapshot
+            and not instance.board.is_visible_in_tree() and menu.find_child("WatchStory", true, false).has_focus(),
+            "and returns to the Legend with the focus where it was")
         _press_start_menu(instance, "Back")
         _press_start_menu(instance, "OpenGameGuide")
         var topics: Array = preload("res://scripts/ui/game_guide.gd").topics()

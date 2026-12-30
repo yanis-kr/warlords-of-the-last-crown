@@ -7,6 +7,7 @@ signal continue_requested
 signal restore_requested(path: String)
 signal campaign_requested(choices: CampaignChoices)
 signal tutorial_requested
+signal story_requested
 signal closed  # Back on a screen that was opened over a running campaign
 signal presentation_changed
 
@@ -92,6 +93,11 @@ func open_settings() -> void:
 func open_guide() -> void:
     over_campaign = true
     _show("guide")
+
+## Back from the story.
+func open_legend() -> void:
+    _show("legend")
+    find_child("WatchStory", true, false).grab_focus()
 
 func open_setup(summary: String, running := false) -> void:
     over_campaign = running
@@ -592,6 +598,7 @@ func _build_legend() -> void:
     var story := _text("\n\n".join(GameGuide.LEGEND.map(func(paragraph: String) -> String: return tr(paragraph))), 18)
     story.name = "LegendStory"
     sheet.add_child(story)
+    _menu_button("WatchStory", tr("Watch the Story"), story_requested.emit, false, "", sheet)
 
 # ---- shared pieces --------------------------------------------------------------------------------------------
 

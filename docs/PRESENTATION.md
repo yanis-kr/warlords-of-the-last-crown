@@ -12,19 +12,9 @@ Show the [official legend](LORE.md#the-legend) over the main artwork or another 
 
 ## New campaign introduction
 
-After campaign configuration and before the first playable turn, show this short introduction with **Begin Campaign** and **Skip Introduction** controls:
+### Illustrated introduction
 
-> The First King is dead. His kingdom is divided, and the power of his Crown lies scattered among ancient relics.
->
-> Whoever reunites them will awaken a power no army can withstand.
->
-> Conquer your rivals or reclaim the Crown.
-
-No animation, music or voice narration is required.
-
-### Illustrated introduction (planned)
-
-[#898](https://github.com/yanis-kr/warlords-of-the-last-crown/issues/898) replaces the text above with six paintings, once they are made and approved. The story plays before the first campaign started on a device. Later campaigns go straight to the first turn, and The Legend can replay it. Every picture has **Next** and **Skip Introduction**; the last has **Begin Campaign**. Nothing advances on its own.
+[#898](https://github.com/yanis-kr/warlords-of-the-last-crown/issues/898) tells the legend in six paintings (0.26.0). They are shown after campaign configuration and before the first playable turn of the first campaign started on a device. Later campaigns go straight to the first turn, and **Watch the Story** in The Legend replays it. Every picture has **Next** and **Skip Introduction**; on the last, **Begin Campaign** takes the place of Next (**Close** in a replay). A tap on the painting also turns the page, but never begins the campaign. Nothing advances on its own, and there is no voice narration.
 
 | # | Scene | Caption |
 | --- | --- | --- |
@@ -35,7 +25,7 @@ No animation, music or voice narration is required.
 | 5 | The war for the relics | Rival warlords march. The way to the other relics leads through their armies. |
 | 6 | The Crown reforged | It is said that one ruler will reforge the Crown and unite the land. Conquer your rivals or reclaim the Crown. The fate of the kingdom is yours to decide. |
 
-Each painting is one 2:3 portrait that fades into the page color: above the caption on an upright phone, beside it on a wide screen. A short crossfade and a very slow zoom are enough, and Reduce Motion turns both off. Captions are live text, never painted. The image prompts are in [design/story-intro/prompts.md](design/story-intro/prompts.md).
+Each painting is one 2:3 portrait that fades into the page color: above the caption on an upright phone, beside it on a wide screen. A 0.6 s crossfade and a very slow zoom are enough, and Reduce Motion turns both off. Captions are live text, never painted. The image prompts are in [design/story-intro/prompts.md](design/story-intro/prompts.md).
 
 ## Military victory
 
