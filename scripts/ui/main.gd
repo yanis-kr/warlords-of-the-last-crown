@@ -1534,7 +1534,8 @@ func _after_movement(hint: String, original_army_id := 0) -> void:
 ## Tome and a place that improves heroes, for everyone in the army (#892).
 ## While a window covers the map the news waits; closing the window brings it.
 func _show_gold_found() -> void:
-    if not is_inside_tree() or state == null or not board_and_controls.visible or reward_panel.visible or handoff.visible or state.is_computer_turn():
+    if not is_inside_tree() or state == null or not board_and_controls.visible or reward_panel.visible \
+            or handoff.visible or enemy_turn_running or state.is_computer_turn():
         return
     var gold: int = state.take_gold_found(state.player)
     if gold > 0:
