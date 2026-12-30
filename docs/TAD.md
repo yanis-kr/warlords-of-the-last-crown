@@ -261,6 +261,15 @@ On maps with neutral hamlets (#806), use the highest configured AI difficulty fo
 
 Normal prioritizes a reachable free artifact on day one when no opening hamlet is in sight and gives nearby neutral settlements priority over fragments for three days. Outside Extra Small, Normal and Hard equip fresh armies immediately, route depleted armies toward a recruiting gate after urgent orders and may wait at a recruiting gate below 16 troop leadership when no rival is within three tiles. A lone hero can also hold the recruiting gate under threat. Hard can spend the first day mobilizing Archers, prioritizes Stables then City Walls at an unattended capital (#809) and protects 24 leadership there after day one. It defers discretionary hires at that gate until 16 more leadership is available or a threat appears.
 
+**Hard campaign plan (owner, 2026-12-29, #908).** On every map but Extra Small a Hard rival gathers strength before it marches. Threats and clear chances come first; then:
+
+1. Armies collect the unguarded artifacts, tomes, chests, gold, fragments and improvements they know within 18 squares of an own city (24 for helpers), cheapest first, beat guards where the estimate is Favorable, and explore the land around their cities.
+2. The hero with the highest leadership limit is the champion. Tomes are left to it, it takes experience from chests up to level 8 while at least half its limit is filled, and other heroes join its army while it has room for their troops.
+3. Neutral villages near home are taken as soon as the estimate allows. Every city builds and recruits as before, and armies return for recruits.
+4. The champion marches with troops worth 60 leadership plus 2 for every day, or 90% of its limit. It goes to the nearest rival city it has seen, or explores toward the far corners to find one, and goes home for more before a city that is too strong. The others keep gathering or wait in a city.
+
+The plan uses the same scouting, estimates and commands as a player, and keeps no memory outside the campaign state. `tests/hard_rival_benchmark.gd` measures it.
+
 Tune the provisional values toward a Hard campaign that is very difficult for a human player, using automated simulations for engineering acceptance. Optional human playtests can inform later calibration; they do not block engineering acceptance.
 
 ## 4.5 Guardian placement and map validation
@@ -3434,6 +3443,6 @@ Computer players may survey nearby empty towers and post spare infantry. Hard ca
 
 This device has one autosave and three manual slots, shared by all campaigns. Starting a new campaign creates its first autosave. End Turn stores the incoming human turn after the computer seats have played, or the final campaign outcome. In Hot Seat, commit before showing the next human's private handoff. A canceled or blocked End Turn never advances the autosave, and an autosave never writes to a slot. Tutorials stay isolated. The single save of earlier versions is Slot 1.
 
-Saving asks for a slot, and a filled slot asks before it is replaced. Before a new campaign or an older save takes over the autosave, offer to keep the autosave in a slot, other than the one being restored, if it holds an unfinished campaign past day 1 that no slot has.
+Saving asks for a slot, and a filled slot asks before it is replaced. Before a new campaign takes over the autosave, offer to keep the autosave in a slot if it holds an unfinished campaign past day 1 that no slot has. Loading a save offers no slots: when progress would be lost, it asks once whether to go on, yes or no (owner, 2026-12-29, #910).
 
 Continue Game and Load Campaign always list the autosave and the three slots, with the campaign identity, map, week, day, active kingdom and time of each, or that it is empty or cannot be read. Shared games always resume behind the handoff curtain. Preserve the pending report until acknowledged. Ask before restoring over unsaved progress. Confirm web persistence against the browser's committed copy. A damaged slot may recover its previous verified generation. Keep earlier compatible campaigns available.

@@ -16,6 +16,7 @@ var allowance: int
 var remaining: int
 var day: int
 var army_id: int
+var _open := {}  # see survey()
 
 func _init(known: Dictionary, occupancy: Dictionary, landmarks: Dictionary, army: Dictionary, today: int, selected_id: int) -> void:
     terrain = known
@@ -54,6 +55,16 @@ func costs(budget := -1) -> Dictionary:
             if not clear.has(tile):
                 danger[tile] = possible[tile]
     return {"safe": clear, "danger": danger, "zones": zones, "remaining": remaining}
+
+## Every square with a way at all. A search without a result covers the whole map, so whoever tries many squares
+## asks for this after the first failure.
+func survey() -> void:
+    if _open.is_empty():
+        _open = Movement.reachable(terrain, source, terrain.size() * Movement.MAX_STEP_COST, access, flies, relief)
+        _open[source] = 0
+
+func closed_to(goal: Vector2i) -> bool:
+    return not _open.is_empty() and not _open.has(goal)
 
 func route(goal: Vector2i) -> Dictionary:
     if not terrain.has(goal) or goal == source or access.get(goal) in [Access.BLOCKED, Access.WALL]:

@@ -110,7 +110,7 @@ static func _turns(check: Callable, tree: SceneTree, root: String) -> void:
     Shared._press(main, "ResumeCampaign")
     var untouched: Dictionary = main.state.snapshot()
     Shared._press(main, "Restore1")
-    check.call(main.confirm_dialog.visible and main.confirm_dialog.message.text.contains("autosave of day 2")
+    check.call(main.confirm_dialog.visible and main.confirm_dialog.message.text.contains("(day 2, ")
         and main.state.snapshot() == untouched, "the start screen asks before an older manual save puts a newer autosave at risk")
     main.confirm_dialog.cancel_button.pressed.emit()
     var row: Button = main.start_menu.find_child("Restore0", true, false)
@@ -127,7 +127,7 @@ static func _turns(check: Callable, tree: SceneTree, root: String) -> void:
     main.new_day_report.done.pressed.emit()
     main._open_slots(false)
     Shared._press(main, "Restore1")
-    check.call(main.confirm_dialog.visible and not main.confirm_dialog.message.text.contains("since the last save"),
+    check.call(main.confirm_dialog.visible and main.confirm_dialog.message.text.contains("(day 2, "),
         "a saved running campaign still warns about its newer autosave")
     main.confirm_dialog.cancel_button.pressed.emit()
     main.state.move_direction(1, Vector2i.RIGHT)
@@ -138,13 +138,14 @@ static func _turns(check: Callable, tree: SceneTree, root: String) -> void:
     main.confirm_dialog.cancel_button.pressed.emit()
     check.call(main.state.snapshot() == current, "cancel restore preserves the running campaign")
     Shared._press(main, "Restore1")
-    check.call(main.confirm_dialog.choices.get_node_or_null("SaveSlot1") == null, "the slot being restored is not offered")
+    check.call(main.confirm_dialog.choices.get_child_count() == 0 and main.confirm_dialog.message.text == "Your current progress will be lost.",
+        "loading offers no slots, only a plain question (#910)")
     var listed: Array = main._semantic_entries().map(func(entry: Dictionary) -> String: return entry.name)
-    check.call(listed == ["Keep in Slot 2 · Empty", "Keep in Slot 3 · Empty", "Restore Without Keeping It", "Back"],
+    check.call(listed == ["Yes", "No"],
         "the web page lists every answer: %s" % [listed])
     check.call(_is_default(main.confirm_dialog, main.confirm_dialog.cancel_button), "restoring still defaults to the way back")
-    main.confirm_dialog.choices.get_node("SaveSlot2").pressed.emit()
-    check.call(Slots.read(Slots.slot_path(root, 2)).state.snapshot() == morning.state.snapshot(), "the autosave is kept in the chosen slot")
+    main.confirm_dialog.confirm_button.pressed.emit()
+    check.call(not Slots.exists(Slots.slot_path(root, 2)), "loading writes no other slot")
     check.call(main.state.snapshot() == Save.read(root).state.snapshot() and main.handoff.visible,
         "confirmed restore opens the selected manual slot behind its own curtain")
     main.unconfirmed_slots[auto] = main.write_revision
@@ -153,6 +154,7 @@ static func _turns(check: Callable, tree: SceneTree, root: String) -> void:
     main._resume_campaign(false, root)
     check.call(not main._has_unsaved_progress(), "a failed autosave does not taint an independent confirmed manual save")
     main._write_campaign(false, func(_message: String) -> void: pass, null, root)
+    main._write_campaign(false, func(_message: String) -> void: pass, null, auto)
     main._open_slots(false)
     Shared._press(main, "Restore1")
     check.call(not main.confirm_dialog.visible, "nothing at risk, nothing asked")

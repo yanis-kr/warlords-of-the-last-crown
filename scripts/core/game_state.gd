@@ -6,7 +6,7 @@ const SmallScenario = preload("res://scripts/core/small_scenario.gd")
 const SeededSmallScenario = preload("res://scripts/core/seeded_small_scenario.gd")
 const StandardScenario = preload("res://scripts/core/standard_scenario.gd")
 const LargeScenario = preload("res://scripts/core/large_scenario.gd")
-const MAP_GENERATOR_VERSION := 7
+const MAP_GENERATOR_VERSION := 8
 const EXTRA_SMALL := "extra_small"
 const SMALL := "small"
 const SEEDED_SMALL := "seeded_small"
@@ -24,6 +24,7 @@ const Watch = preload("res://scripts/core/scout_towers.gd")
 const GoldPiles = preload("res://scripts/core/gold_piles.gd")
 const Treasures = preload("res://scripts/core/treasures.gd")
 const LairMountains = preload("res://scripts/core/lair_mountains.gd")
+const OpenLanes = preload("res://scripts/core/open_lanes.gd")
 const MovementPlan = preload("res://scripts/core/movement_plan.gd")
 const Movement = preload("res://scripts/core/movement.gd")
 const HeroLanes = preload("res://scripts/core/hero_lanes.gd")
@@ -906,6 +907,8 @@ func reset(first_player: int, next_scenario := "", seats: Array = []) -> bool:
             # The drawn maps are the same in every campaign, and so are their treasures.
             Treasures.place(layout, cells, rules, 0 if selected_scenario in [EXTRA_SMALL, SMALL] else match_seed,
                 Watch.approaches(watches).keys())
+        if selected_scenario in [SEEDED_SMALL, STANDARD, LARGE]:
+            OpenLanes.lay(layout, rules, match_seed)
     if cells.is_empty() or not Guardians.valid(layout, cells, true) \
             or not Footprints.valid_positions(layout, cells) or not _valid_opening(layout, cells, selected_scenario):
         return false

@@ -36,6 +36,7 @@ func _initialize() -> void:
 func _run_tests() -> void:
     DailyTips.override = 0  # day 1 opens on the map; daily_tips_acceptance.gd turns them on
     preload("res://tests/artifact_marker_acceptance.gd").run(check)
+    preload("res://tests/open_lanes_acceptance.gd").run(check)
     preload("res://tests/v012_milestone_a_acceptance.gd").run(check)
     await preload("res://tests/v012_report_layout_acceptance.gd").run(check, self)
     await preload("res://tests/v014_report_acceptance.gd").run(check, self)
@@ -4566,7 +4567,7 @@ func _restore_manual(instance) -> void:
         if instance.start_menu.slots[index].path == instance.campaign_path:
             _press_start_menu(instance, "Restore%d" % index)
             if instance.confirm_dialog.visible:
-                instance.confirm_dialog.choices.get_node("WithoutKeeping").pressed.emit()
+                instance.confirm_dialog.confirm_button.pressed.emit()
             return
     check(false, "the manual save is available in Continue Game")
 

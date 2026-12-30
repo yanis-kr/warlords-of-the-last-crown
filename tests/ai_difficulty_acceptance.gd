@@ -166,7 +166,7 @@ static func _configured_game(seed_value: int, difficulty: int) -> GameState:
     return game
 
 static func _verify_capital_reserve(check: Callable) -> void:
-    var game := GameState.new(1, 8901)
+    var game := GameState.new(1, 8902)  # the hero is away on day four, so the hire stays as a guard
     check.call(game.reset(1, GameState.SEEDED_SMALL, [
         {"color": "Blue", "civilization": "Human"},
         {"color": "Orange", "civilization": "Human", "ai_difficulty": Difficulty.HARD},
@@ -534,7 +534,9 @@ static func _verify_strategy(check: Callable) -> void:
         var gold: int = game.factions[2].gold
         ComputerOpponent._claim_here(game, army)
         var easy: bool = difficulty == Difficulty.EASY
-        check.call(game.chest_rewards(2).is_empty() != easy and game.factions[2].gold == gold + (0 if easy else 100),
+        # The strongest hero of a Hard rival learns from a chest instead (#908).
+        var paid := 100 if difficulty == Difficulty.NORMAL else 0
+        check.call(game.chest_rewards(2).is_empty() != easy and game.factions[2].gold == gold + paid,
             "only Easy leaves a chest for the player")
         army.troops = {"spearmen": 20}
         game.day = 3

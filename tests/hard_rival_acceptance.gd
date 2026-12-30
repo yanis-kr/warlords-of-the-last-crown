@@ -36,6 +36,7 @@ static func run(check: Callable, _tree: SceneTree) -> void:
         check.call(not goes_home.call(), "%s: nor are troops the army may not take" % scenario)
     _trip(check)
     _home_command(check)
+    _campaign_plan(check)
 
 ## On Extra Small one of two Hard heroes stays at the capital for the opening days (#901).
 static func _home_command(check: Callable) -> void:
@@ -127,3 +128,33 @@ static func _trip(check: Callable) -> void:
     var now: int = Game.Movement.leadership_used(game.factions[1].armies[id].troops)
     check.call(away and promised > 0 and now >= 4 * int(Game.Movement.TROOPS.spearmen.leadership) + promised,
         "a depleted army comes home and leaves fuller: %d promised, %d now" % [promised, now])
+
+## The owner's plan for Hard on larger maps: gather near home, one champion, villages, then the march (#908).
+static func _campaign_plan(check: Callable) -> void:
+    for map_seed in [101, 105, 107]:
+        var game := Game.new(1, map_seed)
+        game.reset(1, Game.SEEDED_SMALL, [{"color": "Blue", "civilization": "Human"},
+            {"color": "Orange", "civilization": "Human", "ai_difficulty": Game.AiDifficulty.HARD}])
+        var fortress: Dictionary = game.factions[1].capital
+        fortress.garrison = {"spearmen": 600}
+        fortress.garrison_origins = Game.TroopRoster.from_counts(fortress.garrison, "Human")
+        var home: Vector2i = game.factions[2].capital.tile
+        var near := func() -> int:
+            return game.locations.keys().filter(func(tile: Vector2i) -> bool:
+                var site: Dictionary = game.locations[tile]
+                return AI._range(tile, home) <= 15 and (site.has("chest") or site.has("tome") or (site.has("artifact") and not site.guarded))).size()
+        var at_first: int = near.call()
+        while game.day <= 18:
+            if game.player == 1:
+                game.end_turn(1)
+            else:
+                AI.play_turn(game)
+        var cities := game.settlements().filter(func(city: Dictionary) -> bool: return city.owner == 2).size()
+        var strongest := 0
+        for army: Dictionary in game.factions[2].armies.values():
+            strongest = maxi(strongest, Game.Movement.leadership_used(army.troops))
+        check.call(cities >= 3, "map %d: a Hard rival holds three cities by day 18: %d" % [map_seed, cities])
+        check.call(near.call() * 2 <= at_first, "map %d: most treasures near its home are gone: %d of %d left" % [map_seed, near.call(), at_first])
+        check.call(strongest >= 90, "map %d: one strong army, not several small ones: %d" % [map_seed, strongest])
+    var calm := Game.new(1, 101, Game.SEEDED_SMALL)
+    check.call(not AI._presses(calm), "Normal does not follow the plan")
