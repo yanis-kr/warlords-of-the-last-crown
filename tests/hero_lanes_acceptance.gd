@@ -7,6 +7,7 @@ const Movement = preload("res://scripts/core/movement.gd")
 const CampaignSave = preload("res://scripts/core/campaign_save.gd")
 
 static func run(check: Callable) -> void:
+    _opening_room(check)
     _shares(check)
     _joining_and_parting(check)
     _moving(check)
@@ -17,6 +18,26 @@ static func run(check: Callable) -> void:
     _new_heroes(check)
     _artifacts(check)
     _saves(check)
+
+## The whole starting army fits in the starting capital, and construction keeps that room (#918).
+static func _opening_room(check: Callable) -> void:
+    for map: String in [Game.EXTRA_SMALL, Game.SMALL, Game.STANDARD, Game.LARGE]:
+        var game := Game.new(1, 42, map)
+        for faction: Dictionary in game.factions.values():
+            var city: Dictionary = faction.capital
+            var army: Dictionary = faction.armies.values()[0]
+            check.call(city.garrison_capacity == 40 + city.capacity_bonus - Game.Scenario.CAPITAL_ROOM_BONUS
+                and Movement.leadership_used(city.garrison) + Movement.leadership_used(army.troops) <= city.garrison_capacity,
+                "lanes: on map %s a starting capital has room for its starting army" % map)
+    var opening := Game.new(1, 42, Game.EXTRA_SMALL)
+    var home: Dictionary = opening.factions[1].capital
+    var hero: int = opening.selected_army(1).heroes[0].id
+    var all := {"spearmen": 18, "archers": 8}
+    check.call(_change(opening, hero, home.tile, [{}, all]).get("success", false) and home.garrison == all,
+        "lanes: on day 1 the hero can leave every troop in the castle")
+    home.pending_construction = {"building": "Town Hall", "completes_day": 3}
+    Game.Construction.complete_due(home, 3)
+    check.call(home.garrison_capacity == 50, "lanes: a Town Hall adds to the starting room")
 
 ## Aldric (hero 1) at the gate of the capital, with a second hero (hero 3) in an army of their own beside him.
 static func _city() -> Dictionary:

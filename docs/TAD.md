@@ -1223,7 +1223,7 @@ Initial military configuration:
 
 The garrison, mobile army and recruitment reserve are independent troop containers.
 
-The starting capital has a garrison capacity of 30 leadership points.
+The starting capital has a garrison capacity of 40 leadership points, so the whole starting army (34) fits in it (owner decision of 2026-12-30, #918).
 
 The eight starting Archers are provided by the scenario despite the absence of an Archery Range.
 
@@ -1342,13 +1342,14 @@ Garrison capacity is measured using ordinary troop leadership costs.
 | Town Hall | +10 |
 | City Hall instead of Town Hall | +30 |
 | City Walls | +20 |
+| Starting capital, whatever its buildings | +10 |
 
-Maximum ordinary garrison capacity: 80.
+Maximum ordinary garrison capacity: 80, or 90 in a starting capital.
 
 | Development | Capacity |
 |---|---:|
 | Undeveloped hamlet | 20 |
-| Starting capital | 30 |
+| Starting capital | 40 |
 | Town with Tavern | 40 |
 | City with Tavern | 60 |
 | City with Tavern and Walls | 80 |
@@ -1917,7 +1918,7 @@ Compare available army capacities:
 | Starting Ranger | 50 |
 | Starting Warlord | 60 |
 | Starting Warden | 60 |
-| Fully developed city garrison | 80 |
+| Fully developed city garrison | 80, or 90 in a starting capital |
 | Combined Warlord, Warden and Ranger | 170 |
 
 An empty fully developed city garrison can accommodate one complete military production cycle.
@@ -3220,7 +3221,7 @@ They remain adjustable through balance testing.
 | Ballista recruitment price | 375 |
 | Dragon production cycle | Ten days |
 | Dragon maximum reserve | One |
-| Maximum developed garrison | Eighty leadership |
+| Maximum developed garrison | Eighty leadership, ninety in a starting capital |
 | Fully developed city income | 275 gold/day |
 | Full regular troop recruitment cost | 1,375 gold/five days |
 
