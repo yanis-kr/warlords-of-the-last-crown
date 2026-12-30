@@ -131,13 +131,17 @@ static func facts(report: Dictionary, number: int, side: int) -> Dictionary:
         result.heroes_lost = loss.get("hero_ids", []).size()
     return result
 
+## The flat defense for everyone: City Walls give more than a watchtower does.
+static func _flat(bonus: int) -> String:
+    return translated("walls +%d" if bonus >= Battle.CITY_WALLS.defense else "tower +%d") % bonus
+
 ## What one cell says and in which color: green helps that army, red hurts it, grey is neither.
 static func value(kind: String, side: Dictionary, force: Dictionary) -> Dictionary:
     var missing := {"text": translated("not recorded"), "color": EVEN}
     if kind in ["attack", "defense"] and side.has(kind) and not side.get("has_troops", true):
         # The bonus works on troops only; walls protect the heroes too.
         if kind == "defense" and side.get("walls", 0) > 0:
-            return {"text": translated("no troops") + " · " + translated("walls +%d") % side.walls, "color": GOOD}
+            return {"text": translated("no troops") + " · " + _flat(side.walls), "color": GOOD}
         return {"text": translated("no troops"), "color": EVEN}
     match kind:
         "attack":
@@ -147,7 +151,7 @@ static func value(kind: String, side: Dictionary, force: Dictionary) -> Dictiona
                 return missing
             var shown := _signed(side.defense)
             if side.walls > 0:
-                shown.text += " · " + translated("walls +%d") % side.walls
+                shown.text += " · " + _flat(side.walls)
                 shown.color = GOOD
             return shown
         "luck":
