@@ -202,9 +202,9 @@ static func _screen(check: Callable, tree: SceneTree) -> void:
         for frame in 3:
             await tree.process_frame
         var notice = Gains.Notice.current(instance.map_shell)
-        check.call(game.leadership(army) == held + 5 * heroes and not instance.reward_panel.visible and not instance.visit_button.visible,
+        check.call(game.leadership(army) == held + 10 * heroes and not instance.reward_panel.visible and not instance.visit_button.visible,
             "%d heroes: walking onto a place asks nothing" % heroes)
-        check.call(notice != null and notice.heading.text == "Warrior's Academy" and notice.lines.text.contains("+5 leadership")
+        check.call(notice != null and notice.heading.text == "Warrior's Academy" and notice.lines.text.contains("+10 leadership")
             and army.heroes.all(func(hero: Dictionary) -> bool: return notice.lines.text.contains(hero.name)), "%d heroes: a card says who gained what" % heroes)
         instance.free()
         await tree.process_frame

@@ -2126,9 +2126,9 @@ Examples:
 - Ranger's Lodge.
 - Fountain of Endurance.
 - Library.
-- Raven Shrine (a small experience boost).
+- Raven Shrine (experience, half as much as a Library).
 
-Improvement locations help the hero's troops or give experience; none raises the hero's personal attack, defense or HP (owner, 2026-12-22). On Extra Small: Warrior's Academy +5 leadership, Ranger's Lodge +1 scouting, Library +200 XP, Fountain of Endurance +5 percentage points troop defense (it was +5 hero HP; heroes keep HP gained before the change). Small, Standard and Large have the same four places for every kingdom, two near home and two farther out; computer rivals make a detour for one they have scouted (#720). They also have a Raven Shrine near home, +50 XP (#729); Extra Small does not.
+Improvement locations help the hero's troops or give experience; none raises the hero's personal attack, defense or HP (owner, 2026-12-22). On Extra Small: Warrior's Academy +10 leadership, Ranger's Lodge +1 scouting, Library +200 XP, Fountain of Endurance +5 percentage points troop defense (it was +5 hero HP; heroes keep HP gained before the change). Small, Standard and Large have the same four places for every kingdom, two near home and two farther out; computer rivals make a detour for one they have scouted (#720). They also have a Raven Shrine near home, +100 XP (#729); Extra Small does not. Since 1.0.0 the Academy gives +10 leadership instead of +5, and the Shrine +100 XP instead of +50 (owner, 2026-12-30, #931); a campaign saved earlier keeps the values it was started with.
 
 Whoever arrives benefits at once, without a question: every hero of the army who has not been there yet (owner, 2026-12-29, #892). A card names the place, the bonus and the heroes. A hero who joins an army that already stands there uses Visit, which also asks nothing.
 
@@ -2147,7 +2147,7 @@ Death and resurrection do not reset eligibility.
 | First capture of a particular settlement by faction | 200 |
 | Each later capture by the same faction, even undefended (#827) | 25 |
 | Library visit | 200 |
-| Raven Shrine visit | 50 |
+| Raven Shrine visit | 100 |
 | Ancient Tome, each hero of the army | 200 |
 
 Conquest XP is shared by surviving capturing heroes separately from ordinary combat XP. Entering a friendly settlement grants neither reward.

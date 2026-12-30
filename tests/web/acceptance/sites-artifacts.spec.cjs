@@ -126,11 +126,11 @@ test('@acceptance artifacts and improvement sites on the showcase campaign', asy
     expect(stat(h).xp).toBeGreaterThanOrEqual((start.xp || 0) + 200);
     await H.shot(s, '65-site-library');
   });
-  await step("Warrior's Academy adds +5 leadership once", async () => {
+  await step("Warrior's Academy adds +10 leadership once", async () => {
     await go('Move East');
     await unasked("Warrior's Academy");
     const { h } = await hero();
-    expect(h.leadership).toBe(start.leadership + 5);
+    expect(h.leadership).toBe(start.leadership + 10);
     await H.shot(s, '66-site-academy');
   });
   expect(true).toBe(true);

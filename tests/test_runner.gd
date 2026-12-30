@@ -1475,9 +1475,9 @@ func _test_improvement_sites() -> void:
     army.tile = visits.leadership
     check(not game.visit_improvement(2, warlord.id) and not game.visit_improvement(1, 2),
         "the visiting hero must belong to the current army")
-    check(game.visit_improvement(1, warlord.id) and warlord.leadership == 65
+    check(game.visit_improvement(1, warlord.id) and warlord.leadership == 70
         and not game.visit_improvement(1, warlord.id), "the Academy increases one hero's leadership once")
-    check(game.visit_improvement(1, companion.id) and game.leadership(army) == 130,
+    check(game.visit_improvement(1, companion.id) and game.leadership(army) == 140,
         "a second hero can independently improve at the same location")
     var split_tile: Vector2i = army.tile + Vector2i.DOWN
     check(game.split_army(1, companion.id, {}, split_tile), "an improved hero can leave their original army")
