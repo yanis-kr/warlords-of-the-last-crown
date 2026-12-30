@@ -30,7 +30,7 @@ static func _covers(check: Callable, main) -> void:
             if child is Control and not child is BlockingWindow and child.anchor_right == 1.0 and child.anchor_bottom == 1.0 \
                     and child.anchor_left == 0.0 and child.anchor_top == 0.0 and child.mouse_filter == Control.MOUSE_FILTER_STOP:
                 others.append(child)
-    check.call(others.all(func(cover: Control) -> bool: return cover is ColorRect or cover in [main.start_menu, main.confirm_dialog]),
+    check.call(others.all(func(cover: Control) -> bool: return cover is ColorRect or cover in [main.start_menu, main.campaign_introduction, main.confirm_dialog]),
         "a window over the whole game uses blocking_window.gd: %s" % [others.map(func(cover: Control) -> String: return cover.name)])
 
 static func _listed(main) -> Array:

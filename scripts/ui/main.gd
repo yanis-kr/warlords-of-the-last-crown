@@ -6694,7 +6694,9 @@ func _sync_web_semantics() -> void:
         for label: Label in watchtower_panel.find_children("*", "Label", true, false):
             if label.is_visible_in_tree() and not label.text.strip_edges().is_empty():
                 settlement_text.append(label.text)
-    for screen: Control in [start_menu, campaign_introduction, confirm_dialog, guided_bar, handoff]:
+    if campaign_introduction.is_visible_in_tree():  # read aloud when the page turns
+        route_status = campaign_introduction.story.text
+    for screen: Control in [start_menu, confirm_dialog, guided_bar, handoff]:
         if screen.is_visible_in_tree():
             for label: Label in screen.find_children("*", "Label", true, false):
                 if label.is_visible_in_tree() and not label.text.is_empty():

@@ -132,10 +132,12 @@ func fit(css_unit: float) -> void:
     queue_redraw()
 
 func _process(delta: float) -> void:
-    _shown += delta
+    _shown += minf(delta, 0.1)  # a slow frame does not swallow the fade
     if _shown >= FADE_SECONDS:
         _before = -1
-    if _shown >= ZOOM_SECONDS:
+        if page + 1 < SCENES.size():
+            _art(page + 1)  # ready before the next tap, and loaded when nothing moves much
+    if _shown >= (FADE_SECONDS if ReducedMotion.enabled() else ZOOM_SECONDS):
         set_process(false)
     queue_redraw()
 
@@ -193,9 +195,7 @@ func _turn_to(index: int) -> void:
     for kept: int in _textures.keys():
         if kept != page and kept != _before:
             _textures.erase(kept)
-    if page + 1 < SCENES.size():
-        _art.call_deferred(page + 1)  # ready before the next tap
-    set_process(not ReducedMotion.enabled())
+    set_process(true)
     queue_redraw()
     presentation_changed.emit()
 

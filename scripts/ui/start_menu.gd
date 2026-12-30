@@ -94,8 +94,10 @@ func open_guide() -> void:
     over_campaign = true
     _show("guide")
 
+## Back from the story.
 func open_legend() -> void:
     _show("legend")
+    find_child("WatchStory", true, false).grab_focus()
 
 func open_setup(summary: String, running := false) -> void:
     over_campaign = running

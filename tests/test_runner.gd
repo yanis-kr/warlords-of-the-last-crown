@@ -4651,6 +4651,8 @@ func _test_campaign_introduction() -> void:
         captions_match = captions_match and presentation.contains("| %s |" % intro.SCENES[index].caption) \
             and load(intro.SCENES[index].art) is Texture2D
     check(captions_match, "six paintings have the approved captions")
+    check(instance._semantic_entries().map(func(entry: Dictionary) -> String: return entry.name) == ["Skip Introduction", "Next"]
+        and not instance._map_is_free(), "nothing but the story can be used while it is open: %s" % [instance._semantic_entries()])
     var previous_size := root.size
     for window_size: Vector2i in [Vector2i(390, 664), Vector2i(390, 844), Vector2i(844, 390), Vector2i(1280, 720)]:
         root.size = window_size
@@ -4687,7 +4689,7 @@ func _test_campaign_introduction() -> void:
     ReducedMotion.override = 1
     intro.open(instance.ui_unit)
     intro.begin_button.pressed.emit()
-    check(not intro.is_processing() and intro._before == -1, "with Reduce Motion on they change without fade or zoom")
+    check(intro._before == -1, "with Reduce Motion on they change without fade or zoom")
     ReducedMotion.override = motion
     check(not intro.seen(fresh), "the story counts as seen only when it is over")
     var opening: Dictionary = instance.state.snapshot()
@@ -7587,7 +7589,8 @@ func _test_legend_screen() -> void:
         check(intro.visible and intro.begin_button.text == "Close", "a replay ends with Close, not with a campaign")
         intro.begin_button.pressed.emit()
         check(not intro.visible and menu.visible and menu.page == "legend" and instance.state.snapshot() == snapshot
-            and not instance.board.is_visible_in_tree(), "and returns to the Legend")
+            and not instance.board.is_visible_in_tree() and menu.find_child("WatchStory", true, false).has_focus(),
+            "and returns to the Legend with the focus where it was")
         _press_start_menu(instance, "Back")
         _press_start_menu(instance, "OpenGameGuide")
         var topics: Array = preload("res://scripts/ui/game_guide.gd").topics()
