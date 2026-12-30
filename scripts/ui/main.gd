@@ -4458,31 +4458,33 @@ func _leave_for_main_menu() -> void:
     ]
     confirm_dialog.choose(tr("Leave This Campaign?"), tr("You have progress that is not saved."), answers, tr("Cancel"))
 
+## Loading is deliberate: one yes or no, only when there is progress to lose, and no offer to keep it elsewhere (#910).
 func _request_restore(path: String) -> void:
     var action := _resume_campaign.bind(not start_menu.over_campaign, path)
-    if path == CampaignSlots.auto_path(campaign_path):
-        if start_menu.over_campaign:
-            _confirm_leaving(tr("Restore this save?"), tr("Restore"), action)
-        else:
-            action.call()
-        return
-    _protect_autosave(tr("Restore this save?"), tr("Restore"), tr("Restore Without Keeping It"), action, path)
+    var losing := tr("Your current progress will be lost.") if start_menu.over_campaign and _has_unsaved_progress() else ""
+    if losing.is_empty() and path != CampaignSlots.auto_path(campaign_path):
+        var risk := CampaignSlots.unkept_autosave(campaign_path)
+        if not risk.is_empty():
+            losing = tr("Your current progress (day %d, %s) will be lost.") % [risk.day, risk.kingdom]
+    if losing.is_empty():
+        action.call()
+    else:
+        confirm_dialog.ask(tr("Load this save?"), losing, tr("Yes"), tr("No"), action)
 
-## Another campaign, or an older save, is about to take over the one autosave. Progress that is in no slot can be kept.
-## The slot being restored is no place to keep it. Without one a new campaign was asked for, and starting it is the default (#859).
-func _protect_autosave(title: String, confirm_text: String, without_text: String, action: Callable, restoring := "") -> void:
+## A new campaign is about to take over the one autosave. Progress that is in no slot can be kept; starting is the default (#859).
+func _protect_autosave(title: String, confirm_text: String, without_text: String, action: Callable) -> void:
     var risk := CampaignSlots.unkept_autosave(campaign_path)
     if risk.is_empty():
         if start_menu.over_campaign:
-            _confirm_leaving(title, confirm_text, action, restoring.is_empty())
+            _confirm_leaving(title, confirm_text, action)
         else:
             action.call()
         return
     var body := tr("The autosave of day %d, %s, is in no slot. The next autosave replaces it.") % [risk.day, risk.kingdom]
     if start_menu.over_campaign and _has_unsaved_progress():
         body = tr("Your progress since the last save will be lost.") + "\n\n" + body
-    var answers := _slot_answers(func(path: String) -> void: _keep_autosave(path, confirm_text, action), tr("Keep in %s"), restoring)
-    answers.append({"name": "WithoutKeeping", "text": without_text, "action": action, "default": restoring.is_empty()})
+    var answers := _slot_answers(func(path: String) -> void: _keep_autosave(path, confirm_text, action), tr("Keep in %s"))
+    answers.append({"name": "WithoutKeeping", "text": without_text, "action": action, "default": true})
     confirm_dialog.choose(title, body, answers, tr("Back"))
 
 func _keep_autosave(path: String, confirm_text: String, action: Callable) -> void:
@@ -4502,10 +4504,10 @@ func _keep_autosave(path: String, confirm_text: String, action: Callable) -> voi
         confirm_dialog.ask(tr("Could not keep the autosave"), tr("Going on will lose it."), confirm_text, tr("Back"), action)
 
 ## The three slots as answers. A filled one asks before `pick` gets its path.
-func _slot_answers(pick: Callable, wording := "%s", except := "") -> Array[Dictionary]:
+func _slot_answers(pick: Callable, wording := "%s") -> Array[Dictionary]:
     var answers: Array[Dictionary] = []
     for entry in CampaignSlots.catalog(campaign_path):
-        if entry.automatic or entry.path == except:
+        if entry.automatic:
             continue
         var slot := tr("Slot %d") % entry.slot
         var content := tr("Day %d · %s") % [entry.day, entry.kingdom] if entry.status == "saved" \
@@ -4578,9 +4580,9 @@ func _start_chosen_campaign(choices: CampaignChoices) -> void:
     _adopt_new_campaign(candidate)
 
 ## Asks first only when the running campaign has progress that is not in the save.
-func _confirm_leaving(title: String, confirm_text: String, action: Callable, go_on := false) -> void:
+func _confirm_leaving(title: String, confirm_text: String, action: Callable) -> void:
     if _has_unsaved_progress():
-        confirm_dialog.ask(title, tr("Your progress since the last save will be lost."), confirm_text, tr("Cancel"), action, go_on)
+        confirm_dialog.ask(title, tr("Your progress since the last save will be lost."), confirm_text, tr("Cancel"), action, true)
     else:
         action.call()
 

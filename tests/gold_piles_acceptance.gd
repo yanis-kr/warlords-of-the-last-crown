@@ -97,7 +97,11 @@ static func _only_gold(check: Callable) -> void:
         for tile: Vector2i in game.locations:  # the treasures come even later (#892)
             if not layout.locations.has(tile) and (game.locations[tile].has("tome") or game.locations[tile].has("chest")):
                 others.erase(tile)
-        same = same and layout.terrain == game.terrain and layout.locations == others and layout.burial_tile == game.burial_tile
+        same = same and layout.locations == others and layout.burial_tile == game.burial_tile
+        # Grass lanes lead to the gold and the treasures as well, so they are laid with those in place (#909).
+        layout.locations = game.locations
+        Game.OpenLanes.lay(layout, rules, 5)
+        same = same and layout.terrain == game.terrain
     check.call(same, "the rest of a map is the same as without the gold")
 
 ## Puts the first army beside a pile, on a square from which it can step onto it.

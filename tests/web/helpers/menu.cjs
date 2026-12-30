@@ -76,7 +76,7 @@ async function restoreSlot(page, frame, type = 'Slot 1') {
   const row = () => controlNames(frame).then(names => names.find(n => n.startsWith(type + ' · ')));
   await expect.poll(row, { timeout: 15000 }).toBeTruthy();
   await tapControl(page, frame, await row(), { wait: 2000 });
-  if ((await controlNames(frame)).includes('Restore Without Keeping It')) await tapControl(page, frame, 'Restore Without Keeping It', { wait: 2000 });
+  if ((await controlNames(frame)).includes('Yes')) await tapControl(page, frame, 'Yes', { wait: 2000 });
 }
 
 module.exports = { closeFirstTip, chooseSaveSlot, restoreSlot, controlNames, controlBox, tapControl, startNewCampaign, startRetainedCampaign, openGuidedTutorial };

@@ -36,6 +36,8 @@ static func run(check: Callable, _tree: SceneTree) -> void:
         check.call(not goes_home.call(), "%s: nor are troops the army may not take" % scenario)
     _trip(check)
     _home_command(check)
+    _campaign_plan(check)
+    _two_gates(check)
 
 ## On Extra Small one of two Hard heroes stays at the capital for the opening days (#901).
 static func _home_command(check: Callable) -> void:
@@ -127,3 +129,84 @@ static func _trip(check: Callable) -> void:
     var now: int = Game.Movement.leadership_used(game.factions[1].armies[id].troops)
     check.call(away and promised > 0 and now >= 4 * int(Game.Movement.TROOPS.spearmen.leadership) + promised,
         "a depleted army comes home and leaves fuller: %d promised, %d now" % [promised, now])
+
+## Before a capital too strong for it, a champion that remembers another one waits instead of pacing between them (#908).
+static func _two_gates(check: Callable) -> void:
+    var game := Game.new(1, 12)
+    game.reset(1, Game.STANDARD, [{"color": "Blue", "civilization": "Human", "ai_difficulty": Game.AiDifficulty.HARD},
+        {"color": "Orange", "civilization": "Human"}, {"color": "Purple", "civilization": "Human"}, {"color": "Green", "civilization": "Human"}])
+    game.ai_difficulties[1] = Game.AiDifficulty.HARD
+    var strong: Dictionary = game.factions[2].capital
+    strong.garrison = {"spearmen": 900}
+    strong.garrison_origins = Game.TroopRoster.from_counts(strong.garrison, "Human")
+    var army := game.selected_army(1)
+    army.troops = {"spearmen": 100}
+    army.troop_origins = Game.TroopRoster.from_counts(army.troops, "Human")
+    for tile: Vector2i in game.terrain:
+        game._explored[1][tile] = true
+    for direction: Vector2i in Game.Movement.DIRECTIONS:
+        var beside: Vector2i = strong.tile + direction * 3
+        if Game.Movement.is_ground_passable(game.terrain, beside) and not game.is_wall(beside) and not game.locations.has(beside):
+            army.tile = beside
+            break
+    game._update_scouting(1)
+    var order := func() -> Dictionary:
+        return AI._march(game, game._movement_plan(1), army, game.owned_settlements(1), {})
+    check.call(game.tile_visibility(1, strong.tile) == Game.Visibility.VISIBLE and order.call() == {"hold": true},
+        "the champion waits before a capital too strong for it")
+    var other: Vector2i = game.factions[3].capital.tile
+    game.factions[1].get_or_add("scouted_owners", {})[other] = 3
+    check.call(game.tile_visibility(1, other) != Game.Visibility.VISIBLE and order.call() == {"hold": true},
+        "and does not leave for another it remembers: %s" % order.call())
+    strong.garrison = {"spearmen": 1}
+    strong.garrison_origins = Game.TroopRoster.from_counts(strong.garrison, "Human")
+    check.call(order.call().has("move"), "a capital it can take is stormed: %s" % order.call())
+
+## The owner's plan for Hard on larger maps: gather near home, one champion, villages, then the march (#908).
+static func _campaign_plan(check: Callable) -> void:
+    for map_seed in [101, 105, 107]:
+        var game := Game.new(1, map_seed)
+        game.reset(1, Game.SEEDED_SMALL, [{"color": "Blue", "civilization": "Human"},
+            {"color": "Orange", "civilization": "Human", "ai_difficulty": Game.AiDifficulty.HARD}])
+        var fortress: Dictionary = game.factions[1].capital
+        fortress.garrison = {"spearmen": 600}
+        fortress.garrison_origins = Game.TroopRoster.from_counts(fortress.garrison, "Human")
+        var home: Vector2i = game.factions[2].capital.tile
+        var near := func() -> int:
+            return game.locations.keys().filter(func(tile: Vector2i) -> bool:
+                var site: Dictionary = game.locations[tile]
+                return AI._range(tile, home) <= 15 and (site.has("chest") or site.has("tome") or (site.has("artifact") and not site.guarded))).size()
+        var at_first: int = near.call()
+        while game.day <= 18:
+            if game.player == 1:
+                game.end_turn(1)
+            else:
+                AI.play_turn(game)
+        var cities := game.settlements().filter(func(city: Dictionary) -> bool: return city.owner == 2).size()
+        var strongest := 0
+        for army: Dictionary in game.factions[2].armies.values():
+            strongest = maxi(strongest, Game.Movement.leadership_used(army.troops))
+        check.call(cities >= 3, "map %d: a Hard rival holds three cities by day 18: %d" % [map_seed, cities])
+        check.call(near.call() * 2 <= at_first, "map %d: most treasures near its home are gone: %d of %d left" % [map_seed, near.call(), at_first])
+        check.call(strongest >= 90, "map %d: one strong army, not several small ones: %d" % [map_seed, strongest])
+        if map_seed == 105:
+            continue
+        # The fortress is too strong for it. The champion waits or fetches troops, but does not pace to and fro.
+        var trail: Array[Vector2i] = []
+        var turned := 0
+        while game.day <= 30:
+            if game.player == 1:
+                game.end_turn(1)
+                continue
+            AI.play_turn(game)
+            var armies: Dictionary = game.factions[2].armies
+            if armies.is_empty():
+                continue
+            var tile: Vector2i = armies.values().reduce(func(a: Dictionary, b: Dictionary) -> Dictionary:
+                return b if Game.Movement.leadership_used(b.troops) > Game.Movement.leadership_used(a.troops) else a).tile
+            if trail.size() > 1 and trail[-2] == tile and trail[-1] != tile:
+                turned += 1
+            trail.append(tile)
+        check.call(turned <= 2, "map %d: before a city too strong the champion does not pace: %d times back" % [map_seed, turned])
+    var calm := Game.new(1, 101, Game.SEEDED_SMALL)
+    check.call(not AI._presses(calm), "Normal does not follow the plan")
