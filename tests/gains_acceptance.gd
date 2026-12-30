@@ -41,13 +41,14 @@ static func site(instance: Node, entry: Dictionary) -> void:
     instance.state.locations[tile] = entry
 
 ## An undefended neutral town beside the hero, taken by the ordinary attack.
-static func capture(instance: Node) -> Dictionary:
+static func capture(instance: Node, buildings: Array = []) -> Dictionary:
     var state = instance.state
     var army: Dictionary = state.selected_army(state.player)
     var tile: Vector2i = army.tile + Vector2i.RIGHT
     state.locations.erase(army.tile)
     state.hamlets[tile] = Settlement.create(tile, "Human", 0, {})
     state.hamlets[tile].name = "Eastford"
+    state.hamlets[tile].buildings.append_array(buildings)
     state._update_scouting(state.player)
     instance.board.selected = true
     instance.attacking_army_id = state.army_id_at(state.player, army.tile)
