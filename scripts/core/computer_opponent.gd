@@ -1202,6 +1202,8 @@ const SEARCH_STRIDE := 24
 const REFILL_LEAST := 12
 ## A marching army goes back for recruits that add at least one part in so many to it.
 const DEPOT_SHARE := 3
+## Once on the road a smaller part is enough: the recruits on offer change a little every day, and it would turn around.
+const DEPOT_SHARE_ON_THE_ROAD := 4
 ## Up to this level a chest teaches the champion instead of paying the kingdom.
 const TRAINING_LEVEL := 8
 
@@ -1311,8 +1313,8 @@ static func _march(game: GameState, plan: GameState.MovementPlan, army: Dictiona
         var far := _range(army.tile, b)
         return near < far or (near == far and a < b))
     if barred or not gates.is_empty():
-        # The same rule in sight of the gate and out of it, or the army would turn around every day.
-        var depot := _depot(game, army, cities)
+        # In sight of the gate and out of it, or the army would turn around every day.
+        var depot := _depot(game, army, cities, DEPOT_SHARE if barred else DEPOT_SHARE_ON_THE_ROAD)
         if depot != NO_TARGET:
             var order := _approach(game, plan, depot, true, visited)
             if order.has("move"):
@@ -1337,14 +1339,14 @@ static func _march(game: GameState, plan: GameState.MovementPlan, army: Dictiona
     return {"move": next} if next != NO_TARGET and _may_walk(game, plan, next, visited) else {}
 
 ## The nearest own city with so many recruits for the army that it is worth going back for them.
-static func _depot(game: GameState, army: Dictionary, cities: Array[Dictionary]) -> Vector2i:
+static func _depot(game: GameState, army: Dictionary, cities: Array[Dictionary], share: int) -> Vector2i:
     var rivals := _visible_rivals(game)
     var best := NO_TARGET
     for city: Dictionary in cities:
         if city.tile == army.tile or GameState.Economy.is_occupied(city) \
                 or (best != NO_TARGET and _range(army.tile, city.tile) >= _range(army.tile, best)):
             continue
-        if _refill_gain(game, army, city, rivals) * DEPOT_SHARE >= Movement.leadership_used(army.troops):
+        if _refill_gain(game, army, city, rivals) * share >= Movement.leadership_used(army.troops):
             best = city.tile
     return best
 
