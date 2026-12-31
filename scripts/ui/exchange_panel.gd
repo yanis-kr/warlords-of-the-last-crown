@@ -373,11 +373,9 @@ func _join_or_part() -> void:
         refresh()
         _say(tr("They now travel as one army.") if result.get("success", false) else tr("They cannot join here."), not result.get("success", false))
     var both := [armies[ids[0]], armies[ids[1]]]
-    var spent := Movement.greater_spent(both[0].movement_spent, both[1].movement_spent)
-    for army: Dictionary in both:
-        if Movement.greater_spent(army.movement_spent, spent) != army.movement_spent:
-            moves.ask(tr("Join armies"), tr("%s has more moves left. Together they are as tired as the other army until tomorrow, even if they part again.") %
-                tr(" and ").join(PackedStringArray(army.heroes.map(func(hero: Dictionary) -> String: return hero.name))), tr("Join"), join)
+    for troop: String in both[0].troops:
+        if both[0].troops[troop] > 0 and both[1].troops.get(troop, 0) > 0 and Movement.stack_spent(both[0], troop) != Movement.stack_spent(both[1], troop):
+            moves.ask(tr("Join armies"), tr("Matching troop stacks keep the lower remaining movement, even if the heroes part again."), tr("Join"), join)
             return
     join.call()
 

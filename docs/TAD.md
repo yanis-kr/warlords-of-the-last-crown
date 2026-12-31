@@ -215,11 +215,11 @@ If the last flyer dies above mountains or water, the heroes there are lost; thei
 
 ## 6.5 Tiredness
 
-An army that has spent part of its movement keeps that share spent, whatever happens to it. Merging, splitting, transfers, artifacts, hiring and resurrection never give movement back.
+During transfers, heroes and each troop type keep their own remaining movement. Only stacks of the same type share the lower remaining amount when combined. The army can travel only as far as its most limited member. Returning a stack preserves its remaining movement.
 
-- A merged army is as tired as the more tired of the two. Both halves of a split are as tired as the whole was.
+- Heroes retain their individual fatigue when joining or parting. Troops of the same type share fatigue within the army. A departing group pays for any step it takes.
 - A garrison keeps one state for each kind of troop (#888). When fresh and tired troops of one kind come together there, all are as tired as the tired ones until the next day.
-- The game asks before a transfer that costs any troops movement. The Recruit tab says so before payment when recruits join a tired stack (#896).
+- The game asks before a transfer that costs any troops movement. Troop portraits show remaining MP in individual lanes. Tap twice for details. The Recruit tab says so before payment when recruits join a tired stack (#896).
 - The one exception is a level-up that raises the army's allowance: the added points can be used the same day (chapter 10).
 
 ## 6.6 Who can travel

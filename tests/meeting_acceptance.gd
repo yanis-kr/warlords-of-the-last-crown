@@ -17,7 +17,7 @@ static func run(check: Callable) -> void:
         and game.factions[1].armies[source_id].troops.spearmen == 6
         and game.factions[1].armies[target_id].troops.spearmen == 2
         and game.army_origins(game.factions[1].armies[target_id]).spearmen == {"Human": 2}
-        and game.factions[1].armies[target_id].movement_spent == Vector2i(3, 4),
+        and Game.Movement.stack_spent(game.factions[1].armies[target_id], "spearmen") == Vector2i(3, 4),
         "exchange conserves origins and transfers the worse fatigue without movement")
     var after := game.snapshot()
     check.call(game.transfer_troops(1, source_id, target_id, batches, offer).reason == "state_changed"
@@ -86,7 +86,7 @@ static func run(check: Callable) -> void:
     source.movement_spent = Vector2i(0, 1)
     var withdraw := game.preview_garrison_transfer(1, source_id, gate, true, batches)
     check.call(withdraw.available and game.transfer_garrison(1, source_id, gate, true, batches, withdraw).success
-        and source.movement_spent == Vector2i(3, 4), "withdrawing fatigued troops cannot refresh movement")
+        and Game.Movement.stack_spent(source, "spearmen") == Vector2i(3, 4), "withdrawing fatigued troops cannot refresh movement")
     source.tile += Vector2i.RIGHT
     check.call(game.preview_garrison_transfer(1, source_id, gate, true, batches).reason == "not_local",
         "garrison transfers require a physically visiting army")
@@ -132,7 +132,7 @@ static func run(check: Callable) -> void:
     check.call(first_transfer.success and second_transfer.success
         and first_transfer.invalidated_orders == ["targeted_attack"]
         and first_transfer.selection_successor == source_id and first_transfer.refreshed.has(target_id)
-        and game.factions[1].armies[third_id].movement_spent == Vector2i(3, 4),
+        and Game.Movement.stack_spent(game.factions[1].armies[third_id], "spearmen") == Vector2i(3, 4),
         "a relay of transferred troops retains the worst fatigue")
     source.troops = {"spearmen": 50}
     source.troop_origins = {"spearmen": {"Human": 50}}
