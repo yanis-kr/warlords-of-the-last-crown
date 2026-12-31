@@ -40,7 +40,71 @@ static func army_allowance(army: Dictionary) -> int:
     return allowance(army.troops) + Heroes.highest(army.heroes, "movement_bonus") * UNITS_PER_POINT
 
 static func army_remaining(army: Dictionary) -> int:
-    return remaining(army_allowance(army), army.movement_spent)
+    var budget := army_allowance(army)
+    if not army.has("troop_spent"):
+        return remaining(budget, army.movement_spent)
+    var bonus := Heroes.highest(army.heroes, "movement_bonus") * UNITS_PER_POINT
+    var left := remaining(maxi(budget, INDEPENDENT_HERO_POINTS * UNITS_PER_POINT + bonus), army.movement_spent)
+    for troop: String in army.troops:
+        left = mini(left, remaining(TROOPS[troop].points * UNITS_PER_POINT + bonus, stack_spent(army, troop)))
+    return left
+
+## The shared value is the most tired hero. Keep individual fractions when heroes differ.
+static func hero_fractions(army: Dictionary) -> Dictionary:
+    var fractions := {}
+    for hero: Dictionary in army.heroes:
+        fractions[hero.id] = army.get("hero_spent", {}).get(hero.id, army.movement_spent)
+    return fractions
+
+static func set_heroes(army: Dictionary, fractions: Dictionary) -> void:
+    var worst := Vector2i(0, 1)
+    var members := {}
+    for hero: Dictionary in army.heroes:
+        var spent: Vector2i = fractions[hero.id]
+        members[hero.id] = spent
+        worst = greater_spent(worst, spent)
+    army.movement_spent = worst
+    if members.values().all(func(value: Vector2i) -> bool: return value == worst):
+        army.erase("hero_spent")
+    else:
+        army.hero_spent = members
+
+static func inherit_group(group: Dictionary, source: Dictionary) -> void:
+    var stacks := {}
+    for troop: String in group.troops:
+        stacks[troop] = stack_spent(source, troop)
+    set_heroes(group, hero_fractions(source))
+    set_stacks(group, stacks)
+
+static func stack_spent(army: Dictionary, troop: String) -> Vector2i:
+    return army.get("troop_spent", {}).get(troop, army.movement_spent)
+
+static func receive(stacks: Dictionary, army: Dictionary, troop: String, arriving: Vector2i) -> void:
+    stacks[troop] = greater_spent(stack_spent(army, troop), arriving) if army.troops.has(troop) else arriving
+
+static func set_stacks(army: Dictionary, stacks: Dictionary) -> void:
+    for troop: String in stacks.keys():
+        if not army.troops.has(troop) or stacks[troop] == army.movement_spent:
+            stacks.erase(troop)
+    if stacks.is_empty():
+        army.erase("troop_spent")
+    else:
+        army.troop_spent = stacks
+
+static func pay(army: Dictionary, cost: int) -> void:
+    var stacks := {}
+    if army.has("troop_spent"):
+        var bonus := Heroes.highest(army.heroes, "movement_bonus") * UNITS_PER_POINT
+        for troop: String in army.troops:
+            stacks[troop] = _charge(stack_spent(army, troop), TROOPS[troop].points * UNITS_PER_POINT + bonus, cost)
+    if army.has("hero_spent"):
+        var fractions := hero_fractions(army)
+        for id: int in fractions:
+            fractions[id] = _charge(fractions[id], _hero_budget(army), cost)
+        set_heroes(army, fractions)
+    else:
+        army.movement_spent = spend(army, cost)
+    set_stacks(army, stacks)
 
 static func remaining(allowance_units: int, spent_fraction: Vector2i) -> int:
     @warning_ignore("integer_division")
@@ -51,8 +115,15 @@ static func greater_spent(first: Vector2i, second: Vector2i) -> Vector2i:
 
 static func spend(army: Dictionary, cost: int) -> Vector2i:
     # Store the fraction exactly so composition swaps never compound rounding.
+    return _charge(army.movement_spent, _hero_budget(army), cost)
+
+static func _hero_budget(army: Dictionary) -> int:
     var budget := army_allowance(army)
-    var spent_fraction: Vector2i = army.movement_spent
+    if army.has("troop_spent"):
+        budget = maxi(budget, (INDEPENDENT_HERO_POINTS + Heroes.highest(army.heroes, "movement_bonus")) * UNITS_PER_POINT)
+    return budget
+
+static func _charge(spent_fraction: Vector2i, budget: int, cost: int) -> Vector2i:
     var numerator := spent_fraction.x * budget + cost * spent_fraction.y
     var denominator := spent_fraction.y * budget
     var divisor := _greatest_common_divisor(numerator, denominator)

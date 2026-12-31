@@ -138,7 +138,7 @@ func _facts(state) -> String:
         said.append(tr("Travels with %s.") % tr(" and ").join(PackedStringArray(others.map(func(member: Dictionary) -> String: return member.name))))
     var pace := MovementFormat.remaining_of_max(Movement.army_remaining(army), Movement.army_allowance(army))
     var slow := UnitStats.limiting_stacks(army.troops)
-    if army.troops.size() > slow.size():
+    if not army.has("troop_spent") and army.troops.size() > slow.size():
         said.append(tr("The army can move %s, held back by %s.") % [pace,
             tr(" and ").join(PackedStringArray(slow.map(func(troop: String) -> String: return SettlementSummary.troop_name(troop, ""))))])
     else:

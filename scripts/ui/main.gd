@@ -3389,6 +3389,8 @@ func _shared_movement_accessible_text(army: Dictionary) -> String:
         var spent: Vector2i = army.movement_spent
         maximum = Movement.army_allowance(army) / 4.0
         remaining = maximum * (spent.y - spent.x) / spent.y
+        if army.has("troop_spent"):
+            remaining = Movement.army_remaining(army) / 4.0
     return "Army movement %.2f/%.2f, shared by all stacks" % [remaining, maximum]
 
 ## The exchange screen for two of the player's armies on one square or in contact (#660).

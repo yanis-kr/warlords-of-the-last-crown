@@ -741,6 +741,8 @@ func end_turn(acting_player: int) -> bool:
         var army: Dictionary = factions[player].armies[army_id]
         var previous := Movement.army_remaining(army)
         army.movement_spent = Vector2i(0, 1)
+        army.erase("troop_spent")
+        army.erase("hero_spent")
         var restored := Movement.army_remaining(army) - previous
         if restored > 0:
             restored_movement[army_id] = restored
@@ -1282,6 +1284,8 @@ func _set_troops(army: Dictionary, troops: Dictionary, lanes := {}) -> void:
     if lanes.is_empty():
         lanes = HeroLanes.settle(army.heroes, HeroLanes.of(army), troops)
     army.troops = troops
+    if army.has("troop_spent"):
+        Movement.set_stacks(army, army.troop_spent)
     HeroLanes.store(army, lanes)
 
 func can_attack_army(acting_player: int, tile: Vector2i) -> bool:
@@ -1868,7 +1872,7 @@ func accept_neutral_offer(acting_player: int, tile: Vector2i) -> bool:
             return false
     var army := selected_army(player)
     var cost := Movement.army_step_cost(terrain, army.tile, tile, army, _wall_access)
-    army.movement_spent = Movement.spend(army, cost)
+    Movement.pay(army, cost)
     army.troop_origins = TroopRoster.combine(army_origins(army),
         TroopRoster.from_counts(offer.joining, _site_origin(locations[tile])))
     _set_troops(army, offer.troops, HeroLanes.join(army, offer.joining))
@@ -2021,7 +2025,7 @@ func _resolve_battle(tile: Vector2i, defender: Dictionary, defender_faction := 0
         battle_count += 1
     if not intercept:
         var cost := Movement.army_step_cost(terrain, attacker.tile, tile, attacker, _wall_access)
-        attacker.movement_spent = Movement.spend(attacker, cost)
+        Movement.pay(attacker, cost)
     var drop: Vector2i = attacker.tile if is_wall(tile) else tile
     result.initial[0].troop_origins = army_origins(attacker)
     result.initial[1].troop_origins = army_origins(defender)
@@ -2326,6 +2330,8 @@ func resurrect_hero(acting_player: int, hero_id: int) -> bool:
         _ensure_army_number(player, army)
         _invalidate_army_orders(player, [_selected_armies[player]])
         army.movement_spent = Vector2i(1, 1)
+        army.erase("troop_spent")
+        army.erase("hero_spent")
         factions[player].gold -= option.cost
         fallen_heroes.erase(hero_id)
         actions.observe_cities(self, acting_player)
@@ -2456,13 +2462,24 @@ func merge(actor: int, source_id: int, destination_id: int, accepted: Dictionary
     var armies: Dictionary = factions[actor].armies
     var source: Dictionary = armies[source_id]
     var destination: Dictionary = armies[destination_id]
+    var incoming := source.duplicate(true)
+    if current.step_cost > 0:
+        Movement.pay(incoming, current.step_cost)
+    var fractions := Movement.hero_fractions(destination)
+    fractions.merge(Movement.hero_fractions(incoming))
+    var stacks := {}
+    for troop: String in destination.troops:
+        stacks[troop] = Movement.stack_spent(destination, troop)
+    for troop: String in incoming.troops:
+        Movement.receive(stacks, destination, troop, Movement.stack_spent(incoming, troop))
     var shares := HeroLanes.of(destination)
     shares.merge(HeroLanes.of(source))
     var residents: Array = destination.heroes.map(func(hero: Dictionary) -> int: return hero.id)
     destination.heroes.append_array(source.heroes)
     _set_troops(destination, current.troops.duplicate(true), shares)
     destination.troop_origins = current.origins.duplicate(true)
-    destination.movement_spent = current.movement_spent
+    Movement.set_heroes(destination, fractions)
+    Movement.set_stacks(destination, stacks)
     if source.has("combined_number"):
         destination.combined_number = source.combined_number
     _invalidate_army_orders(actor, [source_id, destination_id])
@@ -2539,6 +2556,7 @@ func preview_split(actor: int, source_id: int, departing_hero_ids: Array, troop_
         "movement_spent": source.movement_spent}
     var retained := {"tile": source.tile, "heroes": retained_heroes, "troops": retained_troops,
         "movement_spent": source.movement_spent}
+    Movement.inherit_group(departed, source)
     var departing_used := Movement.leadership_used(counts)
     var retained_used := Movement.leadership_used(retained_troops)
     if departing_used < 0 or retained_used < 0:
@@ -2565,14 +2583,15 @@ func preview_split(actor: int, source_id: int, departing_hero_ids: Array, troop_
         if cost > Movement.army_remaining(departed):
             result.reason = "insufficient_movement"
             return result
-        departed.movement_spent = Movement.spend(departed, cost)
+        Movement.pay(departed, cost)
     var retained_number: int = source.get("combined_number", 0) if retained_heroes.size() > 1 else 0
     var departed_number: int = source.get("combined_number", 0) if departing_heroes.size() > 1 else 0
     result.merge({"available": true, "reason": "", "source_revision": source.get("composition_revision", 0),
         "retained_hero_ids": retained_heroes.map(func(h): return h.id), "retained_troops": retained_troops,
         "retained_origins": total_origins, "retained_capacity": leadership(retained),
         "departing_troops": counts, "departing_origins": origin_batches,
-        "departing_capacity": leadership(departed), "movement_spent": departed.movement_spent,
+        "departing_fractions": Movement.hero_fractions(departed),
+        "departing_stacks": departed.get("troop_spent", {}), "departing_capacity": leadership(departed), "movement_spent": departed.movement_spent,
         "retained_combined_number": retained_number, "departing_combined_number": departed_number,
         "retained_shares": retained_shares, "departing_shares": departing_shares,
         "state": {"source": source.duplicate(true), "next_army_id": _next_army_id,
@@ -2592,13 +2611,16 @@ func split(actor: int, source_id: int, departing_hero_ids: Array, troop_origin_q
     var source: Dictionary = factions[actor].armies[source_id]
     var detached := {"tile": destination, "heroes": [], "troops": current.departing_troops.duplicate(true),
         "movement_spent": current.movement_spent, "troop_origins": current.departing_origins.duplicate(true)}
+    Movement.set_stacks(detached, current.departing_stacks.duplicate())
     var retained_members := []
     for member: Dictionary in source.heroes:
         if departing_hero_ids.has(member.id):
             detached.heroes.append(member)
         else:
             retained_members.append(member)
+    Movement.set_heroes(detached, current.departing_fractions)
     source.heroes = retained_members
+    Movement.inherit_group(source, source)
     _set_troops(source, current.retained_troops.duplicate(true), current.retained_shares.duplicate(true))
     HeroLanes.store(detached, current.departing_shares.duplicate(true))
     source.troop_origins = current.retained_origins.duplicate(true)
@@ -2863,6 +2885,8 @@ func army_movement(faction_id: int, army_id: int, viewer_id: int) -> Dictionary:
         return result
     var spent: Vector2i = army.movement_spent
     var maximum := Movement.army_allowance(army)
+    if army.has("troop_spent"):
+        spent = Vector2i(maximum - Movement.army_remaining(army), maximum)
     var numerator := maximum * (spent.y - spent.x)
     result = {"available": true, "reason": "", "remaining_numerator": numerator,
         "remaining_denominator": spent.y, "maximum_units": maximum,
@@ -3013,12 +3037,15 @@ func preview_troops(actor: int, source_id: int, target_id: int, batches: Diction
     if not _can_stop_at(source.tile, source_troops, source.heroes) or not _can_stop_at(target.tile, target_troops, target.heroes):
         return {"available": false, "reason": "terrain"}
     TroopRoster.remove(source_roster, batches)
+    var stacks: Dictionary = target.get("troop_spent", {}).duplicate()
+    for troop: String in batches:
+        Movement.receive(stacks, target, troop, Movement.stack_spent(source, troop))
     return {"available": true, "reason": "", "source": source_id, "target": target_id,
         "batches": batches.duplicate(true), "source_before": source.duplicate(true),
         "target_before": target.duplicate(true), "source_troops": source_troops,
         "target_troops": target_troops, "source_origins": source_roster,
         "target_origins": TroopRoster.combine(army_origins(target), batches),
-        "target_spent": Movement.greater_spent(target.movement_spent, source.movement_spent)}
+        "target_spent": target.movement_spent, "stacks": stacks}
 
 func transfer_troops(actor: int, source_id: int, target_id: int, batches: Dictionary,
         accepted: Dictionary) -> Dictionary:
@@ -3036,7 +3063,7 @@ func transfer_troops(actor: int, source_id: int, target_id: int, batches: Dictio
     _set_troops(target, current.target_troops.duplicate(true))
     source.troop_origins = current.source_origins.duplicate(true)
     target.troop_origins = current.target_origins.duplicate(true)
-    target.movement_spent = current.target_spent
+    Movement.set_stacks(target, current.stacks.duplicate())
     _invalidate_army_orders(actor, [source_id, target_id])
     actions.observe_cities(self, actor)
     _update_scouting(actor)
@@ -3137,9 +3164,11 @@ func exchange_quote(actor: int, from: Variant, to: Variant, troop: String, quant
     result.available = preview.available
     result.reason = preview.reason
     if preview.available and to is int:
-        result.movement_left = Movement.army_remaining({"heroes": factions[actor].armies[to].heroes,
+        var projected := {"heroes": factions[actor].armies[to].heroes,
             "troops": preview.army_troops if from is Vector2i else preview.target_troops,
-            "movement_spent": preview.spent if from is Vector2i else preview.target_spent})
+            "movement_spent": preview.spent if from is Vector2i else preview.target_spent}
+        Movement.set_stacks(projected, preview.stacks.duplicate())
+        result.movement_left = Movement.army_remaining(projected)
     return result
 
 ## Involuntary overflow may decrease but never increase.
@@ -3168,8 +3197,8 @@ func lane(actor: int, side: Variant, viewer_id := 0) -> Dictionary:
     var troops: Dictionary = HeroLanes.of(place.army)[side]
     var left := {}
     for troop: String in troops:
-        left[troop] = Movement.remaining(Movement.TROOPS[troop].points * Movement.UNITS_PER_POINT, place.army.movement_spent)
-    left["hero"] = Movement.army_remaining({"heroes": [place.hero], "troops": {}, "movement_spent": place.army.movement_spent})
+        left[troop] = Movement.remaining(Movement.TROOPS[troop].points * Movement.UNITS_PER_POINT, Movement.stack_spent(place.army, troop))
+    left["hero"] = Movement.army_remaining({"heroes": [place.hero], "troops": {}, "movement_spent": Movement.hero_fractions(place.army)[side]})
     return {"side": side, "army": place.army_id, "hero": place.hero, "troops": troops.duplicate(),
         "capacity": HeroLanes.capacity(place.hero), "used": Movement.leadership_used(troops),
         "power": Battle.army_power({"troops": troops, "heroes": [place.hero]}).total, "movement": left}
@@ -3199,7 +3228,7 @@ func heroes_at(actor: int, tile: Vector2i) -> Array[int]:
 
 ## Give two lanes these troops at once: a move, a division, a swap and every way of sharing out are the same command.
 ## Between them the lanes must hold exactly what they hold now. `tired` lists who has fewer moves left because tired
-## troops join them: {"army": ID} or {"gate": tile, "troop": name}; or because they join tired ones: {"moving": side they
+## troops join them: {"army": ID, "troop": name} or {"gate": tile, "troop": name}; or because they join tired ones: {"moving": side they
 ## leave, "troop": name}. Each has `before` and `after` in quarter points.
 func preview_lanes(actor: int, first: Variant, second: Variant, after: Array, viewer_id := 0) -> Dictionary:
     var sides := [first, second]
@@ -3240,7 +3269,7 @@ func preview_lanes(actor: int, first: Variant, second: Variant, after: Array, vi
         if row.army != 0 and not result.armies.has(row.army):
             var army: Dictionary = armies[row.army]
             result.armies[row.army] = {"before": army.duplicate(true), "shares": HeroLanes.of(army),
-                "origins": army_origins(army), "spent": army.movement_spent}
+                "origins": army_origins(army), "spent": army.movement_spent, "stacks": army.get("troop_spent", {}).duplicate()}
     for index in 2:
         if now[index].army != 0:
             result.armies[now[index].army].shares[sides[index]] = after[index].duplicate()
@@ -3256,11 +3285,6 @@ func preview_lanes(actor: int, first: Variant, second: Variant, after: Array, vi
                 change.troops[troop] = change.troops.get(troop, 0) + share[troop]
         if not _can_stop_at(armies[army_id].tile, change.troops, armies[army_id].heroes):
             return {"available": false, "reason": "terrain"}
-        if change.spent != armies[army_id].movement_spent:
-            var before := Movement.army_remaining(armies[army_id])
-            var left := Movement.army_remaining({"heroes": armies[army_id].heroes, "troops": change.troops, "movement_spent": change.spent})
-            if left < before:
-                result.tired.append({"army": army_id, "before": before, "after": left})
     if not together:
         for index in 2:
             var from: Dictionary = now[1 - index]
@@ -3268,7 +3292,7 @@ func preview_lanes(actor: int, first: Variant, second: Variant, after: Array, vi
                 if after[index][troop] <= now[index].troops.get(troop, 0):
                     continue
                 var spent: Vector2i = _garrison_spent(result.city.fatigue, troop) if now[index].army == 0 \
-                    else result.armies[now[index].army].spent
+                    else result.armies[now[index].army].stacks[troop]
                 var left := Movement.remaining(Movement.TROOPS[troop].points * Movement.UNITS_PER_POINT, spent)
                 if left < from.movement[troop]:
                     result.tired.append({"moving": sides[1 - index], "troop": troop, "before": from.movement[troop], "after": left})
@@ -3278,9 +3302,6 @@ func preview_lanes(actor: int, first: Variant, second: Variant, after: Array, vi
 
 # Origins and spent movement of whatever changes hands. Every kind of troop goes one way only.
 func _move_between_lanes(result: Dictionary, now: Array, after: Array, city: Dictionary, armies: Dictionary) -> void:
-    var spent := {}  # as it was, so that a swap does not tire one side with its own troops
-    for army_id: int in result.armies:
-        spent[army_id] = armies[army_id].movement_spent
     for index in 2:
         var to: Dictionary = result.city if now[index].army == 0 else result.armies[now[index].army]
         var from: Dictionary = result.city if now[1 - index].army == 0 else result.armies[now[1 - index].army]
@@ -3293,17 +3314,24 @@ func _move_between_lanes(result: Dictionary, now: Array, after: Array, city: Dic
             TroopRoster.remove(from.origins, moved)
             to.origins = TroopRoster.combine(to.origins, moved)
             if now[index].army == 0:
-                var arriving: Vector2i = spent[now[1 - index].army]
+                var arriving := Movement.stack_spent(armies[now[1 - index].army], troop)
                 var before := _garrison_spent(city.garrison_fatigue, troop)
                 _tire_garrison(to.fatigue, troop, after[index][troop], arriving)
                 var points: int = Movement.TROOPS[troop].points * Movement.UNITS_PER_POINT
                 if stood > 0 and Movement.remaining(points, arriving) < Movement.remaining(points, before):
                     result.tired.append({"gate": city.tile, "troop": troop, "before": Movement.remaining(points, before),
                         "after": Movement.remaining(points, arriving)})
-            elif now[1 - index].army == 0:
-                to.spent = Movement.greater_spent(to.spent, _take_garrison_batches(from.fatigue, troop, gain, city.garrison[troop]))
             else:
-                to.spent = Movement.greater_spent(to.spent, spent[now[1 - index].army])
+                var arriving := _take_garrison_batches(from.fatigue, troop, gain, city.garrison[troop]) if now[1 - index].army == 0 \
+                    else Movement.stack_spent(armies[now[1 - index].army], troop)
+                var army: Dictionary = armies[now[index].army]
+                Movement.receive(to.stacks, army, troop, arriving)
+                if army.troops.has(troop):
+                    var points: int = Movement.TROOPS[troop].points * Movement.UNITS_PER_POINT
+                    var before := Movement.remaining(points, Movement.stack_spent(army, troop))
+                    var left := Movement.remaining(points, to.stacks[troop])
+                    if left < before:
+                        result.tired.append({"army": now[index].army, "troop": troop, "before": before, "after": left})
 
 func change_lanes(actor: int, accepted: Dictionary) -> Dictionary:
     if not accepted.get("sides") is Array or accepted.sides.size() != 2 or not accepted.get("after") is Array:
@@ -3320,7 +3348,7 @@ func change_lanes(actor: int, accepted: Dictionary) -> Dictionary:
         var change: Dictionary = current.armies[army_id]
         _set_troops(army, change.troops, change.shares)
         army.troop_origins = change.origins
-        army.movement_spent = change.spent
+        Movement.set_stacks(army, change.stacks.duplicate())
     _invalidate_army_orders(actor, affected)
     if current.has("city"):
         var gate: Vector2i = current.sides[0] if current.sides[0] is Vector2i else current.sides[1]
@@ -3365,6 +3393,7 @@ func preview_garrison_transfer(actor: int, army_id: int, gate: Vector2i, to_army
     var destination_roster := army_roster if to_army else city_roster
     var fatigue: Dictionary = city.garrison_fatigue.duplicate(true)
     var spent: Vector2i = army.movement_spent
+    var stacks: Dictionary = army.get("troop_spent", {}).duplicate()
     var total := 0
     for troop: Variant in batches:
         if not troop is String or not batches[troop] is Dictionary or batches[troop].is_empty():
@@ -3377,9 +3406,9 @@ func preview_garrison_transfer(actor: int, army_id: int, gate: Vector2i, to_army
                 return {"available": false, "reason": "invalid_quantity"}
             count += quantity
         if to_army:
-            spent = Movement.greater_spent(spent, _take_garrison_batches(fatigue, troop, count, source_troops[troop]))
+            Movement.receive(stacks, army, troop, _take_garrison_batches(fatigue, troop, count, source_troops[troop]))
         else:
-            _tire_garrison(fatigue, troop, destination_troops.get(troop, 0) + count, spent)
+            _tire_garrison(fatigue, troop, destination_troops.get(troop, 0) + count, Movement.stack_spent(army, troop))
         _remove_troops(source_troops, troop, count)
         destination_troops[troop] = destination_troops.get(troop, 0) + count
         total += count
@@ -3399,7 +3428,7 @@ func preview_garrison_transfer(actor: int, army_id: int, gate: Vector2i, to_army
     return {"available": true, "reason": "", "army": army_id, "gate": gate, "to_army": to_army,
         "batches": batches.duplicate(true), "army_before": army.duplicate(true), "city_before": city.duplicate(true),
         "army_troops": army_troops, "city_troops": city_troops, "army_origins": army_roster,
-        "city_origins": city_roster, "fatigue": fatigue, "spent": spent}
+        "city_origins": city_roster, "fatigue": fatigue, "spent": spent, "stacks": stacks}
 
 func transfer_garrison(actor: int, army_id: int, gate: Vector2i, to_army: bool, batches: Dictionary,
         accepted: Dictionary) -> Dictionary:
@@ -3415,7 +3444,7 @@ func transfer_garrison(actor: int, army_id: int, gate: Vector2i, to_army: bool, 
     var city := settlement_at(gate)
     _set_troops(army, current.army_troops.duplicate(true))
     army.troop_origins = current.army_origins.duplicate(true)
-    army.movement_spent = current.spent
+    Movement.set_stacks(army, current.stacks.duplicate())
     city.garrison = current.city_troops.duplicate(true)
     city.garrison_origins = current.city_origins.duplicate(true)
     city.garrison_fatigue = current.fatigue.duplicate(true)
@@ -4057,11 +4086,12 @@ func _transfer_garrison(acting_player: int, capital: Dictionary, troop: String, 
         return false
     var shares := HeroLanes.join(army, {troop: quantity}) if to_army else HeroLanes.of(army)
     var fatigue: Dictionary = capital.garrison_fatigue
+    var stacks: Dictionary = army.get("troop_spent", {}).duplicate()
     if to_army:
         var spent := _take_garrison_batches(fatigue, troop, quantity, stock)
-        army.movement_spent = Movement.greater_spent(army.movement_spent, spent)
+        Movement.receive(stacks, army, troop, spent)
     else:
-        _tire_garrison(fatigue, troop, destination.get(troop, 0) + quantity, army.movement_spent)
+        _tire_garrison(fatigue, troop, destination.get(troop, 0) + quantity, Movement.stack_spent(army, troop))
     var army_roster := army_origins(army)
     var garrison_roster := garrison_origins(capital)
     var source_roster := garrison_roster if to_army else army_roster
@@ -4074,6 +4104,7 @@ func _transfer_garrison(acting_player: int, capital: Dictionary, troop: String, 
     capital.garrison_origins = garrison_roster
     _remove_troops(source, troop, quantity)
     destination[troop] = destination.get(troop, 0) + quantity
+    Movement.set_stacks(army, stacks)
     HeroLanes.store(army, HeroLanes.settle(army.heroes, shares, army.troops))
     _invalidate_army_orders(player, [_selected_armies[player]])
     actions.observe_cities(self, acting_player)
@@ -4661,7 +4692,7 @@ func _take_step(tile: Vector2i, cost: int) -> void:
     var army := selected_army(player)
     var previous: Vector2i = army.tile
     army.tile = tile
-    army.movement_spent = Movement.spend(army, cost)
+    Movement.pay(army, cost)
     _arrival(tile, previous, true)
     actions.observe_cities(self, player)
     _update_scouting(player)
@@ -4690,6 +4721,8 @@ func start_excavation(acting_player: int, hero_id: int) -> bool:
         return false
     factions[player].excavations[_selected_armies[player]] = {"hero": hero_id, "tile": army.tile}
     army.movement_spent = Vector2i(1, 1)
+    army.erase("troop_spent")
+    army.erase("hero_spent")
     return true
 
 # A dig belongs to its army and square, so it follows the digging hero into the other army there.

@@ -56,6 +56,7 @@ static func _agrees(game: Game, from: Variant, to: Variant, troop: String) -> bo
             var now := Game.Movement.army_remaining(receiver)
             receiver.troops = offer.army_troops if from is Vector2i else offer.target_troops
             receiver.movement_spent = offer.spent if from is Vector2i else offer.target_spent
+            Game.Movement.set_stacks(receiver, offer.stacks.duplicate())
             if quote.movement_now != now or quote.movement_left != Game.Movement.army_remaining(receiver):
                 return false
     return limit.max == most and (limit.reason == "") == (most == limit.held) and game.snapshot() == before

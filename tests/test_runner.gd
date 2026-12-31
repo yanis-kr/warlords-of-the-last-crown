@@ -2999,7 +2999,8 @@ func _test_multiple_armies() -> void:
     check(game.split_army(1, 1, {"spearmen": 4}, destination), "one hero can depart with assigned troops")
     var detached: Dictionary = game.factions[1].armies[game.army_id_at(1, destination)]
     check(detached.heroes[0].id == 1 and detached.troops == {"spearmen": 4}
-        and detached.movement_spent == Vector2i(5, 8) and merged.movement_spent == Vector2i(1, 2)
+        and detached.movement_spent == Vector2i(7, 48) and Movement.stack_spent(detached, "spearmen") == Vector2i(5, 8)
+        and merged.movement_spent == Vector2i(1, 2)
         and merged.troops == {"spearmen": 6, "archers": 8},
         "split conserves troops and charges the departing army for its step")
     check(not merged.has("combined_number") and not detached.has("combined_number"),
@@ -3045,7 +3046,7 @@ func _test_adjacent_army_transfer() -> void:
         and source.troops == {"spearmen": 4} and target.troops == {"spearmen": 4}
         and source.tile == source_tile and target.tile == target_tile
         and source.heroes.size() == 3 and target.heroes.size() == 3
-        and source.movement_spent == Vector2i(3, 4) and target.movement_spent == Vector2i(3, 4),
+        and source.movement_spent == Vector2i(3, 4) and Movement.stack_spent(target, "spearmen") == Vector2i(3, 4),
         "adjacent armies hand off proportional origins without relocating, merging, or refreshing movement")
 
     var path := "user://army-transfer-%d.save" % Time.get_ticks_usec()

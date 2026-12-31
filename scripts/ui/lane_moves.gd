@@ -293,6 +293,8 @@ func apply(first: Variant, second: Variant, after: Array, done: String) -> void:
         var numbers := [MovementFormat.from_units(loss.before), MovementFormat.from_units(loss.after)]
         if loss.has("moving"):
             lines.append(tr("The %s you move go from %s to %s moves.") % ([SettlementSummary.troop_name(loss.troop, "")] + numbers))
+        elif loss.has("army") and loss.has("troop"):
+            lines.append(tr("The receiving army’s %s go from %s to %s moves.") % ([SettlementSummary.troop_name(loss.troop, "")] + numbers))
         elif loss.has("gate"):
             lines.append(tr("The garrison's %s go from %s to %s moves.") % ([SettlementSummary.troop_name(loss.troop, "")] + numbers))
         else:

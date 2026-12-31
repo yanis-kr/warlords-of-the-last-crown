@@ -20,6 +20,7 @@ class Cell extends Button:
     var key := ""  # a troop, "" for a free place, FIGURE for the hero or the castle
     var art: Texture2D
     var count := 0
+    var moves := ""
     var arriving := 0
     var ring: Dictionary = {}
     var chosen := false:
@@ -50,6 +51,13 @@ class Cell extends Button:
         if target or chosen:
             var color := RealmUi.GOLD if chosen else RealmUi.GOOD
             draw_style_box(CityUi.box(Color(color, 0.16), color, int((3.0 if chosen else 2.0) * points), int(4 * points), 0), frame.grow(points))
+        if moves != "":
+            var face := RavenTheme.body_font(true)
+            var scale := maxi(1, int(12 * points))
+            var extent := face.get_string_size(moves, HORIZONTAL_ALIGNMENT_LEFT, -1, scale).x
+            var corner := frame.position + Vector2.ONE * line
+            draw_rect(Rect2(corner, Vector2(extent + 5 * points, 15 * points)), Color(0, 0, 0, 0.85))
+            draw_string(face, corner + Vector2(2, 12) * points, moves, HORIZONTAL_ALIGNMENT_LEFT, -1, scale, RealmUi.GOLD)
         var text := ""
         if count > 0:
             text = str(count)
@@ -178,6 +186,7 @@ func show_side(state, shown: Variant, arriving := {}, everyone: Array = []) -> v
             words += ", " + tr("%d joining") % place.arriving
         if lane.movement.has(troop):
             _frame(place, lane.movement[troop])
+            place.moves = tr("%s MP") % MovementFormat.from_units(lane.movement[troop])
             words += ", " + tr("%s moves left") % MovementFormat.from_units(lane.movement[troop])
         place.accessibility_name = words
         if count > 0 and not is_same(side, EVERYONE):

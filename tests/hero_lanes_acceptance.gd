@@ -12,6 +12,7 @@ static func run(check: Callable) -> void:
     _joining_and_parting(check)
     _moving(check)
     _swapping(check)
+    _independent_moves(check)
     _tiredness(check)
     _refusals(check)
     _recruits(check)
@@ -91,6 +92,7 @@ static func _shares(check: Callable) -> void:
 static func _joining_and_parting(check: Callable) -> void:
     var f := _city()
     var game = f.game
+    f.second.movement_spent = Vector2i(1, 2)
     var ids: Array = game.army_ids_at(1, f.gate)
     var id_one: int = game._owned_hero_location(1, f.one).army_id
     var id_two: int = game._owned_hero_location(1, f.two).army_id
@@ -99,6 +101,8 @@ static func _joining_and_parting(check: Callable) -> void:
         and game.lane(1, f.one).troops == {"spearmen": 8, "archers": 8} and game.lane(1, f.two).troops == {"cavalry": 4},
         "lanes: heroes who join keep their own troops")
     check.call(game.selected_army(1).troops == {"spearmen": 8, "archers": 8, "cavalry": 4}, "lanes: the army's troops are the sum")
+    check.call(game.lane(1, f.one).movement.hero == 48 and game.lane(1, f.two).movement.hero == 24,
+        "lanes: joining preserves both heroes’ remaining movement")
     var before: Vector2i = game.selected_army(1).movement_spent
     check.call(_change(game, f.one, f.two, [{"spearmen": 8}, {"archers": 8, "cavalry": 4}]).success
         and game.lane(1, f.two).troops.archers == 8 and game.selected_army(1).movement_spent == before,
@@ -108,6 +112,8 @@ static func _joining_and_parting(check: Callable) -> void:
         and game.split(1, id_one, [f.two], part.departing_origins, f.gate, part).success
         and game.lane(1, f.two).troops == {"archers": 8, "cavalry": 4} and game.lane(1, f.one).troops == {"spearmen": 8},
         "lanes: a hero who parts leaves with their own troops")
+    check.call(game.lane(1, f.one).movement.hero == 48 and game.lane(1, f.two).movement.hero == 24,
+        "lanes: parting restores each hero’s own travel limit")
     # Two dragons need 140: no pair of starting heroes can pool leadership for one.
     var pair := {"heroes": [Game.Heroes.create(1, "Warlord", "A"), Game.Heroes.create(2, "Warlord", "B")], "troops": {}}
     check.call(game.leadership(pair) == 120 and game.room_for(pair, "dragons") == 0 and game.room_for(pair, "heavy_shooters") == 10,
@@ -148,6 +154,27 @@ static func _swapping(check: Callable) -> void:
     check.call(game.preview_lanes(1, f.gate, f.one, [{"archers": 14}, {"archers": 16, "spearmen": 30}]).reason == "capacity",
         "lanes: an overfull garrison does not let the hero overfill")
 
+static func _independent_moves(check: Callable) -> void:
+    var f := _city()
+    var game = f.game
+    _fill(f.first, {})
+    f.first.heroes[0].movement_bonus = 1
+    f.first.movement_spent = Vector2i(3, 13)
+    var preview: Dictionary = game.preview_lanes(1, f.gate, f.one, [{"spearmen": 5}, {"spearmen": 5, "archers": 6}])
+    check.call(preview.tired.is_empty() and game.change_lanes(1, preview).success
+        and game.lane(1, f.one).movement == {"hero": 40, "spearmen": 32, "archers": 32},
+        "lanes: a hero at 10/13 leaves both fresh stacks at eight")
+    check.call(_change(game, f.gate, f.one, [{"spearmen": 5, "archers": 6}, {"spearmen": 5}]).success
+        and game.lane(1, f.gate).movement.archers == 32, "lanes: a round trip costs no moves")
+    f.first.troop_spent.spearmen = Vector2i(1, 4)
+    preview = game.preview_lanes(1, f.gate, f.one, [{}, {"spearmen": 10, "archers": 6}])
+    check.call(preview.tired == [{"moving": f.gate, "troop": "spearmen", "before": 32, "after": 24}]
+        and game.change_lanes(1, preview).success and game.lane(1, f.one).movement.archers == 32,
+        "lanes: only spearmen merge at six")
+    Movement.pay(f.first, 4)
+    check.call(game.lane(1, f.one).movement.archers < 32 and game.lane(1, f.one).movement.spearmen < 24,
+        "lanes: travel consumes movement from each stack")
+
 static func _tiredness(check: Callable) -> void:
     var f := _city()
     var game = f.game
@@ -158,11 +185,12 @@ static func _tiredness(check: Callable) -> void:
     check.call(game.change_lanes(1, preview).success and game.lane(1, f.gate).movement == {"spearmen": 32, "archers": 16},
         "lanes: the whole garrison stack has the moves of its tired part, other stacks keep theirs")
     preview = game.preview_lanes(1, f.gate, f.two, [{"spearmen": 10}, {"cavalry": 4, "archers": 7}])
-    check.call(preview.tired == [{"army": game._owned_hero_location(1, f.two).army_id, "before": 64, "after": 16}],
-        "lanes: tired troops who join a fresh hero are announced")
-    check.call(game.change_lanes(1, preview).success and f.second.movement_spent == Vector2i(1, 2)
-        and _change(game, f.gate, f.two, [{"spearmen": 10, "archers": 7}, {"cavalry": 4}]).success
-        and f.second.movement_spent == Vector2i(1, 2), "lanes: handing them back does not refresh the hero")
+    check.call(preview.tired.is_empty() and game.change_lanes(1, preview).success
+        and Movement.army_remaining(f.second) == 16 and game.lane(1, f.two).movement.cavalry == 64,
+        "lanes: tired archers limit travel without tiring cavalry")
+    check.call(_change(game, f.gate, f.two, [{"spearmen": 10, "archers": 7}, {"cavalry": 4}]).success
+        and Movement.army_remaining(f.second) == 64 and game.lane(1, f.gate).movement.archers == 16,
+        "lanes: returning archers retain fatigue and cavalry retain their own moves")
     # Fresh troops who join tired ones lose moves as well.
     f = _city()
     game = f.game
@@ -176,8 +204,7 @@ static func _tiredness(check: Callable) -> void:
     check.call(preview.tired == [{"moving": f.gate, "troop": "spearmen", "before": 32, "after": 0}],
         "lanes: fresh garrison troops who join a tired hero are announced")
     preview = game.preview_lanes(1, f.one, f.two, [{"spearmen": 8, "archers": 8, "cavalry": 4}, {}])
-    check.call(preview.tired == [{"moving": f.two, "troop": "cavalry", "before": 64, "after": 0}],
-        "lanes: and so are those of a fresh hero")
+    check.call(preview.tired.is_empty(), "lanes: cavalry stay fresh beside exhausted infantry")
     # A relay through the garrison: one tired spearman, then the whole stack to the other, rested hero.
     f = _city()
     game = f.game
