@@ -107,12 +107,12 @@ One screen (#609, #920): the map, then every kingdom of that map with its color 
 ## 4.2 Rules for every map
 
 - Every city has one gate that faces the road network. Ground routes connect the gates, every site and the burial square. No essential goal is out of reach.
-- Every kingdom has the same kinds of sites at comparable distances, measured by travel cost. On generated maps they are the same in every kingdom's part.
+- Every kingdom has the same kinds of sites at comparable distances, measured by travel cost. On generated maps they are the same in every kingdom's part, except that the kind of camp differs on Standard and Large, and that on Large the two middle kingdoms have no obelisk and one lesser artifact fewer in their part.
 - Every kingdom has a neutral city within two movement points of its capital's gate, except on Extra Small, which has none. The reinforced starting army can take it on the first day. No rival capital can be reached on the first day.
 - There are unguarded rewards near every start; stronger guards stand farther out. No hero starts beside a hostile army. A chest that only names a distant guard is not placed near a starting capital.
 - **Open roads (#864).** Heroes with a small army or none can use the roads: no road that joins cities, crossings or open places runs beside hostile guards, nor does the road to a watchtower. On Extra Small and Small no guarded site has a road beside it. On Standard and Large a side road may end at the guarded site it leads to. Armies that only make an offer may stand by a road.
 - **Dragon Lairs (#864)** stand on hills at the foot of mountains, never in woods or open plains, at least nine squares from every capital.
-- **Open lanes (#909).** On every map but Extra Small, at least 30% of every connected area of 16 or more squares of forest, hills, swamp and snow is grass: lanes to the sites inside, then to the squares farthest from open ground. A lane never hints at the buried relic.
+- **Open lanes (#909).** On every map but Extra Small, at least 30% of every connected area of 16 or more squares of forest, hills, swamp and snow is grass: lanes to the sites inside, then to the squares farthest from open ground. A lane never hints at the buried relic. The squares around a Dragon Lair stay as they are.
 - A saved campaign keeps the map it was started on; nothing regenerates or changes its land.
 
 ## 4.3 Extra Small
@@ -133,12 +133,14 @@ All levels use the same scouting, estimates, commands and battle rules as a play
 
 **Common behavior of Normal and Hard**
 
+- On day one, outside Extra Small, Normal takes a free artifact within reach when no neutral city is in sight; for three days it prefers neutral cities to obelisks. Easy accepts only free offers of neutral armies.
 - They make for places, tomes, chests and artifacts they have scouted. An open gold pile within 3 squares of the way is picked up; a guarded one only when the estimate is Favorable.
 - They keep 200 gold when they accept a neutral offer. At the hero limit they may spend surplus on garrisons. Easy and Normal like an early Market when safe.
 - On larger maps scouting forces need troops worth 16 leadership on Normal, 20 on Hard. A threat at home or a clear chance calls them back. Forces worth 40 may revisit a rival gate they once saw and judge it again on arrival.
-- Fresh armies equip at once. Depleted ones go back to a gate with recruits and may wait there below 16 leadership while no rival is within three squares.
-- A kingdom about to lose its last hero with 800 gold and room for one builds up a place to hire again.
-- Hard may spend day one recruiting Archers. It builds Stables, then City Walls, in an unattended capital and keeps troops worth 24 leadership there after day one (#809). On Extra Small it gives up that opening only for a goal its hero sees; what only its city sees can wait a day (#922).
+- Outside Extra Small fresh armies equip at once, and depleted ones go back to a gate with recruits and may wait there below 16 leadership while no rival is within three squares. Under threat an army at a gate takes over fresh armies beside it and stays.
+- A kingdom without a Tavern in any city builds one once it has 800 gold and room for another hero. This holds for every level.
+- On day one Hard, on every map but Extra Small, and Normal, when it knows a hostile army, may build an Archery Range and wait for its Archers instead of marching. On Extra Small Normal gives this up only for a goal its hero sees; what only its city sees can wait a day (#922).
+- On every map but Extra Small, Hard builds Stables, then City Walls, in an unattended capital and keeps troops worth 24 leadership there after day one (#809). It sends distant expeditions from day 3, returns to an own city that would fill at least a fifth of an army's leadership, and hires no further hero at an unattended, quiet capital until troops worth 16 leadership stand there beyond the 24.
 - On Extra Small, through day 10, a Hard rival with more than one army keeps one at its capital. It recruits there, takes up to half of each larger garrison group a day, and attacks a clearly weaker army beside the gate when it can step back the same day (#901).
 - Watchtowers are in chapter 25.
 
@@ -153,7 +155,9 @@ All levels use the same scouting, estimates, commands and battle rules as a play
 
 ## 4.5 Guards
 
-About half of the guarded kinds of sites have guards. Baseline for Extra Small: 5 of 10 chests, 2 of 4 obelisks, 3 of 6 lesser artifacts, both visible Crown Relics, 2 of 4 places, the Eagle Nest and the Dragon Lair; never the buried relic itself and no tome. One group may guard several objects, and not every neutral army guards something. The rules of guards are in section 24.4.
+On every map the visible Crown Relics, the places that hire out troops and the Dragon Lairs have guards, and so does a third of the gold piles. Chests, obelisks, lesser artifacts, tomes and places that improve heroes have none of their own; on Extra Small the Academy and the Ranger's Lodge lie within reach of a relic's guards. The buried relic is never guarded. Neutral armies stand in the way without guarding anything.
+
+The engine can also let one group guard several sites, or several groups one site. Today's maps do not use this; older saves may. The rules of guards are in section 24.4.
 
 ## 4.6 Classic map
 
@@ -175,7 +179,7 @@ One round of all kingdoms is one day, and the first is Day 1. Every kingdom has 
 
 ## 6.1 Squares
 
-The map is made of squares, and armies move in eight directions. A straight step costs the terrain's cost, a diagonal step one and a half times that. An army on foot cannot move diagonally between two impassable neighbors. Movement is stored in quarter points and always shown as remaining / maximum, with decimals.
+The map is made of squares, and armies move in eight directions. A straight step costs the terrain's cost, a diagonal step one and a half times that. An army on foot cannot move diagonally between two impassable neighbors. No diagonal step leads onto or off the road to a watchtower for those on foot. The steps in and out of a gate do not count as blocked by its walls. Movement is stored in quarter points and always shown as remaining / maximum, with decimals.
 
 Armies of one kingdom may share a square (section 33.5). Armies of different kingdoms never do.
 
@@ -308,7 +312,7 @@ A new hero fights about as well as ten Spearmen. Personal attack, defense and he
 
 Heroes are hired in a city with a Tavern that is not occupied.
 
-- All Taverns of a kingdom offer the same two candidates. They change every three days and after a hire, and cannot be rerolled by saving. The first offers show the two classes the starting hero does not have; later ones may repeat.
+- All Taverns of a kingdom offer the same two candidates. They change every three days. A hired hero leaves the offer, and the other stays until the next change; neither hiring nor loading rerolls them. Heroes the kingdom already has, active or fallen, are never offered. The first offers show the two classes the starting hero does not have; later ones may repeat.
 - One hire a day for each kingdom. The price is 500 gold for each active hero, at least 500: 500, 500, 1,000, 1,500, 2,000 and so on.
 - The hero stands in the city at once, at level 1, without troops or artifacts, with full movement, or as tired as the army they join. There must be room at the gate and a free place under the limit of chapter 4.
 
@@ -424,7 +428,7 @@ Damage taken = damage dealt ÷ (1 + defense ÷ 20). The defense of troops is rai
 
 ## 12.2 Who falls first
 
-Spearmen, Archers, Cavalry, Giant Eagles, Dragons, Ballista Squads, then heroes, the weakest first.
+Spearmen, Archers, Cavalry, Giant Eagles, Dragons, Ballista Squads, then heroes, the weakest first: lower defense, then lower attack, then the older one.
 
 ## 12.3 Chance
 
@@ -702,7 +706,7 @@ Seven slots: weapon, shield, helmet, armor, boots, ring, amulet. Everything else
 | Scout Amulet | Amulet | +1 scouting |
 | Merchant Ring | Ring | +25 gold a day |
 
-Extra Small and Small use the Helm, Sword and Ring; Standard adds the Shield and Armor, Large and Classic all seven.
+Extra Small and Small use the Helm, Sword and Ring; Standard adds the Shield of Eternity and the Boots of the Windwalker, Large and Classic all seven.
 
 ## 22.2 Finding and wearing
 
@@ -721,11 +725,11 @@ A hero who reaches an artifact is asked to take it. It is put on by itself when 
 
 One Crown Relic of every map is buried under open ground, without a mark.
 
-- **Four obelisks** stand on every map. Each one a kingdom visits shows part of the way; all four show the square. The knowledge belongs to the kingdom and outlives its heroes. A guarded obelisk counts only after its guards are beaten.
+- **Four obelisks** stand on every map. Each one a kingdom visits shows part of the way; all four show the square. The knowledge belongs to the kingdom and outlives its heroes. Should an obelisk have guards, it counts only after they are beaten.
 - A visited obelisk is gray with a green tick, in sight and under fog; an unvisited one is in full color in sight and plain gray under fog. Each kingdom sees only its own visits. The player never reads the word "fragment" (2026-12-30, #929).
 - **Burial Site (#883, #897).** Once the square is known and until the relic is dug up, a button, a tap on any visited obelisk and the Crown Relics window fly the map there. The site has a mark of its own, also in undiscovered land. It uncovers nothing. A second tap on the same obelisk, or the first when an own army stands there, acts on the obelisk as usual.
 - **Digging** needs an army that has not moved that day, on ground that can be walked. It takes the whole day; at the start of the next turn the relic is found or nothing is. Anyone may dig anywhere, also without the obelisks. If the digging hero falls first, the relic stays buried. A hero who reaches the known square too late in the day is asked whether to stop there.
-- The find uncovers the **Ancient Forge** on that square. It stays there for good and serves any kingdom that meets section 2.2.
+- On every map but Extra Small the find uncovers the **Ancient Forge** on that square. It stays there for good and serves any kingdom that meets section 2.2.
 
 ---
 
@@ -740,9 +744,8 @@ The hero chooses gold for the kingdom or experience.
 | Small | 150 | 100 | 4 |
 | Medium | 250 | 200 | 5 |
 | Large | 350 | 300 | 1 |
-| Exceptional | 500 | 450 | 0 |
 
-Other maps have only medium chests. A chest guarded by others stays locked while they live and says who guards it and where.
+Other maps have only medium chests. A chest that others guard, which only older saves have, stays locked while they live and says who guards it and where.
 
 ## 24.2 Places that improve heroes
 
@@ -774,15 +777,16 @@ An army shares an experience reward equally, unless it is given to each hero. No
 
 ## 24.4 Hostile armies and guards
 
-**Reach.** A hostile neutral army, or an army of another kingdom (#832), attacks anyone who steps onto one of the eight squares around it, at once and also when it was out of sight. The moving army is the attacker.
+**Reach.** A hostile neutral army, or an army of another kingdom (#832), attacks whoever comes onto one of the eight squares around it, at once and also when it was out of sight. The moving army is the attacker.
 
 - Those on foot cannot strike flyers above land they cannot enter; an all-flying army can.
 - An army in a city, and troops in a watchtower without a hero, have no reach. An army that only makes an offer does not attack.
-- Only a step starts such a battle. Recruiting, exchanging, merging, splitting, entering a gate and advancing after a battle never do. Two armies already side by side fight only when one attacks or steps onto a square beside the other. Stepping out of every reach is free.
+- A hostile neutral army strikes whoever arrives beside it, also when an army advances after a battle, takes a city or accepts an offer.
+- An army of another kingdom strikes only at a deliberate step, a step onto an own gate included. Recruiting, exchanging, merging, splitting, capturing a city and advancing after a battle do not wake it. Two armies already side by side fight only when one attacks or steps onto a square beside the other. Stepping out of every reach is free.
 - Where several reach the square, they fight one after another in a fixed order, one battle for each occupied square; the strongest army on a shared square defends. The winner of a step stays on the square stepped onto. Nothing else happens on that step before all battles are over.
 - Computer players accept such a battle only at odds at which they would attack.
 
-**Guards** protect one or more sites: chests, artifacts, obelisks, places and places that hire out troops. A site gives nothing before all its guards are beaten, also to flyers. Whoever beats them, the site is then open to everyone, and an unclaimed reward waits for any hero.
+**Guards** protect the sites of section 4.5. A site gives nothing before all its guards are beaten, also to flyers. Whoever beats them, the site is then open to everyone, and an unclaimed reward waits for any hero.
 
 Neutral armies stay where they are, never grow and never come back. Those who win keep their losses and recover their health. If both sides fall, the guards are gone and nobody earns the battle's reward.
 
@@ -798,11 +802,11 @@ Small piles of gold lie away from the roads on every map but Extra Small, for he
 - A hero who enters the square takes the gold at once, without a window; a short note shows the amount. The pile is then gone.
 - Guards strike whoever comes beside the pile, so the gold comes with the next step.
 - The guards are measured for a new hero: 6 Spearmen and 2 Archers beat every group.
-- Every kingdom has the same piles, amounts and guards at the same places of its part. Piles lie at least 3 squares from any other site, guarded ones 4, never on a road, and guards never reach a road or the burial square. Where a full map has no such place, a guarded pile lies open.
+- Every kingdom has the same piles, amounts and guards at the same places of its part. Classic is not mirrored: its 90 piles are spread over the whole map, 15 for each kingdom on average. Piles lie at least 3 squares from any other site, guarded ones 4, never on a road, and guards never reach a road or the burial square. Where a full map has no such place, a guarded pile lies open.
 
 ## 24.7 Ancient Tomes
 
-The first army to walk onto a tome reads it at once: every hero of that army gains 200 experience, and the tome is gone (#892). Tomes have no guards. Like the chests added with them they lie off the roads, at least two squares from anything else, in the same places of every kingdom's part.
+The first army to walk onto a tome reads it at once: every hero of that army gains 200 experience, and the tome is gone (#892). Tomes have no guards. Like the chests added with them they lie off the roads, at least two squares from anything else, in the same places of every kingdom's part, on Classic spread over the whole map.
 
 ---
 
@@ -813,7 +817,7 @@ Towers stand on short side roads off the frontier roads: on islands with a cause
 - **Neutral guard (#775).** In a new campaign a guard worth 20 leadership holds every tower: Spearmen, alone or with 2, 4 or 6 Archers, the same in all towers of a map. It is beaten in an ordinary battle with an ordinary reward, keeps its losses, never comes back and watches for nobody.
 - **First visit.** A kingdom's first visit surveys the land in a square of radius 4 on Extra Small, 7 elsewhere. That gives no lasting sight and finds no buried relic. An army on a tower sees 2 squares farther than its own scouting.
 - **Posting troops.** A visiting hero can post troops worth up to 20 leadership, or one Dragon. The screen opens when a hero arrives, once per visit. Taking the last troops away makes the tower neutral again. Origin, tiredness and leadership follow the usual rules.
-- **The watch.** A staffed tower sees radius 3. An enemy army that passes on the road leaves a private, dated report: the last square seen, the direction, the kingdom and roughly how strong, with the kind of troop only when there is just one. Reports stay when the tower is lost.
+- **The watch.** A staffed tower sees radius 3. An enemy army that comes within 3 squares, on the road or off it, leaves a private, dated report: the last square seen, the direction, the kingdom and roughly how strong, with the kind of troop only when there is just one. Reports stay when the tower is lost.
 - **Defense.** A tower gives +1 defense to whoever defends it, without City Walls' percentages and without a place in Army Power. A visiting army defends first; the garrison then needs a separate attack. Fights against a kingdom's tower garrison give no gold and no experience. The winner must leave troops to keep the watch.
 - A tower gives no income, production, reach or survival, and counts for no victory.
 - **Computer players** may survey nearby empty towers and post spare infantry. Hard may post a second soldier and attack a nearby tower when the odds are favorable and nothing more urgent waits.
@@ -867,7 +871,7 @@ The Hall of Fame keeps the ten best victories of each map on this device (#803),
 
 # 28. The turn
 
-At the start of a kingdom's turn, in this order: the day counts on; occupation is checked; buildings are finished; income is paid; military buildings count and bring recruits; movement is restored; digging ends; Tavern offers change when due; then the player acts. A building finished today brings its first batch and does not count down on the same day. On Day 1 gold, heroes, troops and recruits are there already, and nothing more is paid or produced.
+At the start of a kingdom's turn, in this order: the day counts on; occupation is checked; buildings are finished; income is paid; military buildings count and bring recruits; movement is restored; digging ends; Tavern offers change when due; a Crown whose forging began on the last turn is won, if the relics are still held; then the player acts. A building finished today brings its first batch and does not count down on the same day. On Day 1 gold, heroes, troops and recruits are there already, and nothing more is paid or produced.
 
 Places that hire out troops count once a day. Victories and draws are checked after every action and at these events.
 
@@ -977,6 +981,7 @@ What a hero can do where it stands is offered by buttons beside the dial, on eve
 | Place | Buttons |
 | --- | --- |
 | Own city | Enter City; Recruit, when troops are waiting and the city is not occupied |
+| Watchtower the hero stands on | Watchtower |
 | Dragon Lair, eagle place, camp | Recruit Dragons, Recruit Eagles, Recruit |
 | Treasure chest | Open Chest |
 | Known burial square, when the hero can dig today | Excavate |
@@ -1077,11 +1082,11 @@ Two equal halves show portrait, name, leadership, movement, six troops, seven sl
 
 ## 33.5 Sharing a square, merging and splitting (#599, #888)
 
-- An army may end its move on the square of another own army, not pass through it. Computer players do not do this.
+- An army may end its move on the square of another own army, not pass through it. Computer players do not do this; they merge and split between neighboring squares and pay the normal step.
 - **Merge** is offered on a shared square, if the army would have at most three heroes. It costs no movement; tiredness follows section 6.5. Every hero keeps their own troops and limit.
 - **Split** is offered to an army with two or three heroes. The player chooses who leaves; they take their own troops, and the exchange opens to adjust them. Both stay on the square, and it costs no movement.
 - Merging and splitting are also called Join and Part.
-- The strongest army defends a shared square. One attack is one battle; while another defender stands, the attacker stays outside and captures nothing.
+- The strongest army defends a shared square. One attack is one battle; while another defender stands, the attacker has spent the step, stays outside and captures nothing.
 
 ---
 
@@ -1152,6 +1157,7 @@ The lesson is an ordinary campaign of its own, shown and played with the real co
 - Saving asks for a slot and asks before replacing a different campaign. Loading asks once, yes or no, when progress would be lost. Leaving with unsaved progress asks first. A failed save is told and can be repeated.
 - The lists show for every save its campaign, map, week, day, kingdom and time, or that it is empty or cannot be read. A damaged slot may return to its last good version.
 - A shared campaign always resumes behind the pass screen. A report not yet read stays.
+- The one save of versions before the slots is in Slot 1.
 - **Older saves** go on under today's rules on the map they were started on. What they keep from their time, such as guards, chests, towers and the values of places, is said with the rule. The one exception is in chapter 3.
 - Outcomes, offers, level choices and luck are saved and cannot be rerolled.
 
