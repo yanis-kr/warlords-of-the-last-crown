@@ -119,7 +119,7 @@ static func _turns(check: Callable, tree: SceneTree, root: String) -> void:
         entries[0].day = day
         main.start_menu.open_slots(entries, false)
         var dated: Button = main.start_menu.find_child("Restore0", true, false)
-        weeks[day] = dated.accessibility_name.get_slice("Week ", 1).to_int() \
+        weeks[day] = dated.accessibility_name.get_slice("Week ", 1).get_slice(" ", 0).to_int() \
             if dated.accessibility_name.contains("Day %d ·" % day) else 0
     check.call(weeks == {1: 1, 5: 1, 6: 2, 7: 2, 10: 2, 11: 3}, "the list of saves counts weeks of five days: %s" % weeks)
     main.start_menu.open_slots(saves, false)
