@@ -2,7 +2,7 @@ extends RefCounted
 
 const Game = preload("res://scripts/core/game_state.gd")
 
-# TAD v0.11 #503: a tapped square that would trigger combat previews crossed swords (first tap) and only the
+# TAD 12.6, #503: a tapped square that would trigger combat previews crossed swords (first tap) and only the
 # second tap acts. Combat is decided by the engine; hidden enemies are never revealed. With #562 the first tap names
 # the forecast, and a second tap attacks at once unless that forecast is a defeat or unknown.
 static func run(tree: SceneTree, check: Callable) -> void:

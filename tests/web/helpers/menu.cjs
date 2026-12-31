@@ -1,4 +1,4 @@
-// The start screens (TAD v0.14): real taps on named controls, at the rectangles the game publishes for them.
+// The start screens (TAD 37.1): real taps on named controls, at the rectangles the game publishes for them.
 const { expect } = require('./test.cjs');
 
 const controlNames = frame => frame.locator('#wotlc-visible-controls button').evaluateAll(

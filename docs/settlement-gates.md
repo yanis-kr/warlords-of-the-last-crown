@@ -9,7 +9,7 @@ determine legal movement.
 
 [#406](https://github.com/yanis-kr/warlords-of-the-last-crown/issues/406)
 centers the one gate on an edge of the settlement's plot, which is 3 × 3 since
-TAD v0.13 (`scripts/core/footprints.gd`). Only the three outward cardinal or
+TAD 14.7 (`scripts/core/footprints.gd`). Only the three outward cardinal or
 diagonal steps are legal. Legal diagonal gate steps bypass ordinary corner
 blocking and retain the usual costs. The other eight cells
 block all movement, including flight. A path ends when it enters a gate, and

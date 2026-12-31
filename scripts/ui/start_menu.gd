@@ -1,6 +1,6 @@
 extends Control
 
-## The screens around a campaign (issue #609, TAD v0.13 section 9): main menu, New Campaign, Settings, How to Play, the
+## The screens around a campaign (issue #609, TAD 37.1): main menu, New Campaign, Settings, How to Play, the
 ## Game Guide and the Legend. It asks for things to happen through signals and never touches a campaign itself.
 
 signal continue_requested

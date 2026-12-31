@@ -1,6 +1,6 @@
 extends RefCounted
 
-## TAD v0.12 Milestone A regression (#522 construction status, #527 movement formatting).
+## v0.12 Milestone A regression (#522 construction status, #527 movement formatting).
 
 const Construction = preload("res://scripts/core/construction.gd")
 const Game = preload("res://scripts/core/game_state.gd")

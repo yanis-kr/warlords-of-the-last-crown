@@ -1,6 +1,6 @@
 extends RefCounted
 
-## Read-only view model behind the unit statistics panel (TAD v0.12 4.3, #531).
+## Read-only view model behind the unit statistics panel (TAD 33, #531).
 ## Movement stays one fraction per army (TAD 6.3): every stack travels at the slowest stack's allowance,
 ## so this reports the stack's own base pace next to the army's effective pace and names the limiting stack.
 

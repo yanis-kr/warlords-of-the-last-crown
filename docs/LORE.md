@@ -22,7 +22,7 @@ One relic was buried at the forge itself, which is uncovered when the relic is e
 
 The Crown is a plain golden band with five tapered points and no gems. Once reforged, it carries glowing golden seams where the pieces were joined. As the relics resonate, ancient monuments and fortresses stir across the land, and forgotten guardians recognize a new sovereign. The remaining kingdoms yield, and the war ends immediately.
 
-See the [Victory of the Crown rules](TAD.md#22-victory-of-the-crown-ultimate-artifact-victory) for the forging action and its conditions.
+See the [Victory of the Crown rules](TAD.md#22-victory-of-the-crown) for the forging action and its conditions.
 
 ## The story in six scenes
 
@@ -63,7 +63,7 @@ These names establish narrative identity only; statistics remain subject to the 
 | Amulet of the Ancients | Amulet |
 | Helm of Sovereignty | Helmet |
 
-The [TAD map configurations](TAD.md#4-map-configurations) specify the scenario counts: Extra Small **3**, Small **3**, Standard **5**, and Large **7**. The [Victory of the Crown rule](TAD.md#22-victory-of-the-crown-ultimate-artifact-victory) defines what counts as possession.
+The [TAD map configurations](TAD.md#4-maps-and-campaign-setup) specify the scenario counts: Extra Small **3**, Small **3**, Standard **5**, and Large **7**. The [Victory of the Crown rule](TAD.md#22-victory-of-the-crown) defines what counts as possession.
 
 ## Victory terminology
 

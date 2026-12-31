@@ -1,6 +1,6 @@
 extends RefCounted
 
-## Previous and Next in City Management (TAD v0.15 9.2, #686).
+## Previous and Next in City Management (TAD 32.3, #686).
 const Exchange = preload("res://tests/exchange_screen_acceptance.gd")
 
 static func run(check: Callable, tree: SceneTree) -> void:

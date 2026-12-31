@@ -1,6 +1,6 @@
 extends RefCounted
 
-## TAD v0.13 §5: the exact movement frame. Replaces the v0.12 circular-ring assertions (which called 2.25 MP yellow;
+## TAD 31.6: the exact movement frame. Replaces the v0.12 circular-ring assertions (which called 2.25 MP yellow;
 ## v0.13 draws it red because the red band is (0, 3] absolute movement points).
 
 const Ring = preload("res://scripts/ui/movement_ring.gd")

@@ -1,6 +1,6 @@
 extends GridContainer
 
-## Build tab (TAD v0.13 7.1): one equal card per building. A card only opens the building's sheet; it never spends gold.
+## Build tab (TAD 32.1): one equal card per building. A card only opens the building's sheet; it never spends gold.
 signal building_chosen(building: String)
 
 const Construction = preload("res://scripts/core/construction.gd")

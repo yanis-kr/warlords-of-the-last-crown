@@ -1,6 +1,6 @@
 extends Button
 
-## The world in City Management (TAD v0.15 9.3): one pixel for each square the player knows, and the player's own cities.
+## The world in City Management (TAD 32.4): one pixel for each square the player knows, and the player's own cities.
 ## Small, a tap asks for the large one (`pressed`); large, a tap chooses the nearest own city.
 signal city_chosen(gate: Vector2i)
 

@@ -7,7 +7,7 @@ signal presentation_changed
 signal opportunities_changed
 ## All armies here are to be shown, this hero (0 for none) first (#888).
 signal manage_requested(hero_id: int)
-## The large world map is wanted (TAD v0.15 9.3).
+## The large world map is wanted (TAD 32.4).
 signal world_requested
 
 const ResponsiveShell = preload("res://scripts/ui/responsive_shell.gd")
@@ -249,7 +249,7 @@ func _header_button(kind: String, accessible: String) -> Button:
     shell.track_action(button)
     return button
 
-## Treasury and daily income at the right of the header; they stay on every tab (TAD v0.13 7.1).
+## Treasury and daily income at the right of the header; they stay on every tab (TAD 32.1).
 func _build_info_bar() -> void:
     info_bar = VBoxContainer.new()
     info_bar.name = "CityInfoBar"
@@ -368,7 +368,7 @@ func detach_roster_carousel() -> void:
         body.remove_child(roster_carousel)
     roster_carousel = null
 
-## The arrows lead through the player's own cities in the order of the Cities carousel (TAD v0.15 9.2).
+## The arrows lead through the player's own cities in the order of the Cities carousel (TAD 32.3).
 func _show_arrows() -> void:
     var points := CityUi.unit(self)
     for entry: Array in [[previous_city, -1, tr("Previous city: %s")], [next_city, 1, tr("Next city: %s")]]:

@@ -36,7 +36,7 @@ static func restriction(capital: Dictionary, building: String, gold: int) -> Str
         return "Insufficient gold."
     return ""
 
-## Presentation-neutral status for one building (TAD v0.12 3.1). One construction slot
+## Presentation-neutral status for one building (TAD 32.1). One construction slot
 ## exists per settlement and there is no queue, so "queued" is never a status.
 ## Priority: built, building, locked, busy, need_gold, available (occupied overrides all but built/building).
 const STATUS_LABELS := {

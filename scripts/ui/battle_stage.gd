@@ -3,7 +3,7 @@ extends Control
 
 const RosterNames = preload("res://scripts/ui/settlement_summary.gd")
 
-## Animated battle presentation (TAD v0.12 section 6, #534): both armies on one portrait screen as troop tiles.
+## Animated battle presentation (TAD 34, #534): both armies on one portrait screen as troop tiles.
 ## It only draws counts handed to it by BattleReport, which folds the same frozen report rounds whether playback
 ## is animated, fast, skipped or replayed, so the final picture is identical by construction and no combat or
 ## reward logic lives here. Reduced motion swaps the flash and lunge for an instant state change.

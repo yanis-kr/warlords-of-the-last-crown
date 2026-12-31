@@ -1,6 +1,6 @@
 extends RefCounted
 
-## TAD v0.15 §3: every map size can be chosen, is easy to find the way on and is drawn at a cost that does not grow with the map.
+## TAD 4: every map size can be chosen, is easy to find the way on and is drawn at a cost that does not grow with the map.
 
 const GameState = preload("res://scripts/core/game_state.gd")
 const Choices = preload("res://scripts/ui/campaign_choices.gd")

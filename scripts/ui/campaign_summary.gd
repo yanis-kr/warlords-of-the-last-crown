@@ -1,7 +1,7 @@
 class_name CampaignSummary
 extends VBoxContainer
 
-## Graphical Victory/Defeat summary (TAD v0.12 section 7, #535): campaign totals as badge tiles and an
+## Graphical Victory/Defeat summary (TAD 26.3, #535): campaign totals as badge tiles and an
 ## expandable day-grouped timeline built from the viewer's Kingdom Journal. It reads only the viewer's own
 ## projected history and totals; detailed reports stay in the Journal.
 

@@ -172,7 +172,7 @@ func _city(game, player: int, city: Dictionary) -> bool:
             return true
     return false
 
-## Why a settlement is listed, as {text, actionable} rows (TAD v0.12 3.3). Actionable rows are
+## Why a settlement is listed, as {text, actionable} rows (TAD 28.6). Actionable rows are
 ## decisions that can be lost by ending the turn; the rest is optional advice that never blocks.
 func city_reasons(game, player: int, city: Dictionary) -> Array:
     var reasons := []

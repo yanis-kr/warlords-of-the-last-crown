@@ -1,5 +1,7 @@
 # TAD v0.10 — iPhone portrait gameplay and interface redesign
 
+> **History.** This file governs nothing. The rules of the game are in the [TAD](../TAD.md); [the archive](README.md) says where each section went.
+
 Status: owner-approved (briefs of 2026-12-19 plus final corrections), consolidated by Agent 3. Where this document conflicts with TAD v0.9 or earlier, v0.10 wins. v0.8/v0.9 gameplay rules and engine contracts carry forward unless a section below changes them. Epic: #441.
 
 **Objective:** a genuinely playable, visually appealing iPhone game inspired by Heroes of Might and Magic, not a collection of completed engineering tasks.

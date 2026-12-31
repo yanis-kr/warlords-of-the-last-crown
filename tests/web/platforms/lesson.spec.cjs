@@ -1,4 +1,4 @@
-// The Guided Tutorial on every kind of screen (TAD v0.15 section 6). Emulated browsers, not physical devices.
+// The Guided Tutorial on every kind of screen (TAD 37.3). Emulated browsers, not physical devices.
 const { test, expect } = require('@playwright/test');
 const { openGame } = require('../helpers/portrait.cjs');
 const { tapControl } = require('../helpers/menu.cjs');

@@ -1,6 +1,6 @@
 extends RefCounted
 
-## Immutable event stream for animated battles (TAD v0.12 section 6, #534).
+## Immutable event stream for animated battles (TAD 34, #534).
 ## Events are derived from an already-committed battle report (its frozen rounds), so building them can never
 ## run combat again, consume RNG, change order or grant a reward. Folding the stream reproduces the report's
 ## survivors, which is what keeps animated, skipped and replayed playback identical.

@@ -20,4 +20,4 @@ Six paintings tell the [legend in six scenes](LORE.md#the-story-in-six-scenes). 
 
 The app icon is a single enchanted golden crown against a dark background, recognizable at small sizes, without text. Military victory art shows victorious armies, raised banners, a conquered fortress and a golden sunrise. Crown victory art shows an awakened magical crown, ancient monuments emitting golden light and a fantasy landscape witnessing the return of ancient power.
 
-These are plans, not completed assets. See [asset guidance](../assets/branding/README.md) and the [roadmap backlog](roadmap.md#presentation-and-branding-backlog).
+These are plans, not completed assets. See [asset guidance](../assets/branding/README.md) and the [archived backlog](archive/roadmap.md#presentation-and-branding-backlog).

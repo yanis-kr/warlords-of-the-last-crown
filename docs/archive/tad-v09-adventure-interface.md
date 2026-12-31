@@ -1,5 +1,7 @@
 # TAD v0.9 — Adventure Interface and Player Experience
 
+> **History.** This file governs nothing. The rules of the game are in the [TAD](../TAD.md); [the archive](README.md) says where each section went.
+
 - **Status:** Proposed design baseline; awaiting owner approval.
 - **Baseline inspected:** `e8e08f96d1194c3d7d4fdae17eb7cda2fed73a45`.
 - **Deployment inspected:** Pages manifest `e8e08f96d1194c3d7d4fdae17eb7cda2fed73a45` on 2026-12-16.

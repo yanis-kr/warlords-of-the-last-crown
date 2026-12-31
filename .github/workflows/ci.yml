@@ -37,7 +37,7 @@ jobs:
         with:
           fetch-depth: 0
       - name: Test tier classifier
-        run: node --test tests/ci-scope.test.cjs
+        run: node --test tests/ci-scope.test.cjs tests/doc-links.test.cjs
       - name: Classify changed paths
         id: scope
         shell: bash
@@ -302,7 +302,7 @@ jobs:
 
   platforms:
     needs: [changes, web-export]
-    # One campaign opening on iPad and desktop (TAD v0.15 section 7) for pull requests that touch the interface; every
+    # One campaign opening on iPad and desktop (TAD 39) for pull requests that touch the interface; every
     # profile, with the large desktop and Android Chrome, nightly and on manual dispatch. All of it is emulated.
     if: needs.changes.outputs.tier != 'docs' && ((github.event_name == 'pull_request' && needs.changes.outputs.run_extended == 'true') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     name: Browser validation (iPad WebKit and desktop Chromium)

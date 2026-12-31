@@ -828,7 +828,7 @@ func _draw_site(key: String, center: Vector2, size_px: float, dimmed: bool) -> v
         Color("828a92") if dimmed else Color.WHITE)
 
 func _draw_route(origin: Vector2, cell_size: float) -> void:
-    # TAD v0.10 section 4. Shapes differ by turn so the preview never relies on color alone:
+    # TAD 31.2. Shapes differ by turn so the preview never relies on color alone:
     # filled dots = reached this turn, hollow diamonds = later turns, labelled turn boundaries.
     # A route that ends in combat uses the same red as the direct-attack preview, so both read as one thing (V-5).
     var combat_route: bool = not preview.get("encounters", []).is_empty()
@@ -1040,7 +1040,7 @@ func _tile_center(tile: Vector2i, origin: Vector2, cell_size: float) -> Vector2:
 
 func _draw_settlement(settlement: Dictionary, origin: Vector2, cell_size: float, cells: Array) -> void:
     var visibility: int = state.tile_visibility(state.player, settlement.tile)
-    # Every settlement owns a 3x3 walled footprint (TAD v0.10 section 5); hamlets share the castle art so
+    # Every settlement owns a 3x3 walled footprint (TAD 14.7); hamlets share the castle art so
     # their impassable walls are never invisible.
     var is_castle := true
     var stage := _settlement_stage(settlement, visibility, cells)
@@ -1132,7 +1132,7 @@ func city_names(origin: Vector2, cell_size: float, cells_by_gate: Dictionary) ->
 static func banner_color(color: Color) -> Color:
     return Color.from_hsv(color.h, maxf(color.s, 0.86), clampf(color.v, 0.60, 0.95))
 
-## TAD v0.14: every kingdom shares the Human settlement art, so ownership is a live banner in the owner's colour flown
+## TAD 3: every kingdom shares the Human settlement art, so ownership is a live banner in the owner's colour flown
 ## above the keep. It follows the scouted owner, so a capture (or what fog still remembers) updates it.
 func _draw_ownership_banner(cells: Array, origin: Vector2, cell_size: float, color: Color) -> void:
     var low: Vector2i = cells[0]
@@ -1224,7 +1224,7 @@ func _castle_art_plan(gate: Vector2i, known_cells: Array) -> Array:
         if not all_known:
             # When any cell is unknown, paint no wall art at all: an empty source means plain paved ground
             # in each known cell, so hidden bounds and the gate position cannot be inferred and no
-            # repeated wall fragments appear (owner playtest, TAD v0.11 #466).
+            # repeated wall fragments appear (owner playtest, #466).
             source = Rect2()
         parts.append({"tile": tile, "source": source, "tint": tint, "facing": facing})
     return parts
@@ -1233,7 +1233,7 @@ func _castle_sprite_for_facing(facing: Vector2i) -> Texture2D:
     var direction: String = CASTLE_FACINGS.get(facing, "south")
     return ArtAssets.texture("castle_human_" + direction)
 
-## Marker taxonomy (TAD v0.12 3.5): green tick = completed construction, gold pennant = troops ready,
+## Marker taxonomy (TAD 31.7): green tick = completed construction, gold pennant = troops ready,
 ## red slashed shield = undefended. Colour is never the only signal; each has its own shape.
 static func _notice_kinds(notices: PackedStringArray) -> Array[String]:
     var kinds: Array[String] = []
@@ -1470,7 +1470,7 @@ func _army_badge_center(faction: Dictionary, army: Dictionary, origin: Vector2, 
         center += Vector2(-0.18, 0.18) * cell_size
     return center
 
-## Every visible hero rides the shared mounted art (TAD v0.14); the lance banner carries the owner's colour. A rival
+## Every visible hero rides the shared mounted art (TAD 3); the lance banner carries the owner's colour. A rival
 ## army always shows the generic rider, so its marker never discloses the enemy's hero classes.
 func _hero_marker_art(faction: Dictionary, army: Dictionary) -> Texture2D:
     if army.heroes.is_empty():

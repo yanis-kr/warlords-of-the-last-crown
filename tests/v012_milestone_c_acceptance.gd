@@ -1,6 +1,6 @@
 extends RefCounted
 
-## TAD v0.12 Milestone C regression (#534 battle events, #535 campaign journal).
+## v0.12 Milestone C regression (#534 battle events, #535 campaign journal).
 
 const Game = preload("res://scripts/core/game_state.gd")
 const Battle = preload("res://scripts/core/battle.gd")

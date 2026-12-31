@@ -1,7 +1,7 @@
 extends RefCounted
 
 ## A double tap on an own city sends the selected hero there or, with nobody to send, opens it; holding it always opens it
-## (TAD v0.15 9.1, #685, changed by #932). On every map size and with real pointer input.
+## (TAD 31.3, #685, changed by #932). On every map size and with real pointer input.
 const Exchange = preload("res://tests/exchange_screen_acceptance.gd")
 const Movement = preload("res://scripts/core/movement.gd")
 const Choices = preload("res://scripts/ui/campaign_choices.gd")

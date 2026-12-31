@@ -1,6 +1,6 @@
 extends RefCounted
 
-# A tap on a battle target first previews the fight with crossed swords (TAD v0.11 #503) and the next tap on the same
+# A tap on a battle target first previews the fight with crossed swords (TAD 12.6, #503) and the next tap on the same
 # tile attacks, or opens the confirmation when the forecast is a defeat or unknown (#562). Tests use this to tap
 # exactly like the player does.
 # Every call is a tap of its own, never the second one of a double tap, however fast the test runs.

@@ -25,7 +25,7 @@ repository ── prepare-project.cjs ──> staged copy ── Godot ──> X
 
 **Nothing iOS-specific reaches the web export.** `platform/ios`, `tools/ios` and `docs/ios` each have a `.gdignore`.
 
-**Orientation.** Godot writes one orientation list for both devices. The build exports "follow the sensor" and then limits the iPhone list to portrait, as TAD v0.15 §2 requires. The iPad keeps all four.
+**Orientation.** Godot writes one orientation list for both devices. The build exports "follow the sensor" and then limits the iPhone list to portrait, as TAD 30 requires. The iPad keeps all four.
 
 **Renderer.** Compatibility (OpenGL ES), as in the project. It is also the only renderer that Godot supports in the iOS simulator.
 

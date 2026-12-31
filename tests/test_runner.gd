@@ -6531,7 +6531,7 @@ func _test_hero_marker_privacy() -> void:
         var top: int = art.get_used_rect().position.y
         var head: Rect2i = art.get_region(Rect2i(0, top, art.get_width(), int(art.get_height() * 0.16))).get_used_rect()
         check(board.MOUNTED_POLE * art.get_width() < head.position.x, "the banner's lance stands clear of the head of %s" % rider)
-    # TAD v0.14: rivals ride the shared mounted art too, but one generic rider whatever their class, so the marker never
+    # TAD 3: rivals ride the shared mounted art too, but one generic rider whatever their class, so the marker never
     # discloses the enemy's hero composition.
     var enemy_army: Dictionary = game.selected_army(2)
     var generic: Texture2D = board._hero_marker_art(enemy, enemy_army)
@@ -6875,7 +6875,7 @@ func _test_touch_target_audit() -> void:
     instance.queue_free()
 
 func _test_portrait_hud_geometry() -> void:
-    # TAD v0.10 section 3: representative small, standard and large iPhone portrait sizes.
+    # TAD 30: representative small, standard and large iPhone portrait sizes.
     var instance = _new_main_scene()
     _mount_campaign_fixture(instance)
     instance.state.computer_faction = 2  # the reference configuration: a single-line top bar
@@ -7969,7 +7969,7 @@ func _test_tutorial_forge_scene() -> void:
     instance.free()
 
 func _test_first_tap_acts_immediately() -> void:
-    # TAD v0.11 #464/#465: with nothing selected, the very first map tap previews a route, and a second
+    # TAD 31.2, #464, #465: with nothing selected, the very first map tap previews a route, and a second
     # tap on the same tile moves the hero. No dial and no preliminary selection tap.
     var instance = _new_main_scene()
     _mount_campaign_fixture(instance)
@@ -7996,7 +7996,7 @@ func _test_first_tap_acts_immediately() -> void:
     await process_frame
 
 func _test_tap_and_dial_move_identically() -> void:
-    # TAD v0.11 #465: the dial is optional; tapping an adjacent tile twice yields the same engine state as one dial step.
+    # TAD 31.2, #465: the dial is optional; tapping an adjacent tile twice yields the same engine state as one dial step.
     var tapped = _new_main_scene()
     _mount_campaign_fixture(tapped)
     var dialed = _new_main_scene()
@@ -8026,7 +8026,7 @@ func _test_tap_and_dial_move_identically() -> void:
     await process_frame
 
 func _test_settlement_roads_connected() -> void:
-    # TAD v0.11 #468, v0.13 #547: every settlement's gate approach is a road, all roads form one network without loose
+    # TAD 4.2, #468, #547: every settlement's gate approach is a road, all roads form one network without loose
     # ends, and a map with the same settlements on both sides has the same roads on both sides.
     var Road: int = GameState.Movement.Terrain.ROAD
     var Footprints := GameState.Footprints

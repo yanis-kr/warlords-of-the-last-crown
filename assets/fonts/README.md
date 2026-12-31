@@ -1,4 +1,4 @@
-# Fonts (TAD v0.13 section 3)
+# Fonts (TAD 30)
 
 | File | Face | Use | Source | Licence |
 | --- | --- | --- | --- | --- |

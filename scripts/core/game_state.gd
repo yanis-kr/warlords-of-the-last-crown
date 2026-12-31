@@ -116,7 +116,7 @@ var _known_kingdoms := {}
 var _forging := {}
 var _report_history: Dictionary = {}
 var _next_report_id := 1
-## Campaign Journal counters per faction (TAD v0.12 7). A save without them is "untracked" and shows no totals.
+## Campaign Journal counters per faction (TAD 26.3). A save without them is "untracked" and shows no totals.
 var _campaign_stats: Dictionary = {}
 ## Tells two campaigns on the same map apart in the Hall of Fame (#803). No rule uses it; 0 in older saves.
 var campaign_id := 0
@@ -768,7 +768,7 @@ func end_turn(acting_player: int) -> bool:
     _evaluate_victory()
     return true
 
-## Extra authoritative facts for the start-of-turn Kingdom Report (TAD v0.12 3.4). Every value
+## Extra authoritative facts for the start-of-turn Kingdom Report (TAD 26.2). Every value
 ## is read from state already computed this turn; nothing here changes the campaign.
 func _kingdom_report_extras(capitals: Array[Dictionary], starting_gold: int, occupied_before: Dictionary) -> Dictionary:
     var rows := []
@@ -1664,7 +1664,7 @@ func observed_estimate(acting_player: int, tile: Vector2i) -> String:
     return Battle.estimate(selected_army(player), CombatPrediction.representative(target.known, target.ground),
         target.walls, target.settlement)
 
-## Movement an adjacent attack needs against what the selected army has left (TAD v0.12 3.6).
+## Movement an adjacent attack needs against what the selected army has left (TAD 6.1).
 ## Never changes state; the reason is always explicit when the attack is unavailable.
 func attack_movement(acting_player: int, tile: Vector2i) -> Dictionary:
     var army := selected_army(player)
@@ -3567,7 +3567,7 @@ func settlement_notices(settlement: Dictionary) -> PackedStringArray:
     var notices := PackedStringArray()
     if settlement.owner != player:
         return notices
-    # Completed/recruited/replenished notices end when the owner opens the settlement (TAD v0.12 3.5);
+    # Completed/recruited/replenished notices end when the owner opens the settlement (TAD 31.7);
     # "Undefended" is a standing condition and stays until it is resolved.
     var updates: Dictionary = {} if settlement.get("notices_acknowledged", false) else settlement.get("turn_updates", {})
     for troop: String in updates.get("restocked", []):
@@ -4330,7 +4330,7 @@ func chest_rewards(acting_player: int) -> Dictionary:
         return {}
     return site.get("chest", {}).duplicate()
 
-## What standing on a chest means (TAD v0.12 3.2). A guarded chest stays locked by design
+## What standing on a chest means (TAD 36). A guarded chest stays locked by design
 ## (Guardians.locked); the answer must say so instead of silently doing nothing.
 ## Guard names are given only for guards the faction can currently see.
 func chest_status(acting_player: int) -> Dictionary:
@@ -4465,7 +4465,7 @@ func inspect_destination(acting_player: int, destination: Vector2i) -> Dictionar
         return {"status": "insufficient", "reason": "More movement is needed to arrive.", "route": route}
     return {"status": "valid", "reason": "", "route": route}
 
-# Authoritative combat preview for a tapped tile (TAD v0.11 #503). Reuses the movement plan, the guardian zones the
+# Authoritative combat preview for a tapped tile (TAD 12.6, #503). Reuses the movement plan, the guardian zones the
 # viewer has scouted and the targeted-attack approach; the UI only draws the answer. Returns {} when the move would
 # not trigger combat or when the trigger is not known to the viewer (hidden enemies are never revealed).
 func preview_combat_route(acting_player: int, tile: Vector2i) -> Dictionary:

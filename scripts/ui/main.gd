@@ -551,7 +551,7 @@ func _ready() -> void:
     status_bar.add_child(day_label)
     actions_button = Button.new()
     actions_button.name = "AdventureActions"
-    # Hamburger menu in the upper-left corner (TAD v0.10 section 3).
+    # Hamburger menu in the upper-left corner (TAD 31.1).
     actions_button.icon = _hamburger_icon()
     actions_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
     actions_button.accessibility_name = tr("Menu")
@@ -1705,7 +1705,7 @@ func _canvas_scale() -> float:
     var points := UiStyle.window_points(get_window()) if css_window_override == Vector2.ZERO else css_window_override
     return UiStyle.scale_of(points, get_viewport_rect().size)
 
-## A larger screen gets a larger logical canvas instead of larger controls (TAD v0.15 §2).
+## A larger screen gets a larger logical canvas instead of larger controls (TAD 30).
 func _fit_canvas() -> void:
     if not OS.has_feature("web") and not OS.has_feature("ios"):
         return
@@ -1789,7 +1789,7 @@ func _resize_board() -> void:
     end_turn_button.custom_minimum_size.y = touch_height
     for button: Button in carousel_scroll.find_children("*", "Button", true, false):
         button.custom_minimum_size.y = touch_height + 6.0  # the card's drawn face is inset from its box, so pad it to keep the visible card at 44pt
-    # Reserve the ribbon's height (portrait plus margins) so selection never moves the map (TAD v0.10).
+    # Reserve the ribbon's height (portrait plus margins) so selection never moves the map (TAD 31.1).
     var portrait_px := maxf(_u(RIBBON_PORTRAIT_CSS), touch_height)
     for button: Button in troop_strip.find_children("SelectedHeroFigure", "Button", true, false):
         button.custom_minimum_size = Vector2.ONE * portrait_px
@@ -2349,7 +2349,7 @@ func _fit_ribbons(max_height: float) -> void:
         column.custom_minimum_size.y = tallest + chrome
     _sync_carousel_collapse()
 
-## A carousel shrinks to a chip while the previewed route or its crossed swords would sit beneath it (TAD v0.13 4.1), so
+## A carousel shrinks to a chip while the previewed route or its crossed swords would sit beneath it (TAD 31.1), so
 ## every tile the player must read or tap again is uncovered. Runs on each refresh and each camera change. The rectangle
 ## tested is always that of the open carousel, and the chip's slot keeps that size, so collapsing never changes the answer.
 func _sync_carousel_collapse() -> void:
@@ -2670,7 +2670,7 @@ func _refresh_roster_ribbons() -> void:
 func _carousel_budget() -> float:
     return maxf(map_shell.size.y * 0.62, 150.0)
 
-# Keep the selected hero and city visible in their vertical carousels (TAD v0.10 section 3).
+# Keep the selected hero and city visible in their vertical carousels (TAD 31.1).
 # Single tap selects and centers; a second tap on the same entity within DOUBLE_TAP_MSEC opens its details.
 const DOUBLE_TAP_MSEC := TerrainBoard.DOUBLE_TAP_MSEC
 var _located_obelisk := TerrainBoard.NO_FOCUS
@@ -2707,7 +2707,7 @@ func _shown_hero(army: Dictionary) -> Dictionary:
             return hero
     return {} if heroes.is_empty() else heroes.front()
 
-## In a merged army the ribbon portrait steps through its heroes (TAD v0.13 4.1); troops and movement stay the army's.
+## In a merged army the ribbon portrait steps through its heroes (TAD 31.3); troops and movement stay the army's.
 func _show_next_hero() -> void:
     var army: Dictionary = state.selected_army(state.player)
     var heroes: Array = army.get("heroes", [])
@@ -2868,7 +2868,7 @@ func _add_city_ribbon_card(tile: Vector2i, reports: Array) -> void:
         button.add_child(_selection_mark())
     button.tooltip_text = city_name
     button.accessibility_name = city_name
-    # TAD v0.13 4.1, 7.1: numbers sit in a strip along the bottom, days left then troops ready; an alert that needs a
+    # TAD 31.7: numbers sit in a strip along the bottom, days left then troops ready; an alert that needs a
     # decision is the only badge top-right, visiting heroes stand on the left. The city art keeps the rest.
     var strip := HBoxContainer.new()
     strip.name = "CityStrip"
@@ -2989,7 +2989,7 @@ func _refresh_contextual_troop_strip() -> void:
         child.queue_free()
     var army: Dictionary = state.selected_army(state.player) if board.selected else {}
     var settlement_selected := _inspected_friendly_settlement()
-    # The ribbon keeps its row and its height whatever is selected, so selection never shifts the map (TAD v0.10).
+    # The ribbon keeps its row and its height whatever is selected, so selection never shifts the map (TAD 31.1).
     troop_strip.visible = true
     troop_strip_scroll.visible = true
     var civilization: String = state.factions[state.player].civilization
@@ -3118,7 +3118,7 @@ func _refresh_contextual_troop_strip() -> void:
         var roster: Dictionary = shown_army.troops
         var origins: Dictionary = state.garrison_origins(state.settlement_at(map_focus_tile)) if settlement_selected \
             else state.army_origins(shown_army)
-        # Tier order (TAD v0.14): Spearmen, Archers, Cavalry, Giant Eagles, Ballista Squads, then the special Dragons.
+        # Tier order (TAD 36): Spearmen, Archers, Cavalry, Giant Eagles, Ballista Squads, then the special Dragons.
         for troop: String in ArtAssets.TROOP_ORDER:
             if int(roster.get(troop, 0)) > 0:
                 var origin := SettlementTroopSlots.dominant_origin(origins.get(troop, {}))
@@ -3135,7 +3135,7 @@ func _refresh_contextual_troop_strip() -> void:
     troop_page = troop_page % pages
     if pages > 1:
         heading.add_child(_troop_page_button(pages))
-    # Six fixed slots (TAD v0.13): unused ones stay visible as empty recesses so the army's capacity reads at a glance.
+    # Six fixed slots (TAD 31.1): unused ones stay visible as empty recesses so the army's capacity reads at a glance.
     for index in TROOP_SLOTS:
         var place := troop_page * TROOP_SLOTS + index
         slots.add_child(_troop_slot(index, stacks[place] if place < stacks.size() else [], civilization))
@@ -3706,7 +3706,7 @@ func _show_settlement_management(tile: Vector2i, return_to_kingdom: bool, tab :=
     city_from_hero = false
     _last_tap_key = ""  # a tap after leaving the city is never the second one of a tap before it
     kingdom_overview.hide()
-    # The city takes the whole screen from every route, including notices that first bring the map back (TAD v0.13 7.1).
+    # The city takes the whole screen from every route, including notices that first bring the map back (TAD 32.1).
     board_and_controls.hide()
     settlement_management.attach_roster_carousel(carousel_scroll)
     carousel_scroll.show()
@@ -3746,7 +3746,7 @@ func _close_settlement_management() -> void:
         carousel_scroll.hide()
         _resize_board()
     _refresh()
-    # The header button names where it leads: the hero screen or the Kingdom Report when the city was opened there, else the map (TAD v0.13 7.1).
+    # The header button names where it leads: the hero screen or the Kingdom Report when the city was opened there, else the map (TAD 31.3).
     if city_from_hero:
         city_from_hero = false
         troop_panel.open(state)
@@ -4032,7 +4032,7 @@ func _request_queue_end(confirmed: bool) -> void:
 
 func _show_end_turn_warning(result: Dictionary) -> void:
     _show_reward(tr("Before you end the turn"))
-    # Only decisions that would be lost are listed (TAD v0.12 3.3); optional advice never blocks.
+    # Only decisions that would be lost are listed (TAD 28.6); optional advice never blocks.
     var blocking: Array = result.get("blocking", result.entries)
     var reasons: Dictionary = result.get("reasons", {})
     var frame := PanelContainer.new()
@@ -4649,7 +4649,7 @@ func _acknowledge_falls() -> void:
     for event: Dictionary in state.eliminations(state.player, handoff.visible, true):
         state.acknowledge_elimination(state.player, event.faction)
 
-## The configurations kept for tests and older saves; nothing in the interface leads here (TAD v0.14).
+## The configurations kept for tests and older saves; nothing in the interface leads here (TAD 37.1).
 func _open_advanced_setup() -> void:
     _show_reward("Campaign", false)
     var title: Label = reward_choices.get_child(0)
@@ -5681,7 +5681,7 @@ func _on_tile_pressed(tile: Vector2i) -> void:
             _show_burial_site()
             return
     # A double tap on any square of an own city sends the selected hero there (owner, 2026-12-30, #932). With nobody to
-    # send, it opens the city, also when a hero stands in it (TAD v0.15 9.1).
+    # send, it opens the city, also when a hero stands in it (TAD 31.3).
     var own_city := TerrainBoard.NO_FOCUS if tutorial else _own_city_at(tile)
     if own_city != TerrainBoard.NO_FOCUS and _register_tap("place%d_%d" % [own_city.x, own_city.y]) \
             and not _can_set_out(own_city):
@@ -5704,7 +5704,7 @@ func _on_tile_pressed(tile: Vector2i) -> void:
             return
     if army_id == 0 and state.settlement_at(settlement_gate).is_empty() and not board.selected and not tutorial \
             and not inspecting_settlement and not army.is_empty():
-        # The map responds to the very first touch (TAD v0.11 #464): with nothing selected, the active
+        # The map responds to the very first touch (TAD 31.2, #464): with nothing selected, the active
         # hero is engaged implicitly so a destination tap previews, attacks or recruits immediately.
         var active_id: int = state.army_id_at(state.player, army.tile)
         if active_id != 0 and state.actions.select(state, state.player, active_id):
@@ -5800,7 +5800,7 @@ func _on_tile_pressed(tile: Vector2i) -> void:
                 Sounds.play("step")
             _after_movement(_movement_result(army.tile != tile, moved), original_id)
         elif tile == preview_destination and not board.preview.is_empty():
-            _follow_preview()  # a second tap on the previewed destination confirms it (TAD v0.10 section 4)
+            _follow_preview()  # a second tap on the previewed destination confirms it (TAD 31.2)
         else:
             preview_destination = tile
             var seen: Dictionary = {} if tutorial else state.battle_forecast(state.player, tile)
@@ -6659,7 +6659,7 @@ func _sync_web_semantics() -> void:
         # Acceptance tests ask for a fresh mirror once layout has settled, so published rectangles are final geometry.
         semantic_refresh_callback = JavaScriptBridge.create_callback(_refresh_semantic_rects)
         window.set("wotlcRefreshTouchRects", semantic_refresh_callback)
-        # Suspended modes keep their browser coverage without an entry in the interface (TAD v0.14).
+        # Suspended modes keep their browser coverage without an entry in the interface (TAD 37.1).
         semantic_advanced_callback = JavaScriptBridge.create_callback(func(_args: Array) -> void:
             if start_menu.visible and not start_menu.over_campaign:  # never over a running campaign
                 _open_advanced_setup())

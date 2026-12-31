@@ -1,6 +1,6 @@
 extends PanelContainer
 
-## The single place that reports the construction slot (TAD v0.13 7.1), above the tabs and never inside a scroll area.
+## The single place that reports the construction slot (TAD 32.1), above the tabs and never inside a scroll area.
 signal choose_pressed
 
 const Economy = preload("res://scripts/core/economy.gd")

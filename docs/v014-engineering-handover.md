@@ -7,9 +7,9 @@ Working notes for whoever continues the rules, army management, performance or r
 | Topic | Code | Rules and contract | Tests |
 | --- | --- | --- | --- |
 | Shared squares, Merge, Split (#599, #557) | `game_state.gd`, `army_split_panel.gd`, `main.gd` | TAD, base text and its v0.14 notes | `shared_square_acceptance.gd`, `v014-army-management.spec.cjs` |
-| Battle forecasts (#562) | `combat_prediction.gd`, `battle_forecast(s)` and `engagement_prediction` in `game_state.gd`, taps in `main.gd` | `combat-predictions.md`, TAD v0.14 | `battle_forecast_acceptance.gd`, `combat_preview_acceptance.gd`, `combat-preview.spec.cjs` |
-| Leading troop of a neutral army (#613) | `Guardians.leader`, stored with the observed landmark | TAD v0.14 | `battle_forecast_acceptance.gd` |
-| Campaign choices (#609) | `campaign_choices.gd`, `faction_setup.gd` | TAD v0.13 §3.1, v0.14 | `campaign_choices_acceptance.gd` (all 12 combinations, with save and restore) |
+| Battle forecasts (#562) | `combat_prediction.gd`, `battle_forecast(s)` and `engagement_prediction` in `game_state.gd`, taps in `main.gd` | `combat-predictions.md`, TAD 12.6 | `battle_forecast_acceptance.gd`, `combat_preview_acceptance.gd`, `combat-preview.spec.cjs` |
+| Leading troop of a neutral army (#613) | `Guardians.leader`, stored with the observed landmark | TAD 7.2 | `battle_forecast_acceptance.gd` |
+| Campaign choices (#609) | `campaign_choices.gd`, `faction_setup.gd` | TAD 4.1 | `campaign_choices_acceptance.gd` (all 12 combinations, with save and restore) |
 | Extra Small Crown victory, loot bags (#615) | `_evaluate_xs_crown`, `collect_loot` in `game_state.gd` | TAD, Extra Small exception | `test_runner.gd` |
 | Tap response (#594) | | `product-acceptance.md` | `touch-visual.spec.cjs`, `tools/measure-tap-response.cjs` |
 

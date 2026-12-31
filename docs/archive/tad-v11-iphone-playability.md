@@ -1,5 +1,7 @@
 # TAD v0.11 — iPhone playability, visual quality and management redesign
 
+> **History.** This file governs nothing. The rules of the game are in the [TAD](../TAD.md); [the archive](README.md) says where each section went.
+
 Status: **scope approved by the owner (2026-12-19).** Mockups for #471, #472, #473 and the #467 art sheet still need separate owner approval before those redesigns are implemented. Where this document conflicts with TAD v0.10 or earlier it wins once approved; v0.8 to v0.10 engine rules carry forward unchanged unless a reproducible defect says otherwise. Epic: #462.
 
 **Why this release exists.** The owner played v0.10 on a physical iPhone and judges it insufficiently playable, even though every v0.10 engineering ticket was closed and CI passed. v0.11 therefore works from observed play, not from ticket completion, and it is accepted only by the owner's physical-iPhone session (#463).

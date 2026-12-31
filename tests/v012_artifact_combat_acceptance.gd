@@ -1,6 +1,6 @@
 extends RefCounted
 
-## TAD v0.12 #539: army-bonus artifacts must change real combat outcomes, not just a bonus readout.
+## TAD 22, #539: army-bonus artifacts must change real combat outcomes, not just a bonus readout.
 ## Identical armies and seeds are fought with and without the artifact through the same resolver the game uses.
 
 const Battle = preload("res://scripts/core/battle.gd")

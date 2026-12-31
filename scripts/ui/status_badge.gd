@@ -1,7 +1,7 @@
 class_name StatusBadge
 extends Control
 
-## Building status icon (TAD v0.12 3.1): a round badge with a procedural glyph and a distinct
+## Building status icon (TAD 32.1): a round badge with a procedural glyph and a distinct
 ## background per status, drawn in code like HeroIcon so it stays crisp and needs no atlas.
 ## Always pair with a text label; colour is never the only signal.
 

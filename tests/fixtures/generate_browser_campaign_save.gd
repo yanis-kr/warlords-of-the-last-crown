@@ -171,7 +171,7 @@ func _write_raven_showcase_fixture(directory: String) -> bool:
 	var Settlement = load("res://scripts/core/settlement.gd")
 	var Footprints = load("res://scripts/core/footprints.gd")
 	var game := Game.new(1, 42)
-	game.computer_faction = 2  # the reference configuration: Blue against the automatic Orange kingdom (TAD v0.14)
+	game.computer_faction = 2  # the reference configuration: Blue against the automatic Orange kingdom (TAD 3)
 	var names := ["Eastford", "Westford", "Northbank"]
 	var gates := [Vector2i(9, 7), Vector2i(14, 7), Vector2i(19, 7)]
 	var data: Dictionary = game.snapshot()
@@ -224,7 +224,7 @@ func _write_raven_showcase_fixture(directory: String) -> bool:
 		army.heroes[0].movement_bonus = army.heroes[0].movement_bonus + bonus
 		var points: int = Game.Movement.army_allowance(army) / Game.Movement.UNITS_PER_POINT
 		army.movement_spent = Vector2i(points - target, points)
-	# One visible Orange (computer) army in the explored north so the review shows both kingdoms' banners (TAD v0.14).
+	# One visible Orange (computer) army in the explored north so the review shows both kingdoms' banners (TAD 3).
 	var rival_tile := Vector2i(-1, -1)
 	for y in range(home.y + 4, home.y + 8):
 		for x in range(home.x + 3, home.x + 7):

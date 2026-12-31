@@ -1,6 +1,6 @@
 # Watchtower interface for #759
 
-The #755 multi-stack amendment replaces the historical prototype notes in docs/evidence/watch/README.md. See the Watchtower section in TAD.md. A1 owns UI wiring. Pass current viewer only and clear controls on handoff.
+The #755 multi-stack amendment replaces the historical prototype notes in docs/evidence/watch/README.md. See [TAD 25](TAD.md#25-watchtowers). A1 owns UI wiring. Pass current viewer only and clear controls on handoff.
 
 - GameState.known_towers(viewer) returns explored tiles keyed by Vector2i. Each has owner (-1 hidden, 0 neutral, otherwise seat), staffed (false when hidden), surveyed, variant (island/mountain), approach (unit vector toward road), bridge_tiles, spur_tiles and defense (+1). An owner of 0 with staffed true is a neutral guard (#775). Never infer a neutral tower from hidden staffing.
 - Draw island causeways from `bridge_tiles` and mountain access roads from `spur_tiles`. Both are Array[Vector2i] ordered from the tower toward the main road, excluding both endpoints. The unrelated array is empty. Only visible or previously explored squares are included. Draw exactly those squares, without filling gaps or extending the approach. Unexplored towers have no entry.

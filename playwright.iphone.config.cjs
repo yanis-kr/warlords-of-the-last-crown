@@ -26,7 +26,7 @@ module.exports = defineConfig({
   reporter: [['list']],
   use: { baseURL: rootURL, headless: true, screenshot: 'only-on-failure', trace: 'off', video: 'off' },
   projects: [
-    // iPhone portrait is the only supported orientation (TAD v0.10 section 1).
+    // iPhone portrait is the only supported orientation (TAD 30).
     { name: 'iphone-portrait', use: { ...iphone('iPhone 13'), baseURL: gameURL }, testIgnore: [...stateful, ...smokeOnly, '**/acceptance/**', '**/platforms/**'] },
     // Representative small and large iPhone portrait sizes (safe areas included by the device descriptors).
     { name: 'iphone-small', use: { ...iphone('iPhone SE'), baseURL: gameURL }, testMatch: smokeOnly },

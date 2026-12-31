@@ -1,4 +1,4 @@
-// The largest map in a browser (TAD v0.15 section 3): choose it, enter the city, move, look at the whole map, end turns against five rivals.
+// The largest map in a browser (TAD 4): choose it, enter the city, move, look at the whole map, end turns against five rivals.
 // Emulated browsers, not physical devices. The times are written to the report; they depend on the machine and decide nothing.
 const { test, expect } = require('@playwright/test');
 const { openGame } = require('../helpers/portrait.cjs');
@@ -49,7 +49,7 @@ test('@maps a Large campaign is playable on this screen', async ({ page, request
   await shot('large-city');
   await press('Back to map');
 
-  // A double tap on the gate opens the city although the hero stands in it (TAD v0.15 9.1).
+  // A double tap on the gate opens the city although the hero stands in it (TAD 31.3).
   const home = await camera();
   const gate = [home.x + (home.army.x + 0.5) * home.cell, home.y + (home.army.y + 0.5) * home.cell];
   for (let tap = 0; tap < 2; tap++) await (mouse ? page.mouse.click(...gate) : page.touchscreen.tap(...gate));

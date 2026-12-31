@@ -1,6 +1,6 @@
 extends RefCounted
 
-## Limits for the exchange screens (#658, TAD v0.15 section 5): the answers must match the transfer previews exactly.
+## Limits for the exchange screens (#658, TAD 33.3): the answers must match the transfer previews exactly.
 
 const Game = preload("res://scripts/core/game_state.gd")
 
