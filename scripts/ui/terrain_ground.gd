@@ -1,6 +1,6 @@
 extends Node2D
 
-## The ground of the adventure map (TAD v0.15 §3): terrain, rivers, roads, bridges and mist. It is drawn once, in blocks
+## The ground of the adventure map (TAD 6.2 and 30): terrain, rivers, roads, bridges and mist. It is drawn once, in blocks
 ## of squares; panning and zooming only move the finished drawing, and a block is drawn again only when what the player
 ## knows of it changes or it comes back into view. Zoomed far out, the blocks are painted into one picture, so the cost never grows with the map.
 ## The board draws everything that stands on the ground.

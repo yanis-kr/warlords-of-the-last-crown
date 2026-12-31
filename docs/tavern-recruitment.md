@@ -1,6 +1,6 @@
 # Tavern recruitment contract
 
-TAD §§9.5–9.7 and issue #292.
+TAD §§9.2 and 9.5 and issue #292.
 
 - Query `tavern_status(seat, gate)` for the active faction’s friendly Tavern. It returns the current candidate IDs and price, refresh day, occupation flag, and any legacy pending job. Use `hero_recruitment_restriction(seat, gate)` for the current command restriction.
 - Call `recruit_hero(seat, gate, candidate_id)` with the selected settlement's gate. A successful return commits the charge, consumes the candidate and daily allowance, and immediately places a level-1 hero without troops or artifacts. A rejected command leaves all state unchanged.

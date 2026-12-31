@@ -1,6 +1,6 @@
 extends RefCounted
 
-## A Dragon Lair stands at the foot of mountains, never in woods or on open plains (owner, #864, TAD v0.15 section 3).
+## A Dragon Lair stands at the foot of mountains, never in woods or on open plains (owner, #864, TAD 4.2).
 ## This comes after the roads: the mountains close the sides that no road uses, and every place can still be reached.
 ## Where two kingdoms start on mirrored halves, the other half gets the same hills, so that no kingdom has longer ways.
 

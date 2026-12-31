@@ -1,12 +1,14 @@
 # TAD v0.9 browser acceptance status
 
+> **History.** This file governs nothing. The rules of the game are in the [TAD](../TAD.md); [the archive](README.md) says where each section went.
+
 This is the implementation status for browser-profile evidence under [Epic A #358](https://github.com/yanis-kr/warlords-of-the-last-crown/issues/358). It complements the design requirements in [TAD v0.9](tad-v09-adventure-interface.md). Profile emulation is not physical-device acceptance.
 
 ## Supported profiles and current coverage
 
 | Profile | Browser profile | Existing automated coverage | Screenshot/evidence | Epic A interaction status |
 |---|---|---|---|---|
-| Compact phone portrait | Pixel 7 emulation, Chromium touch, 320×568 | Campaign map entry, dial input, visible settlement/Tavern hire, emulated CDP touch drag over an overflowed two-hero roster, console and failed requests | [After hire](evidence/tad-v09-map-profiles/compact-320x568-after-second-hero.png), [after touch drag](evidence/tad-v09-map-profiles/compact-320x568-after-touch-drag.png), [JSON](evidence/tad-v09-map-profiles/compact-320x568-touch-evidence.json) | PASS: 8 labels visible; a direction input changed map pixels; after a visible second-hero hire, trailing settlement card clipped and horizontal touch changed roster crop while map crop stayed stable. NOT VERIFIED: all eight hit targets, selected army identity, authoritative movement, camera restore |
+| Compact phone portrait | Pixel 7 emulation, Chromium touch, 320×568 | Campaign map entry, dial input, visible settlement/Tavern hire, emulated CDP touch drag over an overflowed two-hero roster, console and failed requests | [After hire](../evidence/tad-v09-map-profiles/compact-320x568-after-second-hero.png), [after touch drag](../evidence/tad-v09-map-profiles/compact-320x568-after-touch-drag.png), [JSON](../evidence/tad-v09-map-profiles/compact-320x568-touch-evidence.json) | PASS: 8 labels visible; a direction input changed map pixels; after a visible second-hero hire, trailing settlement card clipped and horizontal touch changed roster crop while map crop stayed stable. NOT VERIFIED: all eight hit targets, selected army identity, authoritative movement, camera restore |
 | Phone portrait | iPhone 13 emulation, WebKit, 390×844 | Same visible map/input checks | Map/dial/roster screenshots and per-profile JSON | PASS: 8 direction labels visible; one input produced a map pixel change. Carousel scrolling NOT VERIFIED: starting roster has no visible overflow. Selected army identity, authoritative movement and camera restore also NOT VERIFIED |
 | Phone landscape | iPhone 13 landscape emulation, WebKit, 844×390 | Same visible map/input checks plus visible Tavern hire attempt | Map/dial/roster screenshots and per-profile JSON | PASS: 8 labels visible; one input produced a map pixel change; Tavern hire returned to map. The resulting roster still did not show overflow, so scrolling is NOT VERIFIED. Selected army identity, authoritative movement and camera restore also NOT VERIFIED |
 | Tablet | iPad Pro 11 emulation, WebKit, 768×1024 | Same visible map/input checks | Map/dial/roster screenshots and per-profile JSON | PASS: 8 direction labels visible; one input produced a map pixel change. NOT VERIFIED: all eight hit targets, selected army identity, movement state, roster scrolling, camera restore |
@@ -33,11 +35,11 @@ The roster crop shows one hero before hiring, two after the visible Tavern hire,
 
 | Roster before hire | Roster after hire | Roster after touch |
 |---|---|---|
-| ![One-hero roster before hire](evidence/tad-v09-map-profiles/compact-320x568-roster-before-hire.png) | ![Two-hero roster after hire](evidence/tad-v09-map-profiles/compact-320x568-roster-after-hire.png) | ![Roster after touch drag](evidence/tad-v09-map-profiles/compact-320x568-roster-after-touch.png) |
+| ![One-hero roster before hire](../evidence/tad-v09-map-profiles/compact-320x568-roster-before-hire.png) | ![Two-hero roster after hire](../evidence/tad-v09-map-profiles/compact-320x568-roster-after-hire.png) | ![Roster after touch drag](../evidence/tad-v09-map-profiles/compact-320x568-roster-after-touch.png) |
 
 | Map before touch | Map after touch |
 |---|---|
-| ![Map before touch drag](evidence/tad-v09-map-profiles/compact-320x568-map-before-touch.png) | ![Map after touch drag](evidence/tad-v09-map-profiles/compact-320x568-map-after-touch.png) |
+| ![Map before touch drag](../evidence/tad-v09-map-profiles/compact-320x568-map-before-touch.png) | ![Map after touch drag](../evidence/tad-v09-map-profiles/compact-320x568-map-after-touch.png) |
 
 ## Latest local run
 

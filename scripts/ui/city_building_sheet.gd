@@ -1,6 +1,6 @@
 extends "res://scripts/ui/blocking_window.gd"
 
-## Building details as a bottom sheet (TAD v0.13 7.1). Its Build button is the only control in the city that starts work.
+## Building details as a bottom sheet (TAD 32.1). Its Build button is the only control in the city that starts work.
 signal build_requested(building: String)
 signal visit_requested(building: String)
 signal building_chosen(building: String)

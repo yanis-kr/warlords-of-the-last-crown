@@ -1,6 +1,6 @@
 extends Control
 
-## A window that has to be closed before the game goes on (TAD v0.15 section 9.4): only it gets taps, keys and focus.
+## A window that has to be closed before the game goes on (TAD 35.1): only it gets taps, keys and focus.
 ## Put the visible part into `frame`, add this node beside the screens it covers and call show() or hide(); showing it
 ## blocks the game, however it happens. `spared` are controls outside it that keep working, such as the lesson's card.
 

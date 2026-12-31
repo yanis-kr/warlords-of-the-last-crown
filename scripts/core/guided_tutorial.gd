@@ -1,5 +1,5 @@
 extends RefCounted
-## The Guided Tutorial (TAD v0.15 §6): an ordinary campaign of its own and the list of what the player does in it.
+## The Guided Tutorial (TAD 37.3): an ordinary campaign of its own and the list of what the player does in it.
 ## A step is over when the campaign has reached its result, whoever got it there: the player or Next.
 
 const Scenario = preload("res://scripts/core/guided_scenario.gd")

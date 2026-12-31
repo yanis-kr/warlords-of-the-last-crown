@@ -1,6 +1,6 @@
-# TAD v0.8 merge and split contracts
+# Merge and split contracts
 
-These deterministic contracts are additive to `GameState` and follow `docs/tad-v08-management.md`.
+These deterministic contracts are additive to `GameState` and follow [TAD 9.3, 9.4 and 33.5](TAD.md).
 
 ## Preview and command pair
 

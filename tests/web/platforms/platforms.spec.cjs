@@ -1,4 +1,4 @@
-// The same campaign on every kind of screen (TAD v0.15): iPad in both orientations, desktop and Android Chrome.
+// The same campaign on every kind of screen (TAD 30): iPad in both orientations, desktop and Android Chrome.
 // Emulated browsers, not physical devices. Taps and clicks are real input at the place the game draws; none is repeated.
 const { test, expect } = require('@playwright/test');
 const { openGame } = require('../helpers/portrait.cjs');

@@ -1,6 +1,6 @@
 extends MarginContainer
 
-## Recruiting at a neutral site: hamlet, lair or camp. Cities recruit in City Management (TAD v0.15 9.1), and this
+## Recruiting at a neutral site: hamlet, lair or camp. Cities recruit in City Management (TAD 31.3), and this
 ## screen looks like theirs (#742).
 const ChoiceStrip = preload("res://scripts/ui/choice_strip.gd")
 const QuantityPicker = preload("res://scripts/ui/quantity_picker.gd")

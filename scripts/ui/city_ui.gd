@@ -1,7 +1,7 @@
 class_name CityUi
 extends RefCounted
 
-## Shared pieces of the city screen (TAD v0.13 7.1): point sizes, building art, and the state of a building in the words
+## Shared pieces of the city screen (TAD 32.1): point sizes, building art, and the state of a building in the words
 ## the screen uses. States come from Construction.status; nothing here decides a rule.
 
 const Construction = preload("res://scripts/core/construction.gd")

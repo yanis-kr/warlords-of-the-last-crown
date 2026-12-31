@@ -1,6 +1,6 @@
 # Artifact reward marker comparison
 
-The previous map renderer used the single reliquary icon in the first cell of [`landmark-rewards.png`](../../../assets/map-markers/landmark-rewards.png) for every artifact. The updated screenshots show separate lesser and ultimate reward silhouettes from [`artifact-rewards.png`](../../../assets/map-markers/artifact-rewards.png); both remain in the same map cell and use the renderer's existing explored-tile tint.
+The previous map renderer used the single reliquary icon in the first cell of `landmark-rewards.png` (removed in #821) for every artifact. The updated screenshots show separate lesser and ultimate reward silhouettes from `artifact-rewards.png` (removed in #821); both remain in the same map cell and use the renderer's existing explored-tile tint.
 
 ![Updated artifact markers at a desktop map scale](artifact-tier-map-desktop.png)
 

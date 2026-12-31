@@ -1,5 +1,7 @@
 # TAD v0.12 — Gameplay clarity, kingdom management and battle presentation
 
+> **History.** This file governs nothing. The rules of the game are in the [TAD](../TAD.md); [the archive](README.md) says where each section went.
+
 Status: **scope approved by the owner in the v0.12 goal brief (2026-12-21); independent review recorded in the PR.** Epic: #521. Where this document conflicts with TAD v0.11 or earlier it wins; v0.8 to v0.11 engine rules carry forward unchanged unless a reproducible defect is recorded in the child issue first. iPhone portrait only (375x667 and 430x932, Safari safe areas). No multiplayer (#149 stays deferred), no new factions, no major combat balance change.
 
 **Why this release exists.** The owner physically played v0.11 on an iPhone through campaign victory on Day 15, including losing and recapturing the Human Capital, capturing the Orc Capital and defeating enemy heroes. The playtest exposed functional, visual and communication deficiencies. The owner's observations are recorded in #463; device model, iOS version and tested build SHA were **not reported** and are not asserted here. Nothing in v0.12 claims unconditional physical acceptance; the final physical session stays with the owner (#463).

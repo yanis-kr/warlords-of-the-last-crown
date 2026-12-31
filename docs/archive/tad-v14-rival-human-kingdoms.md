@@ -1,5 +1,7 @@
 # TAD v0.14 — Rival Human Kingdoms
 
+> **History.** This file governs nothing. The rules of the game are in the [TAD](../TAD.md); [the archive](README.md) says where each section went.
+
 Approved product direction, issue #585. This amendment takes precedence over v0.13 and all earlier versions only where specified below. Retain the historical documents.
 
 ## Political identity and setup

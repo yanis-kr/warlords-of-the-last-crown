@@ -1,5 +1,5 @@
 extends RefCounted
-## What to tap next in the Guided Tutorial (TAD v0.15 §6), read from the screen the player is on. The coach points at it and
+## What to tap next in the Guided Tutorial (TAD 37.3), read from the screen the player is on. The coach points at it and
 ## Next taps it, so the lesson always shows the game's own controls. This only looks; it changes nothing.
 ##
 ## An answer holds "text" and one of: "tile" (a square of the map), "control" (a button), "close" (a screen without a part in

@@ -4,7 +4,7 @@ This document defines the game's presentation and identifies future work. [LORE.
 
 ## Main menu
 
-The start screens (title, New Campaign, Settings, How to Play) are specified in [TAD v0.13 §3.1](tad-v13-raven-crown.md). Do not show the full legend automatically on every launch.
+The start screens (title, New Campaign, Settings, How to Play) are specified in [TAD 4.1 and 37](TAD.md#37-start-screens-story-and-tutorial). Do not show the full legend automatically on every launch.
 
 ## The Legend
 

@@ -205,7 +205,7 @@ async function passTurn(s) {
   await expect(s.region.getByRole('button', { name: 'Menu', exact: true })).toBeVisible({ timeout: 15000 });
 }
 // The city fills the screen with three tabs: City (the illustrated town), Build (the
-// building cards) and Recruit (TAD v0.13 section 7.1). The troops of the visiting heroes and the garrison stand below City and Recruit. A finished Barracks opens Recruit and a finished Tavern opens the
+// building cards) and Recruit (TAD 32.1). The troops of the visiting heroes and the garrison stand below City and Recruit. A finished Barracks opens Recruit and a finished Tavern opens the
 // Tavern page. Buildings are touched where the game says it draws them, so every tap is a real, strict touch at any size.
 const BUILD_CARD = / · (Built|Locked|\d+ days? left|From Day \d+|\d+ gold short|Available)/;
 const TAB_MARKER = { Troops: /^Manage the armies here$/, Recruitment: /^(Choose troops|Recruit \d+ · \d+ gold)$/, Construction: BUILD_CARD, Tavern: /^Hire .+ · \d+ gold$/ };

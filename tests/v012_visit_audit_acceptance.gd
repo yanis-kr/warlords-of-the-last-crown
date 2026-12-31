@@ -1,6 +1,6 @@
 extends RefCounted
 
-## TAD v0.12 #538: standing on any interactive map object must always produce meaningful feedback.
+## TAD 36, #538: standing on any interactive map object must always produce meaningful feedback.
 ## Every location in every scenario is visited twice: with its guards alive and with them cleared.
 
 const Game = preload("res://scripts/core/game_state.gd")

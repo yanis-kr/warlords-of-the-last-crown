@@ -47,7 +47,7 @@ func _ready() -> void:
     box.add_child(done)
     hide()
 
-## What the glyphs on settlements mean (TAD v0.12 3.5); the same procedural badges are drawn on the map.
+## What the glyphs on settlements mean (TAD 31.7); the same procedural badges are drawn on the map.
 func _marker_legend() -> Control:
     var row := HBoxContainer.new()
     row.name = "MarkerLegend"

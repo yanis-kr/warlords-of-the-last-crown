@@ -1,6 +1,6 @@
 extends RefCounted
 
-## The menu blocks the game behind it and fits the screen (#688, TAD v0.15 sections 9.4 and 9.5). Real touches, clicks
+## The menu blocks the game behind it and fits the screen (#688, TAD 35). Real touches, clicks
 ## and keys are sent to the window; none may change the campaign, the camera, the selection or the route.
 
 const GameState = preload("res://scripts/core/game_state.gd")

@@ -1,6 +1,6 @@
 extends RefCounted
 
-## The Guided Tutorial as a player meets it (TAD v0.15 §6): Next alone finishes it, its first steps work by hand, and
+## The Guided Tutorial as a player meets it (TAD 37.3): Next alone finishes it, its first steps work by hand, and
 ## whatever the player does in between, there is a way on.
 
 const UiStyle = preload("res://scripts/ui/ui_style.gd")

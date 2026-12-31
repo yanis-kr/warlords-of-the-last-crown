@@ -1,6 +1,6 @@
 extends RefCounted
 
-## City management (TAD v0.13 7.1; #558, #595, #596, #597). Presentation only: every price, limit and date below is read
+## City management (TAD 32.1; #558, #595, #596, #597). Presentation only: every price, limit and date below is read
 ## from the engine and compared with what the screen says.
 const GameState = preload("res://scripts/core/game_state.gd")
 const CampaignSave = preload("res://scripts/core/campaign_save.gd")

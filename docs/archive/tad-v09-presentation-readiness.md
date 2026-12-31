@@ -1,5 +1,7 @@
 # TAD v0.9 presentation and browser acceptance readiness
 
+> **History.** This file governs nothing. The rules of the game are in the [TAD](../TAD.md); [the archive](README.md) says where each section went.
+
 **Planning handoff for the TAD v0.9 design lead.** The original audit below was prepared against `main` at `e8e08f96d1194c3d7d4fdae17eb7cda2fed73a45` on 2026-12-16. This supplements [design PR #355](https://github.com/yanis-kr/warlords-of-the-last-crown/pull/355) and [engine readiness issue #356](https://github.com/yanis-kr/warlords-of-the-last-crown/issues/356). The dated update immediately below supersedes status statements in the historical audit where the two differ. It does not alter game rules or authorize unapproved presentation work.
 
 ## Current implementation and backlog status (2026-12-16)
@@ -8,7 +10,7 @@ This status was refreshed after PR #370 merged to `main` as `ef1e98671ed2077a5e3
 
 | Work item | Current disposition and evidence |
 |---|---|
-| Settlement rendering / #297 | **Closed complete.** PR #362 merged the rotated 2×3 castle aspect correction; PR #365 merged controlled screenshots and regression evidence. The evidence covers 375 settlement placements, full/partial/fog views, visible-cell gate mapping and camera scale. The tutorial neutral hamlet is the only naturally generated vertical footprint; no rotated capital is generated. There is no engine footprint, collision, pathfinding or gate-rule defect. See the issue's completion comment and [captured evidence](evidence/settlement-rendering-final/README.md). |
+| Settlement rendering / #297 | **Closed complete.** PR #362 merged the rotated 2×3 castle aspect correction; PR #365 merged controlled screenshots and regression evidence. The evidence covers 375 settlement placements, full/partial/fog views, visible-cell gate mapping and camera scale. The tutorial neutral hamlet is the only naturally generated vertical footprint; no rotated capital is generated. There is no engine footprint, collision, pathfinding or gate-rule defect. See the issue's completion comment and [captured evidence](../evidence/settlement-rendering-final/README.md). |
 | Browser baseline / #237 | Keep the existing Playwright runner and profile matrix. PR #363 is merged to `main` as part of #366; its campaign suite and responsive map profiles are now in the main build. It has no stable semantic game-state hook API, so gesture isolation, selection/camera persistence, gate targeting, exact transfer conservation and duplicate-command safety remain unverified in browser. #237 is under Epic D #361. Agent 1 owns shared adventure components and Agent 1.1 owns browser acceptance/report integration. Hook placement/ownership is still awaiting confirmation; do not edit shared components before it is resolved. |
 | Epic A / #185, #187, #199; tutorial / #189 | PR #363 and Epic A PR #366 are merged and deployed at `5435279a6fea90cc42bcb4ee08d95140d4cc09df`; branch CI passed in run [49887308207](https://github.com/yanis-kr/warlords-of-the-last-crown/actions/runs/49887308207), post-merge CI/deployment passed in [49889681163](https://github.com/yanis-kr/warlords-of-the-last-crown/actions/runs/49889681163), and Pages `version.json` matches. #185, #187 and #199 are narrowed to deployed route/privacy, attack-confirmation and map-first selection/focus/gate/queue acceptance, and reparented to #361. The merged suite covers campaign, profile layout and touch-scroll cases, but not the full issue matrix. #189 remains blocked on active #293/#296/#336 prerequisites pending tutorial integration and acceptance. |
 | Art baseline / #200 and #229–#236 | Keep #200 and unfinished art slices open. #231 is already closed; #297's settlement distortion investigation is complete. The broader original terrain, scenery, reward, HUD and readability baseline remains unfinished. Preserve the recorded asset provenance and independent slice boundaries. |
@@ -69,7 +71,7 @@ Source references pinned to the inspected SHA: [`Footprints.build`](https://gith
 
 The following is a screenshot of the deployed `e8e08f9…` build at 1280×720 CSS pixels after starting a Large Campaign and skipping its introduction. It shows a capital on the opening map. The campaign seed is not exposed in the setup screen and was not recorded, so use it as a visual observation, not as a deterministic fixture. It does not show a neutral hamlet or all six cells independently; source and headless evidence above cover those cases.
 
-![Large Campaign opening map, deployed e8e08f9, desktop viewport](evidence/tad-v09-readiness/large-campaign-capital-desktop-e8e08f9.png)
+![Large Campaign opening map, deployed e8e08f9, desktop viewport](../evidence/tad-v09-readiness/large-campaign-capital-desktop-e8e08f9.png)
 
 **Reproducible follow-up for #297:** on a pinned main SHA and deterministic map seed, capture a fully explored capital and neutral hamlet at overview and focused zoom; repeat for horizontal and rotated plots, portrait and landscape viewports, and both visible and partially explored fog. Record tile-cell bounds and gate. Tap every visible footprint cell; verify wall hits resolve only to a known gate, an unexplored gate stays private, ground movement cannot end on walls, and a gate route/attack uses the authoritative gate. This distinguishes the current compact hamlet art and fog partials from a genuine fully-known castle rendering/anchor regression.
 
@@ -148,8 +150,8 @@ The existing five-profile suite was rerun against that exact deployed SHA using 
 
 | Capture | Emulated profile | Evidence |
 |---|---|---|
-| ![iPhone portrait menu on deployed build eeef0acf](evidence/mobile-interaction/iphone-portrait-eeef0acf.png) | iPhone 13 portrait, WebKit | `eeef0acfce082c222b79863a6f34237e86bd0588`, profile smoke passed. |
-| ![iPhone landscape menu on deployed build eeef0acf](evidence/mobile-interaction/iphone-landscape-eeef0acf.png) | iPhone 13 landscape, WebKit | Same deployed SHA, profile smoke passed. |
+| ![iPhone portrait menu on deployed build eeef0acf](../evidence/mobile-interaction/iphone-portrait-eeef0acf.png) | iPhone 13 portrait, WebKit | `eeef0acfce082c222b79863a6f34237e86bd0588`, profile smoke passed. |
+| ![iPhone landscape menu on deployed build eeef0acf](../evidence/mobile-interaction/iphone-landscape-eeef0acf.png) | iPhone 13 landscape, WebKit | Same deployed SHA, profile smoke passed. |
 
 The existing full interaction suite can now target Pages through the same Playwright configuration by setting `WARLORDS_WEB_URL` and the required full `WARLORDS_EXPECTED_SHA`. Each campaign flow checks the deployed manifest before opening the app. The local service-worker migration specs remain local-only and are skipped in remote mode. Against deployed `eeef0acf`, the existing phone-landscape roster transfer flow passed in Chromium and WebKit (2/2), and the recruitment flow passed in Chromium and WebKit (2/2). These are current-interface compatibility runs; their coordinate and image assertions should be replaced with the stable accessibility/test hooks defined by #237 as the v0.9 map interface lands.
 
@@ -169,9 +171,9 @@ Pages served `4876d1e57737fde15e430b8e323d696ee9612aeb` after main run [49834019
 
 | Capture | Profile and evidence |
 |---|---|
-| ![iPhone portrait startup on build 4876d1e](evidence/mobile-interaction/iphone-portrait-4876d1e.png) | iPhone 13 portrait, WebKit; exact Pages build SHA shown in-game. |
-| ![iPhone landscape startup on build 4876d1e](evidence/mobile-interaction/iphone-landscape-4876d1e.png) | iPhone 13 landscape, WebKit; same deployed SHA. |
-| ![Capital map after starting a campaign on build 4876d1e](evidence/mobile-interaction/settlement-map-chromium-4876d1e.png) | 844×390 phone-landscape viewport in Chromium; exact SHA shown in-game. The capture shows the default capital/map state, not the rotated-footprint variant. |
+| ![iPhone portrait startup on build 4876d1e](../evidence/mobile-interaction/iphone-portrait-4876d1e.png) | iPhone 13 portrait, WebKit; exact Pages build SHA shown in-game. |
+| ![iPhone landscape startup on build 4876d1e](../evidence/mobile-interaction/iphone-landscape-4876d1e.png) | iPhone 13 landscape, WebKit; same deployed SHA. |
+| ![Capital map after starting a campaign on build 4876d1e](../evidence/mobile-interaction/settlement-map-chromium-4876d1e.png) | 844×390 phone-landscape viewport in Chromium; exact SHA shown in-game. The capture shows the default capital/map state, not the rotated-footprint variant. |
 
 Against this deployed SHA, the existing recruitment-from-Kingdom and army-management tap/drag flows passed in Chromium and WebKit (4/4, one worker). An initial parallel browser attempt had a transient Chromium canvas startup failure; its sequential rerun passed, and a later sequential run passed all four flows. These current-screen tests remain coordinate based; no new selectors or competing browser infrastructure were introduced. No physical-device test was performed.
 
@@ -183,7 +185,7 @@ Against this deployed SHA, the existing recruitment-from-Kingdom and army-manage
 
 ## Controlled settlement rendering follow-up (2026-12-16)
 
-Rechecked main and the Pages manifest at exact SHA `3fd94d6ca25cb06b7a76565ccc958278ff06069b`. Godot 4.7.2 is available locally at the project's configured path. Its full existing `tests/test_runner.gd` suite passed after asset import. The focused capture script and screenshots are preserved in [settlement-rendering evidence](evidence/settlement-rendering-final/README.md).
+Rechecked main and the Pages manifest at exact SHA `3fd94d6ca25cb06b7a76565ccc958278ff06069b`. Godot 4.7.2 is available locally at the project's configured path. Its full existing `tests/test_runner.gd` suite passed after asset import. The focused capture script and screenshots are preserved in [settlement-rendering evidence](../evidence/settlement-rendering-final/README.md).
 
 At deterministic seed 297, the capture matrix covers Extra Small/Tutorial (24×24), Small/Seeded Small (40×40), Standard (64×64) and Large (96×96). It also checks the footprint acceptance seeds 1, 17, 23, 42, 8901 and 9201 for Seeded Small, Standard and Large. All 375 recorded settlement placements occupy exactly six cells within a 3×2 or 2×3 rectangle. The only generated 2×3 orientation in those maps is the tutorial neutral hamlet; capitals and other settlement plots are horizontal. The tutorial hamlet intentionally uses the compact village marker. There is no actual rotated-capital placement to screenshot without changing map generation, so the rotated castle artwork captures explicitly use a synthetic renderer fixture on the tutorial's vertical six-cell gate.
 

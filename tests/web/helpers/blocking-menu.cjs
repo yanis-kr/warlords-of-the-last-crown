@@ -1,4 +1,4 @@
-// The menu blocks the game behind it (#688, TAD v0.15 sections 9.4 and 9.5): the same check on every emulated screen.
+// The menu blocks the game behind it (#688, TAD 35): the same check on every emulated screen.
 const { expect } = require('./test.cjs');
 const { openGame } = require('./portrait.cjs');
 const { closeFirstTip, controlNames, controlBox, tapControl } = require('./menu.cjs');

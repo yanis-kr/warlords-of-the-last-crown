@@ -1,4 +1,4 @@
-// Product acceptance of the Guided Tutorial (TAD v0.15 section 6) at every iPhone portrait size: Next alone finishes it by
+// Product acceptance of the Guided Tutorial (TAD 37.3) at every iPhone portrait size: Next alone finishes it by
 // showing the game's own controls. Doing the steps by hand, leaving and resuming are in ../guided-lesson.spec.cjs.
 const { test, expect } = require('../helpers/test.cjs');
 const H = require('./helpers.cjs');

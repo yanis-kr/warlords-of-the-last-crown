@@ -3,7 +3,7 @@ extends RefCounted
 const Economy = preload("res://scripts/core/economy.gd")
 
 const CYCLE_DAYS := 5
-# TAD 8: high tiers are proposed first; this also fixes tie ordering.
+# TAD 16.3: high tiers are proposed first; this also fixes tie ordering.
 const RECRUIT_ALL_ORDER := ["heavy_shooters", "giant_eagles", "cavalry", "archers", "spearmen"]
 const LINES := {
     "spearmen": {"building": "Barracks", "price": 10, "batch": 16, "cap": 32},

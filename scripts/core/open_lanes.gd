@@ -1,7 +1,7 @@
 extends RefCounted
 
 ## Grass lanes through large areas of forest, hills, swamp and snow, so that a hero without the skills of a Ranger gets
-## through them and to what lies inside (owner, #909, TAD v0.15 section 3). They come after everything else on the map and
+## through them and to what lies inside (owner, #909, TAD 4.2). They come after everything else on the map and
 ## only turn slow ground into grass, so no site, road or barrier moves. Lanes are laid in one region and mirrored to every
 ## kingdom by gold_copies(), as gold piles are.
 

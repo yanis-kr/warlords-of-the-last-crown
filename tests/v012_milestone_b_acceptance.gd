@@ -1,6 +1,6 @@
 extends RefCounted
 
-## TAD v0.12 Milestone B regression (#529 hero identity, #530 troop art and transfers).
+## v0.12 Milestone B regression (#529 hero identity, #530 troop art and transfers).
 
 const Game = preload("res://scripts/core/game_state.gd")
 const Slots = preload("res://scripts/ui/settlement_troop_slots.gd")
@@ -41,7 +41,7 @@ static func _unit_stats(check: Callable) -> void:
         "v0.12 unit stats: the slowest stack is named as the limiting stack")
     check.call(str(cavalry.explanation).contains("held to") and cavalry.attack == Battle.TROOPS.cavalry.attack,
         "v0.12 unit stats: a faster stack explains why the army cannot go farther; stats match the engine")
-    # Split, merge and exchange must never restore spent movement (TAD v0.12 4.3).
+    # Split, merge and exchange must never restore spent movement (TAD 6.5).
     army.movement_spent = Vector2i(1, 2)
     var before: Vector2i = army.movement_spent
     var spent_after := Movement.greater_spent(before, Vector2i(0, 1))

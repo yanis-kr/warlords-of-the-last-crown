@@ -1,6 +1,6 @@
 extends RefCounted
 
-## TAD v0.13 art integration: `assets/art-manifest.json` is the contract for every illustrated asset. These checks keep it
+## TAD 30 art integration: `assets/art-manifest.json` is the contract for every illustrated asset. These checks keep it
 ## complete and honest: each entry is fully specified, ids and paths are unique, and every file exists and has the
 ## declared size.
 
@@ -85,7 +85,7 @@ static func run(check: Callable) -> void:
 	check.call(textured and ArtAssets.hero_sprite("Human") != null and ArtAssets.city_thumbnail(false) != null,
 		"every hero, troop and city has its portrait")
 
-	# TAD v0.14: shared Human art for both kingdoms, the five tiers plus Dragons, the Dragon Lair and owner banners.
+	# TAD 3: shared Human art for both kingdoms, the five tiers plus Dragons, the Dragon Lair and owner banners.
 	var tier_files := {"giant_eagles": "troop-fliers.png", "heavy_shooters": "troop-heavy-shooters.png", "dragons": "troop-dragons.png",
 		"spearmen": "troop-spearmen.png", "archers": "troop-archers.png", "cavalry": "troop-cavalry.png"}
 	var tiers_ok := true

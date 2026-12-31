@@ -1,4 +1,4 @@
-// Cross-platform acceptance (TAD v0.15): iPad WebKit, desktop Chromium and mobile Chromium, all emulated.
+// Cross-platform acceptance (TAD 30): iPad WebKit, desktop Chromium and mobile Chromium, all emulated.
 // The iPhone keeps its own suites (playwright.iphone.config.cjs, playwright.acceptance.config.cjs). No retries.
 const { defineConfig, devices } = require('@playwright/test');
 const base = require('./playwright.iphone.config.cjs');

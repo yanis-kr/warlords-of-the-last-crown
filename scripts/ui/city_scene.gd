@@ -1,6 +1,6 @@
 extends Control
 
-## The illustrated city (TAD v0.13 7.1): a tall painted town with one plot per building. Built plots are in full colour,
+## The illustrated city (TAD 32.1): a tall painted town with one plot per building. Built plots are in full colour,
 ## available ones are cleared ground with a golden plus, work in progress stands in scaffolding and locked plots are grey
 ## with a padlock. Every plot is a button, so a tap acts on release and assistive technology can reach it.
 signal building_selected(building: String)

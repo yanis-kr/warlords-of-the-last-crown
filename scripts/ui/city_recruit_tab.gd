@@ -1,6 +1,6 @@
 extends VBoxContainer
 
-## Recruit tab (TAD v0.13 7.1, v0.15 9.9): one row per troop type and a fixed purchase summary (`footer`, placed under
+## Recruit tab (TAD 32.1 and 16.3): one row per troop type and a fixed purchase summary (`footer`, placed under
 ## the scroll area by the city screen). The hero chosen in the lanes below takes the troops first, then the others of the
 ## same army, and the garrison the rest; the lanes show who gets what. Every number, limit, split and purchase comes from preview_recruit_split / recruit_split.
 signal purchased(message: String)

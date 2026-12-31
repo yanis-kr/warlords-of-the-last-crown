@@ -1,6 +1,8 @@
 # TAD v0.8 management implementation design
 
-This document supplies implementable contracts for [TAD §41](TAD.md#41-unified-hero-army-and-settlement-management-v08). The TAD governs gameplay. It records the intended changes, not implemented functionality. Baseline inspected is `e39c32977f1532e0b04382884e8ded627e4b30e2`. Owner-approved requirements supersede conflicting older rules. The notation below defines behavior and data, not mandatory method names or a new transaction framework.
+> **History.** This file governs nothing. The rules of the game are in the [TAD](../TAD.md); [the archive](README.md) says where each section went.
+
+This document supplies implementable contracts for [TAD §41](tad-v07-consolidated.md#41-unified-hero-army-and-settlement-management-v08). The TAD governs gameplay. It records the intended changes, not implemented functionality. Baseline inspected is `e39c32977f1532e0b04382884e8ded627e4b30e2`. Owner-approved requirements supersede conflicting older rules. The notation below defines behavior and data, not mandatory method names or a new transaction framework.
 
 ## Existing code and scope
 
@@ -40,7 +42,7 @@ All contracts take explicit actor faction and stable entity IDs, plus the releva
 
 ### Shared tiles (owner decision, #599)
 
-Armies of one faction may share a tile; [TAD section 41.2](TAD.md) holds the rules and takes precedence over the text below. On a shared tile, meeting, merge and split need no approach, no step and no movement. The player interface offers Merge and Split only there. The adjacent-tile contracts below still apply to the engine and to computer opponents.
+Armies of one faction may share a tile; [TAD section 41.2](tad-v07-consolidated.md) holds the rules and takes precedence over the text below. On a shared tile, meeting, merge and split need no approach, no step and no movement. The player interface offers Merge and Split only there. The adjacent-tile contracts below still apply to the engine and to computer opponents.
 
 ### Merge
 

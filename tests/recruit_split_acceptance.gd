@@ -1,6 +1,6 @@
 extends RefCounted
 
-# One order for a city, hero first and then the garrison (TAD v0.15 §9.9, #694).
+# One order for a city, hero first and then the garrison (TAD 16.3, #694).
 const Game = preload("res://scripts/core/game_state.gd")
 const ORDER: Array = Game.Production.RECRUIT_ALL_ORDER
 const ALL := {"heavy_shooters": 1, "giant_eagles": 2, "cavalry": 4, "archers": 8, "spearmen": 16}

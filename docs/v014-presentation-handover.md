@@ -19,7 +19,7 @@ Working notes for whoever continues the player-facing work. Mechanics, army mana
 
 ## Things to know
 
-- Start screens: `start_menu.gd` draws the pages and only emits signals; `main.gd` starts, saves and restores. Rules are in TAD v0.13 §3.1.
+- Start screens: `start_menu.gd` draws the pages and only emits signals; `main.gd` starts, saves and restores. Rules are in TAD 4.1 and 37.1.
 - `game_guide.gd` states real rules. A change to movement, combat, building, recruitment, Merge and Split, heroes or victory must update it.
 - Browser tests open menus by control name through `tests/web/helpers/menu.cjs`. Do not add coordinates.
 - The map draws `board.forecasts` (`[{tile, category}]`) and a landmark's `leader` troop. Without them it shows no badge and the generic marker. `board.hint_area` keeps badges off the hint; `tools/hud_snapshot.gd … new neutrals` renders every figure.

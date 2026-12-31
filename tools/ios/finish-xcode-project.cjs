@@ -1,5 +1,5 @@
 // Godot writes one list of orientations for the iPhone and the iPad. The game is portrait only on the iPhone and turns
-// freely on the iPad (TAD v0.15 section 2), so this limits the iPhone list in the exported Xcode project.
+// freely on the iPad (TAD 30), so this limits the iPhone list in the exported Xcode project.
 // Run: node tools/ios/finish-xcode-project.cjs <...-Info.plist>
 const fs = require('node:fs');
 
