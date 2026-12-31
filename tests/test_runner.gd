@@ -2264,8 +2264,8 @@ func _test_small_camp_recruitment() -> void:
     check(game.recruitment_stock(1, camp).is_empty() and not game.recruit_troops(1, camp, "archers", 1, true),
         "camp guardians prevent purchases from all advertised troop reserves")
     army.tile = camp + Vector2i.LEFT
-    army.heroes[0].leadership = 100
-    army.troops = {"cavalry": 30}
+    army.heroes[0].leadership = 200
+    army.troops = {"cavalry": 60}  # twice the guards of 1.0.0 (#930)
     game._update_scouting(1)
     check(game.neutral_offer(1, camp).is_empty()
         and game.attack_neutral(1, camp).get("outcome", -1) == Battle.Outcome.ATTACKER_WINS
