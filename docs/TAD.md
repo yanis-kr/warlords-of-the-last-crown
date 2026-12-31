@@ -78,7 +78,7 @@ Campaigns saved with the retired Orc kingdoms, heroes, cities or troops are refu
 | Kingdoms | 2 | 2 | 4 | 6 | 6 |
 | Neutral cities | 0 | 4 | 12 | 24 | 42 |
 | Crown Relics, one of them buried | 3 | 3 | 5 | 7 | 7 |
-| Lesser artifacts | 6 | 12 | 20 | 24 or more ¹ | 24 |
+| Lesser artifacts | 6 | 12 | 20 | 28 | 24 |
 | Obelisks | 4 | 4 | 4 | 4 | 4 |
 | Treasure chests | 10 | 16 | 20 | 24 | 24 |
 | Ancient Tomes | 6 | 8 | 12 | 12 | 12 |
@@ -87,8 +87,6 @@ Campaigns saved with the retired Orc kingdoms, heroes, cities or troops are refu
 | Heroes for each kingdom | 3 | 4 | 6 | 8 | 8 |
 | Heroes in one army | 3 | 3 | 3 | 3 | 3 |
 | Target length | 15–30 min | 45–90 min | 2–3 h | 3–4 h | 3–4 h |
-
-¹ Large has 28.
 
 Extra Small and Classic are drawn by hand and the same in every campaign. Small, Standard and Large are generated, so every campaign gets a new one. A hand-drawn Small map also exists for old saves and tests; New Campaign does not offer it.
 
@@ -119,7 +117,7 @@ One screen (#609, #920): the map, then every kingdom of that map with its color 
 
 ## 4.3 Extra Small
 
-The shortest map and the default. No neutral cities, about twelve neutral armies, one Eagle Nest and one Dragon Lair. Each guard of its two visible Crown Relics is 10 Spearmen and 8 Archers. The small chest next to each capital has no guard and opens for the first hero to arrive. Its forging rule is in section 2.2. A typical campaign takes 12 to 20 days, an extended one 20 to 30.
+The shortest map and the default. No neutral cities, ten neutral armies, one Eagle Nest and one Dragon Lair. Each guard of its two visible Crown Relics is 10 Spearmen and 8 Archers. The small chest next to each capital has no guard and opens for the first hero to arrive. Its forging rule is in section 2.2. A typical campaign takes 12 to 20 days, an extended one 20 to 30.
 
 ## 4.4 Computer rivals
 
@@ -1242,6 +1240,6 @@ These hold the contracts between engine and interface. They follow the rules abo
 | Forecasts and orders to attack / battle events | [combat-predictions.md](combat-predictions.md), [battle-events.md](battle-events.md) |
 | Merge and split / exchange / recruiting / Tavern | [v08-army-merge-split-contracts.md](v08-army-merge-split-contracts.md), [exchange-contracts.md](exchange-contracts.md), [recruit-split-contract.md](recruit-split-contract.md), [tavern-recruitment.md](tavern-recruitment.md) |
 | Turn list / towers / forge / tutorial | [action-queue.md](action-queue.md), [watchtowers.md](watchtowers.md), [forge-exploration.md](forge-exploration.md), [guided-tutorial.md](guided-tutorial.md) |
-| Maps | `scripts/core/*_scenario.gd`|
+| Maps | `scripts/core/*_scenario.gd` |
 | Building, testing, releasing | [development.md](development.md), [ci-validation-performance.md](ci-validation-performance.md), [deployment.md](deployment.md) |
 | Art and its record | [style bible](design/v0.13/style-bible.md), [art hand-off](design/v0.13/art-handoff.md) |
