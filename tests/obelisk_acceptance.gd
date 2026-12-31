@@ -3,7 +3,6 @@ extends RefCounted
 ## Every map says Obelisk, and a visited one keeps its tick under fog of war (#929).
 const Game = preload("res://scripts/core/game_state.gd")
 const Board = preload("res://scripts/ui/terrain_board.gd")
-const Overview = preload("res://scripts/ui/kingdom_overview.gd")
 const Exchange = preload("res://tests/exchange_screen_acceptance.gd")
 
 static func run(check: Callable, tree: SceneTree) -> void:
@@ -25,16 +24,10 @@ static func _saves(check: Callable) -> void:
     var game := Game.new(1, 7)
     var tile: Vector2i = _obelisks(game).front()
     game.factions[1].fragments[tile] = true
-    var hero: Dictionary = game.selected_army(1).heroes[0]
-    hero.history = [{"event": "Map fragment discovered", "day": 2, "tile": tile}]
     game.locations[tile].name = "Map Fragment Site"
     var loaded := Game.new()
     check.call(loaded.restore_snapshot(game.snapshot()) and loaded.locations[tile].name == "Obelisk" and loaded.has_fragment(1, tile),
         "obelisks: an older save shows the new name and keeps the visit")
-    var overview := Overview.new()
-    check.call("\n".join(overview._hero_history_lines(loaded.selected_army(1).heroes[0])).contains("Day 2 · Obelisk visited"),
-        "obelisks: an older hero's history uses the new word")
-    overview.free()
 
 static func _map(check: Callable, tree: SceneTree) -> void:
     var size := tree.root.size
@@ -44,6 +37,9 @@ static func _map(check: Callable, tree: SceneTree) -> void:
     var game = main.state
     var board = main.board
     var sites := _four(game)
+    game.selected_army(1).heroes[0].history = [{"event": "Map fragment discovered", "day": 2, "tile": sites[0]}]
+    check.call("\n".join(main.kingdom_overview._hero_history_lines(game.selected_army(1).heroes[0])).contains("Day 2 · Obelisk visited"),
+        "obelisks: an older hero's history uses the new word")
     main._refresh()
     await Exchange._settle(tree)
     var before: Dictionary = game.snapshot()
