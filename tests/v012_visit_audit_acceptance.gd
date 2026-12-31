@@ -43,7 +43,7 @@ static func run(check: Callable) -> void:
                     g.locations[tile].guarded = false
                 g.selected_army(g.player).tile = tile
                 visited += 1
-                # An open obelisk reports "Map fragments: n / N" through the move hint on arrival (asserted in test_runner).
+                # An open obelisk reports "Obelisks: n / N" through the move hint on arrival (asserted in test_runner).
                 if _signals(g).is_empty() and not (original.get("fragment", false) and not Guardians.locked(g.locations, g.locations[tile])):
                     silent.append("%s %s %s cleared=%s" % [scenario_id, tile, original.get("name", "?"), cleared])
             g.locations[tile] = original

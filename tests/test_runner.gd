@@ -90,6 +90,7 @@ func _run_tests() -> void:
     await preload("res://tests/hero_rank_acceptance.gd").run(check, self)
     await preload("res://tests/hero_growth_acceptance.gd").run(check, self)
     await preload("res://tests/city_hall_acceptance.gd").run(check, self)
+    await preload("res://tests/obelisk_acceptance.gd").run(check, self)
     preload("res://tests/city_walls_acceptance.gd").run(check, self)
     await preload("res://tests/hard_rival_acceptance.gd").run(check, self)
     preload("res://tests/rule_text_acceptance.gd").run(check, self)
@@ -936,7 +937,7 @@ func _test_map_fragments() -> void:
         "restoring a campaign preserves discovery credit and the XP already awarded to each hero")
     var discoveries: Array = starting_hero.history
     check(discoveries.size() == 4 and discoveries[0] == {
-        "event": "Map fragment discovered", "day": 1, "tile": sites.front(),
+        "event": "Obelisk visited", "day": 1, "tile": sites.front(),
     } and not companion.has("history") and not third_hero.has("history"),
         "the discovery event credits the lowest-ID hero without changing shared XP")
     check(resumed.selected_army(1).heroes.back().history == discoveries,
@@ -989,16 +990,16 @@ func _test_fragment_scene() -> void:
     human.tile = tile + Vector2i.DOWN
     Tap.press(instance, human.tile)
     instance._step_direction(Vector2i.UP)
-    check(instance.move_hint.text == "Map fragments: 1 / 4", "arrival tells the player the faction's fragment count")
+    check(instance.move_hint.text == "Obelisks: 1 / 4", "arrival tells the player the faction's fragment count")
     instance._open_kingdom()
-    check(instance.kingdom_overview.heading.text.contains("Map fragments: 1 / 4"),
+    check(instance.kingdom_overview.heading.text.contains("Obelisks: 1 / 4"),
         "Kingdom Overview shows the active faction's progress")
     instance._close_kingdom()
     instance._end_turn()
     _confirm_end_turn_warning(instance)
     instance._accept_handoff()
     instance._open_kingdom()
-    check(instance.kingdom_overview.heading.text.contains("Map fragments: 0 / 4"),
+    check(instance.kingdom_overview.heading.text.contains("Obelisks: 0 / 4"),
         "the hot-seat handoff does not expose the previous faction's progress")
     instance.queue_free()
     await process_frame

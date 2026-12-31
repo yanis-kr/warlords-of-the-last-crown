@@ -110,7 +110,7 @@ static func create_locations() -> Dictionary:
     for tile: Vector2i in GUARDED_RELICS:
         sites[tile] = artifact_site(GUARDED_RELICS[tile], {"spearmen": 10, "archers": 8})
     for tile: Vector2i in FRAGMENT_SITES:
-        sites[tile] = {"name": "Map Fragment Site", "guarded": false, "fragment": true}
+        sites[tile] = {"name": "Obelisk", "guarded": false, "fragment": true}
     var neutral_forces := {
         Vector2i(11, 3): {"spearmen": 8},
         Vector2i(11, 10): {"spearmen": 6, "archers": 3},
@@ -136,6 +136,8 @@ static func update_saved_locations(locations: Dictionary, factions: Dictionary, 
     for site: Variant in locations.values():
         if site is Dictionary and site.get("improvement") is Dictionary and site.improvement.get("attribute") == "hp":
             site.improvement = create_locations()[FOUNTAIN].improvement
+        if site is Dictionary and site.get("fragment", false) and site.get("name") == "Map Fragment Site":
+            site.name = "Obelisk"  # the name before 1.0.0 (#929)
     if is_extra_small:
         for tile: Vector2i in CAPITAL_CHESTS:
             if locations.get(tile) is Dictionary:

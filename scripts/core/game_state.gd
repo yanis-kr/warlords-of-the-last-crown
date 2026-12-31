@@ -4292,7 +4292,7 @@ func site_feedback(acting_player: int) -> String:
     if site.get("fragment", false):
         if Guardians.locked(locations, site):
             return "%s is guarded. Defeat the guards to study it." % site.name
-        return ""  # arrival already shows "Map fragments: n / N" in the move hint
+        return ""  # arrival already shows "Obelisks: n / N" in the move hint
     if not site.has("improvement") and not site.has("production") and Guardians.locked(locations, site):
         return "%s is guarded. Defeat the guards first." % site.name
     if site.has("improvement"):
@@ -4764,7 +4764,7 @@ func _discover_fragment(faction_id: int, army: Dictionary) -> void:
     factions[faction_id].fragments[tile] = true
     _share_experience(army.heroes, FRAGMENT_XP)
     var discoverer := Artifacts.first_hero(army.heroes)
-    _record_hero_event(discoverer, "Map fragment discovered", tile)
+    _record_hero_event(discoverer, "Obelisk visited", tile)
 
 ## A gold pile goes to the treasury of whoever walks onto it (#745).
 func _collect_gold(faction_id: int, tile: Vector2i) -> void:

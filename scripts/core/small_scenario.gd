@@ -114,7 +114,7 @@ static func create_locations() -> Dictionary:
     for tile: Vector2i in GUARDED_RELICS:
         sites[tile] = Opening.artifact_site(GUARDED_RELICS[tile], {"spearmen": 10, "archers": 8})
     for tile: Vector2i in FRAGMENT_SITES:
-        sites[tile] = {"name": "Map Fragment Site", "guarded": false, "fragment": true}
+        sites[tile] = {"name": "Obelisk", "guarded": false, "fragment": true}
     for tile: Vector2i in [Vector2i(3, 7), Vector2i(11, 8), Vector2i(17, 12), Vector2i(26, 17)]:
         sites[tile] = Opening.chest_site("Medium")
         sites[_opposite(tile)] = Opening.chest_site("Medium")
