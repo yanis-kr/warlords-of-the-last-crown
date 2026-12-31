@@ -156,8 +156,9 @@ static func style_spent(button: Button, size := 20) -> void:
     style_button(button, false, size)
     button.add_theme_stylebox_override("normal", box(SPENT, SPENT_EDGE))
     button.add_theme_stylebox_override("hover", box(SPENT.lightened(0.08), SPENT_EDGE))
-    button.add_theme_stylebox_override("pressed", box(SPENT.darkened(0.2), SPENT_EDGE))
-    for color_name: String in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color"]:
+    for state: String in ["pressed", "hover_pressed"]:
+        button.add_theme_stylebox_override(state, box(SPENT.darkened(0.2), SPENT_EDGE))
+    for color_name: String in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
         button.add_theme_color_override(color_name, SPENT_TEXT)
 
 ## The open list of an OptionButton.

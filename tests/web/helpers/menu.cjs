@@ -38,12 +38,18 @@ async function closeFirstTip(page, frame, options = {}) {
   await tapControl(page, frame, 'Continue', options);
 }
 
+// Out of the story before a campaign (#927): Skip asks whether it shall open the next campaign too.
+async function skipStory(page, frame, options = {}) {
+  await tapControl(page, frame, 'Skip Introduction', { ...options, wait: 400 });
+  await tapControl(page, frame, 'OK', options);
+}
+
 // New Campaign with the choices shown (Blue, Normal, the player first on a fresh device) -> the first turn.
 async function startNewCampaign(page, frame, choices = []) {
   await tapControl(page, frame, 'New Campaign');
   for (const choice of choices) await tapControl(page, frame, choice, { wait: 400 });
   await tapControl(page, frame, 'Start Campaign', { wait: 1500 });
-  await tapControl(page, frame, 'Skip Introduction', { wait: 1500 });
+  await skipStory(page, frame, { wait: 1500 });
   await closeFirstTip(page, frame);
 }
 
@@ -53,7 +59,7 @@ async function startRetainedCampaign(page, frame, name = 'New Small Campaign') {
   await expect.poll(() => controlNames(frame), { timeout: 40000 }).toContain('New Campaign');
   await frame.locator('body').evaluate(() => window.wotlcOpenAdvancedSetup());
   await tapControl(page, frame, name, { wait: 1500 });
-  await tapControl(page, frame, 'Skip Introduction', { wait: 500 });
+  await skipStory(page, frame, { wait: 500 });
   await closeFirstTip(page, frame, { wait: 500 });
 }
 
@@ -79,4 +85,4 @@ async function restoreSlot(page, frame, type = 'Slot 1') {
   if ((await controlNames(frame)).includes('Yes')) await tapControl(page, frame, 'Yes', { wait: 2000 });
 }
 
-module.exports = { closeFirstTip, chooseSaveSlot, restoreSlot, controlNames, controlBox, tapControl, startNewCampaign, startRetainedCampaign, openGuidedTutorial };
+module.exports = { closeFirstTip, skipStory, chooseSaveSlot, restoreSlot, controlNames, controlBox, tapControl, startNewCampaign, startRetainedCampaign, openGuidedTutorial };

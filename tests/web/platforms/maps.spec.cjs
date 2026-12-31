@@ -37,7 +37,8 @@ test('@maps a Large campaign is playable on this screen', async ({ page, request
   await press('Map: Large');
   await shot('new-campaign');
   await press('Start Campaign', 3000);
-  await press('Skip Introduction', 3000);
+  await press('Skip Introduction', 400);
+  await press('OK', 3000);
   await closeFirstTip(page, frame, { mouse });
   await press('Aldric · 1');
   const near = await camera();

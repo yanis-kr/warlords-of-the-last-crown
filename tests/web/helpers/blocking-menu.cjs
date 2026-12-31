@@ -27,7 +27,8 @@ async function checkMenu(page, request, { mouse, testInfo }) {
 
   await press('New Campaign');
   await press('Start Campaign', 1500);
-  await press('Skip Introduction', 2500);
+  await press('Skip Introduction', 400);
+  await press('OK', 2500);
   await closeFirstTip(page, frame, { mouse });
   await press('Aldric · 1');
   const before = await map();
