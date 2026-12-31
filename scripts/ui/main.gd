@@ -2677,12 +2677,14 @@ var _located_obelisk := TerrainBoard.NO_FOCUS
 var burial_shown := false  # the player has been shown the burial site; the lesson asks
 var _last_tap_key := ""
 var _last_tap_msec := 0
+var _last_tap_frame := 0
 
 func _register_tap(key: String) -> bool:
     var now := Time.get_ticks_msec()
-    var double := key == _last_tap_key and now - _last_tap_msec <= DOUBLE_TAP_MSEC
+    var double := key == _last_tap_key and TerrainBoard.in_double_tap(_last_tap_msec, _last_tap_frame)
     _last_tap_key = "" if double else key
     _last_tap_msec = now
+    _last_tap_frame = Engine.get_process_frames()
     # The player answers what is on screen, so the window opens when this tap's response has been drawn. Otherwise a slow
     # redraw uses up the window and a quick double tap counts as two single ones.
     if not double and not RenderingServer.frame_post_draw.is_connected(_on_tap_drawn):

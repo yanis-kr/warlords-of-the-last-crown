@@ -52,7 +52,9 @@ static func _tap(board: Control, tile: Vector2i) -> void:
 ## Lets the time for a double tap pass.
 static func _wait(instance: Node) -> void:
     instance._last_tap_msec = -100000
+    instance._last_tap_frame = -100000
     instance.board._tapped_msec = -100000
+    instance.board._tapped_frame = -100000
 
 static func _back(instance: Node) -> void:
     if instance.settlement_management.visible:
@@ -125,6 +127,20 @@ static func _map(check: Callable, tree: SceneTree, map: int) -> void:
         _press(board, then)
         check.call(moved, "%s: the first tap moved the view" % size)
         check.call(opened.call(), "%s: two quick taps on the city count although the first moved the view" % size)
+        _back(instance)
+    # A frame longer than the time for a double tap, with the second tap waiting for it; and a real pause of several frames.
+    for frames: int in [1, 5]:
+        instance._clear_selection()
+        board.focus_region(home, true)
+        board._adjust_camera(board.size / 2.0, board.size / 2.0 + inward)
+        _wait(instance)
+        var place := _at(board, wall)
+        _press(board, place)
+        OS.delay_msec(TerrainBoard.DOUBLE_TAP_MSEC + 50)
+        for frame in frames:
+            await tree.process_frame
+        _press(board, place)
+        check.call(opened.call() == (frames == 1), "%s: a second tap %d frames later %s the city" % [size, frames, "opens" if frames == 1 else "does not open"])
         _back(instance)
     # Another hero, selected, who can walk there.
     resident.tile = home
