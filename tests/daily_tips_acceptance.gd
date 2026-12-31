@@ -30,7 +30,7 @@ static func _choice(check: Callable) -> void:
         var whole := true
         for day in range(1, 101):
             var tip := DailyTips.for_day(day, map)
-            whole = whole and not tip.is_empty() and tip != last and not tip.contains("%") and tip == DailyTips.for_day(day, map)
+            whole = whole and not tip.is_empty() and tip != last and not ["%d", "%s", "%%"].any(tip.contains) and tip == DailyTips.for_day(day, map)
             last = tip
         check.call(whole, "%s: a hundred days each have a tip, never the one of the day before" % map)
         check.call(DailyTips.for_day(1, map) == opening[0] and DailyTips.for_day(opening.size(), map) == opening.back()

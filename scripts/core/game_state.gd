@@ -1993,7 +1993,7 @@ func _settlement_defense(capital: Dictionary, defender_id: int) -> Dictionary:
     return {
         "force": {"troops": combined, "heroes": defender.heroes,
             "troop_origins": TroopRoster.combine(army_origins(defender), garrison_origins(capital))},
-        "walls": 5 if capital.buildings.has("City Walls") else 0,
+        "walls": Battle.CITY_WALLS.defense if capital.buildings.has("City Walls") else 0,
     }
 
 func _resolve_battle(tile: Vector2i, defender: Dictionary, defender_faction := 0,

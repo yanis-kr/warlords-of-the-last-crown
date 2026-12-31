@@ -1293,7 +1293,7 @@ A player should be able to conquer the nearest standard neutral hamlet using thi
 | Market | 250 | 2 | None | +50 income/day |
 | Town Hall | 450 | 3 | None | +75 income/day, +10 garrison |
 | City Hall | 600 | 3 | Town Hall | +75 additional income/day, +20 additional garrison, +75 XP for each visiting hero, once per city |
-| City Walls | 450 | 2 | None | +20 garrison, +5 effective defense |
+| City Walls | 450 | 2 | None | +20 garrison; in defense of the city +5 effective defense for everyone, +30% troop attack and +30% troop defense |
 
 The Archery Range requires an existing completed Barracks.
 
@@ -1674,7 +1674,12 @@ Use the existing automatic combat system.
 
 No separate siege combat engine. Hostile settlement interaction is routed through the designated gate (section 14.7), with confirmation and scouting-based prediction under section 12.6. Flying armies cannot bypass settlement defense.
 
-City Walls add +5 to effective defense of all defending combatants.
+City Walls add +5 to effective defense of all defending combatants, heroes included. Since 1.0.0 they also add **+30 percentage points of troop attack and +30 of troop defense** for all troops defending the city, garrison and visiting army alike (owner, 2026-12-30, #926).
+
+- The percentages add to the leading hero's bonuses, as all percentages do: a hero with +20% attack behind walls gives +50%. A garrison without a hero has them too.
+- A hero's personal attack and defense get no percentage. The flat +5 is not multiplied.
+- They count only when the city is attacked, never when an army attacks from it. A watchtower's defense has no percentages.
+- The battle, the forecast and the settlement defense strength use the same values (`Battle.CITY_WALLS`). The battle report names both percentages with the City Walls and not with the hero. Existing City Walls in saved campaigns have the bonus; older battle reports show what they recorded.
 
 Walls do not independently attack or have separate HP.
 

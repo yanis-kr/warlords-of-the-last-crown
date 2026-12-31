@@ -51,8 +51,8 @@ static func topics() -> Array[Dictionary]:
             ["Passing an enemy", "Hostile armies, neutral or of another kingdom, attack anyone who steps onto a square beside them. An army inside a city waits there. Routes go around the enemies you see, if there is a way."],
             ["What decides a battle", "Heroes fight beside their troops with their own attack and defense, and artifacts add to both.
 Bonuses for troops do not add up between heroes: only the hero with the best bonus counts.
-City walls make every defender harder to hurt.
-Luck changes each side's damage by up to a fifth in every round. The forecast allows for that; Army Power leaves luck out."],
+City Walls give the troops defending the city +%d%% attack and +%d%% defense, on top of their hero's bonus, and every defender +%d defense.
+Luck changes each side's damage by up to a fifth in every round. The forecast allows for that; Army Power leaves luck out." % [roundi(Battle.CITY_WALLS.attack_bonus * 100), roundi(Battle.CITY_WALLS.defense_bonus * 100), Battle.CITY_WALLS.defense]],
             ["Who falls first", "Battles are fought automatically, round by round. Troops fall in this order: %s. Heroes fall last." % ", ".join(Battle.TROOPS.keys().map(_name))],
             ["Afterwards", "The report shows who fell, who survived and what you won. To bring back a fallen hero, stop an army with room for one more hero where they fell and pay in gold. Your kingdom needs a free hero place too."],
             ["Troops", _troops()],

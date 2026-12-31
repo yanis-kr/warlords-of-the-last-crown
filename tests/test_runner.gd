@@ -90,6 +90,7 @@ func _run_tests() -> void:
     await preload("res://tests/hero_rank_acceptance.gd").run(check, self)
     await preload("res://tests/hero_growth_acceptance.gd").run(check, self)
     await preload("res://tests/city_hall_acceptance.gd").run(check, self)
+    preload("res://tests/city_walls_acceptance.gd").run(check, self)
     await preload("res://tests/hard_rival_acceptance.gd").run(check, self)
     preload("res://tests/rule_text_acceptance.gd").run(check, self)
     await preload("res://tests/sounds_acceptance.gd").run(check, self)
@@ -5415,7 +5416,7 @@ func _test_capital_capture() -> void:
     var hold := game.attack_settlement(1, tile)
     var defended_round: Dictionary = hold.rounds[0]
     check(not hold.captured and hold.outcome == Battle.Outcome.DEFENDER_WINS and capital.owner == 2
-        and is_equal_approx(defended_round.defender_loss.hp, defended_round.attacker_raw / 1.65),
+        and is_equal_approx(defended_round.defender_loss.hp, defended_round.attacker_raw / (1.0 + (8 * 1.3 + 5) / 20.0)),  # Spearmen behind the walls (#926)
         "City Walls defend the capital and a defeated assault leaves ownership intact")
 
     game = _field_battle_fixture(42, tile)

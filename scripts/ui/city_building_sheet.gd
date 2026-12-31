@@ -6,6 +6,7 @@ signal visit_requested(building: String)
 signal building_chosen(building: String)
 signal closed
 
+const Battle = preload("res://scripts/core/battle.gd")
 const Construction = preload("res://scripts/core/construction.gd")
 const Production = preload("res://scripts/core/production.gd")
 const Economy = preload("res://scripts/core/economy.gd")
@@ -16,7 +17,7 @@ const PURPOSES := {
     "Stables": "Trains fast cavalry.", "Aerie": "Trains flying troops.",
     "Siege Workshop": "Builds heavy shooters for sieges.", "Tavern": "Hires heroes and houses more defenders.",
     "Market": "Earns more gold every day.", "Town Hall": "Earns more gold and houses more defenders.",
-    "City Hall": "Replaces the Town Hall with a greater one.", "City Walls": "Strengthens the city's defence.",
+    "City Hall": "Replaces the Town Hall with a greater one.", "City Walls": "Strengthens the city's defense.",
 }
 ## A second tap of a double tap must not land on Build.
 const GUARD_MS := 350
@@ -251,6 +252,10 @@ static func effects(site: Dictionary, name_of: String) -> PackedStringArray:
         result.append("+%d gold per day" % income)
     if capacity > 0:
         result.append("+%d garrison room" % capacity)
+    if name_of == "City Walls":
+        result.append("+%d%% attack and +%d%% defense for the troops inside" % [
+            roundi(Battle.CITY_WALLS.attack_bonus * 100), roundi(Battle.CITY_WALLS.defense_bonus * 100)])
+        result.append("+%d defense for every defender, heroes too" % Battle.CITY_WALLS.defense)
     if name_of == "City Hall":
         result.append("+%d XP for each hero who visits, once per city" % Construction.CITY_HALL_XP)
     return result
