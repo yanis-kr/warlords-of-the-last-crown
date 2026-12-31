@@ -1,6 +1,7 @@
 extends RefCounted
 
-## A double tap on an own city opens it (TAD v0.15 9.1, #685), on every map size and with real pointer input.
+## A double tap on an own city sends the selected hero there or, with nobody to send, opens it; holding it always opens it
+## (TAD v0.15 9.1, #685, changed by #932). On every map size and with real pointer input.
 const Exchange = preload("res://tests/exchange_screen_acceptance.gd")
 const Movement = preload("res://scripts/core/movement.gd")
 const Choices = preload("res://scripts/ui/campaign_choices.gd")
@@ -28,6 +29,22 @@ static func _press(board: Control, at: Vector2) -> void:
         event.pressed = down
         event.position = at
         board._gui_input(event)
+
+static func _pointer(board: Control, at: Vector2, down: bool, mouse: bool) -> void:
+    var event: InputEvent = InputEventMouseButton.new() if mouse else InputEventScreenTouch.new()
+    if mouse:
+        event.button_index = MOUSE_BUTTON_LEFT
+    event.pressed = down
+    event.position = at
+    board._gui_input(event)
+
+static func _drag(board: Control, from: Vector2, by: Vector2, mouse: bool) -> void:
+    var event: InputEvent = InputEventMouseMotion.new() if mouse else InputEventScreenDrag.new()
+    if mouse:
+        event.button_mask = MOUSE_BUTTON_MASK_LEFT
+    event.position = from + by
+    event.relative = by
+    board._gui_input(event)
 
 static func _tap(board: Control, tile: Vector2i) -> void:
     _press(board, _at(board, tile))
@@ -126,12 +143,8 @@ static func _map(check: Callable, tree: SceneTree, map: int) -> void:
             _tap(board, squares[0])
             check.call(ranger.tile == second and instance.preview_destination == home and not city.visible, "%s: one tap on the city shows the way" % size)
             _tap(board, squares[1])
-            var goes: bool = squares[1] == home
             var name := "%s: gate %s, taps on %s" % [size, "taken" if in_gate else "empty", squares.map(func(cell): return "gate" if cell == home else "wall")]
-            if goes:
-                check.call(ranger.tile == home and not city.visible and instance.exchange_panel.visible == in_gate, name + " send the hero")
-            else:
-                check.call(ranger.tile == second and opened.call(), name + " open the city and move nobody")
+            check.call(ranger.tile == home and not city.visible and instance.exchange_panel.visible == in_gate, name + " send the hero")
             _back(instance)
             if not in_gate:
                 game.factions[game.player].armies[resident_id] = resident
@@ -142,10 +155,52 @@ static func _map(check: Callable, tree: SceneTree, map: int) -> void:
     instance._focus_hero_from_carousel(walker, ranger.heroes[0].id)
     _wait(instance)
     check.call(not game.preview_route(game.player, home).is_empty(), "%s: a tired hero still has a way" % size)
-    _tap(board, home)
-    _tap(board, home)
-    check.call(ranger.tile == second and opened.call(), "%s: with a tired hero selected a double tap on the gate opens the city" % size)
-    _back(instance)
+    for square: Vector2i in [home, wall]:
+        _tap(board, square)
+        _tap(board, square)
+        check.call(ranger.tile == second and opened.call(), "%s: with a tired hero selected a double tap opens the city" % size)
+        _back(instance)
+    # Holding opens the city, also with a hero selected who could walk there, and lifting the finger does nothing more.
+    for mouse: bool in [false, true]:
+        for square: Vector2i in [home, wall]:
+            ranger.movement_spent = Vector2i(0, 1)
+            instance._focus_hero_from_carousel(walker, ranger.heroes[0].id)
+            _wait(instance)
+            var before := _spent(game)
+            var chosen: int = game._selected_armies[game.player]
+            _pointer(board, _at(board, square), true, mouse)
+            board._hold.timeout.emit()
+            var shown: bool = opened.call()
+            _pointer(board, _at(board, square), false, mouse)
+            check.call(shown and opened.call() and not board._preview.visible and _spent(game) == before and game._selected_armies[game.player] == chosen
+                and ranger.tile == second, "%s: holding the %s %s opens the city and gives no order" % [size, "gate" if square == home else "wall", "with the mouse" if mouse else "with a finger"])
+            _back(instance)
+        # Every other square keeps its note; a rival city too.
+        var rival: Vector2i = game.factions[2].capital.tile
+        game._explored[game.player][rival] = true
+        for square: Vector2i in [second, rival]:
+            board.look_at_tile(square)
+            _pointer(board, _at(board, square), true, mouse)
+            board._hold.timeout.emit()
+            check.call(board._preview.visible and not city.visible, "%s: holding another square, or a rival city, shows its note" % size)
+            _pointer(board, _at(board, square), false, mouse)
+            check.call(not board._preview.visible and not city.visible and ranger.tile == second, "%s: and lifting closes it" % size)
+        # A moved pointer is a drag, not a hold.
+        board.look_at_tile(home)
+        _pointer(board, _at(board, home), true, mouse)
+        _drag(board, _at(board, home), Vector2(0, 60), mouse)
+        check.call(board._hold.is_stopped(), "%s: moving cancels the hold" % size)
+        board._inspect_square()
+        check.call(not city.visible and not board._preview.visible, "%s: and nothing opens" % size)
+        _pointer(board, _at(board, home), false, mouse)
+    _pointer(board, _at(board, home), true, false)
+    var other := InputEventScreenTouch.new()
+    other.index = 1
+    other.pressed = true
+    other.position = _at(board, second)
+    board._gui_input(other)
+    check.call(board._hold.is_stopped() and not city.visible, "%s: a second finger cancels the hold" % size)
+    board._cancel_pointers()
     # Two slower taps go there from any square of the city.
     resident.tile = home
     for square: Vector2i in [home, wall]:

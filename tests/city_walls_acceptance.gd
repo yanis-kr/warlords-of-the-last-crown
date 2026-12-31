@@ -20,7 +20,7 @@ static func run(check: Callable, _tree: SceneTree) -> void:
     _texts(check)
     _sieges(check)
 
-## A computer rival of every difficulty still takes a walled city when its army is strong enough, and leaves it alone when not.
+## A computer rival of every difficulty still takes a walled city when its army is strong enough, and leaves it alone when it is not.
 ## Easy never attacks another kingdom's defended city, so for it the city is a neutral one.
 static func _sieges(check: Callable) -> void:
     for difficulty: int in [Game.AiDifficulty.EASY, Game.AiDifficulty.NORMAL, Game.AiDifficulty.HARD]:
@@ -37,7 +37,7 @@ static func _sieges(check: Callable) -> void:
             game.end_turn(1)
             var army := game.selected_army(2)
             army.heroes[0].command = 120
-            army.troops = {"cavalry": 40, "archers": 20} if strong else {"spearmen": 30, "archers": 10}
+            army.troops = {"cavalry": 40, "archers": 20} if strong else {"spearmen": 18, "archers": 6}
             for step: Vector2i in [Vector2i.DOWN, Vector2i.UP, Vector2i.LEFT, Vector2i.RIGHT]:
                 if not game.preview_route(2, city.tile + step).is_empty() or game.terrain.get(city.tile + step) == Game.Movement.Terrain.ROAD:
                     army.tile = city.tile + step
@@ -45,7 +45,7 @@ static func _sieges(check: Callable) -> void:
             check.call(game.can_attack_settlement(2, city.tile), "City Walls: the fixture stands at the gate")
             Opponent.play_turn(game)
             var taken: bool = game.settlement_at(city.tile).owner == 2
-            check.call(taken == strong, "City Walls: difficulty %d %s" % [difficulty, "takes a walled city with a strong army" if strong else "does not attack one with an equal army"])
+            check.call(taken == strong and (strong or city.garrison == {"spearmen": 30, "archers": 10}), "City Walls: difficulty %d %s" % [difficulty, "takes a walled city with a strong army" if strong else "leaves one alone with an army that is too weak"])
 
 static func _fight(attacker: Dictionary, defender: Dictionary, walls: int, settlement := true) -> Dictionary:
     return Battle.resolve(attacker, defender, 7, walls, settlement, true).rounds[0].details

@@ -91,6 +91,7 @@ var _mouse_down := false
 const PowerSheet = preload("res://scripts/ui/army_power_sheet.gd")
 const ReducedMotion = preload("res://scripts/ui/reduced_motion.gd")
 const BURIAL_GOLD := Color("efd675")
+var hold_opens := Callable()  # asked with the held square; true when it opened a screen instead of the note
 var _hold := Timer.new()
 var _preview := Label.new()
 var _touches: Dictionary[int, Vector2] = {}
@@ -308,13 +309,15 @@ func _end_hold() -> void:
     _preview.hide()
 
 func _inspect_square() -> void:
-    if state == null or _touches.size() != 1 or _dragging or _cell_size() <= 0:
+    if state == null or not (_touches.size() == 1 or _touches.is_empty() and _mouse_down) or _dragging or _cell_size() <= 0:
         return
     var tile := Vector2i(((_press_position - _origin(_cell_size())) / _cell_size()).floor())
     if not state.terrain.has(tile):
         return
     _dragging = true # Consume release even if the preview is dismissed by a pinch.
     _tapped = NO_FOCUS
+    if hold_opens.is_valid() and hold_opens.call(tile):
+        return
     _preview.text = _square_text(tile)
     _preview.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     _preview.size = Vector2(minf(310, size.x), 0)
@@ -440,21 +443,28 @@ func _mouse_input(event: InputEventMouse) -> void:
             if event.pressed:
                 _mouse_down = true
                 _start_pointer(event.position)
+                _hold.start()
             elif _mouse_down:
                 _mouse_down = false
+                _end_hold()
                 _finish_pointer(event.position)
             accept_event()
         elif event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
             var factor := WHEEL_ZOOM if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / WHEEL_ZOOM
             _dragging = _dragging or _mouse_down
+            _end_hold()
             _adjust_camera(event.position, event.position, factor)
             accept_event()
     elif event is InputEventMouseMotion and _mouse_down:
         if event.button_mask & MOUSE_BUTTON_MASK_LEFT:
-            _drag_pointer(event.position - event.relative, event.position)
+            if not _preview.visible or event.position.distance_to(_press_position) >= DRAG_THRESHOLD:
+                _drag_pointer(event.position - event.relative, event.position)
+                if _dragging:
+                    _end_hold()
             accept_event()
         else:
             _mouse_down = false
+            _end_hold()
 
 func _start_pointer(position: Vector2) -> void:
     _press_position = position

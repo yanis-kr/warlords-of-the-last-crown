@@ -607,6 +607,7 @@ func _ready() -> void:
     board.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     board.size_flags_vertical = Control.SIZE_EXPAND_FILL
     board.tile_pressed.connect(_on_tile_pressed)
+    board.hold_opens = _hold_city
     board.resized.connect(_defer_web_semantics_sync)  # the mirror publishes the board rectangle
     map_window.add_child(board)
     full_map_button = Button.new()
@@ -5639,6 +5640,18 @@ func _open_city_from_map(gate: Vector2i, tab := SettlementManagement.TAB_CITY) -
     _clear_encounter_preview()
     _show_settlement_management(gate, false, tab)
 
+## Holding an own city opens it, whoever is selected (#932). False on every other square, which shows its note.
+func _hold_city(tile: Vector2i) -> bool:
+    if tutorial or handoff.visible:
+        return false
+    var gate := _own_city_at(tile)
+    if gate == TerrainBoard.NO_FOCUS:
+        return false
+    _close_unit_popup()
+    _last_tap_key = ""
+    _open_city_from_map(gate)
+    return true
+
 ## Takes the map to the place the obelisks tell of, also when nobody has seen that land yet (#897).
 func _show_burial_site() -> void:
     var burial: Vector2i = state.revealed_burial_tile(state.player)
@@ -5665,11 +5678,11 @@ func _on_tile_pressed(tile: Vector2i) -> void:
             _located_obelisk = tile
             _show_burial_site()
             return
-    # The city comes before the hero in it (TAD v0.15 9.1). Only its gate, with another hero selected that can walk
-    # there, takes the second tap as the order to go.
+    # A double tap on any square of an own city sends the selected hero there (owner, 2026-12-30, #932). With nobody to
+    # send, it opens the city, also when a hero stands in it (TAD v0.15 9.1).
     var own_city := TerrainBoard.NO_FOCUS if tutorial else _own_city_at(tile)
     if own_city != TerrainBoard.NO_FOCUS and _register_tap("place%d_%d" % [own_city.x, own_city.y]) \
-            and not (tile == own_city and _can_set_out(own_city)):
+            and not _can_set_out(own_city):
         _open_city_from_map(own_city)
         return
     if board.selected and not tutorial and state.tile_visibility(state.player, tile) != GameState.Visibility.UNEXPLORED:
