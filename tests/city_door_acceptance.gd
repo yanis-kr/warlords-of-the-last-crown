@@ -175,6 +175,14 @@ static func _map(check: Callable, tree: SceneTree, map: int) -> void:
         _tap(board, square)
         check.call(ranger.tile == second and opened.call(), "%s: with a tired hero selected a double tap opens the city" % size)
         _back(instance)
+        instance._focus_hero_from_carousel(walker, ranger.heroes[0].id)
+        _wait(instance)
+        _tap(board, square)
+        _wait(instance)
+        _tap(board, square)
+        _tap(board, square)
+        check.call(ranger.tile == second and opened.call(), "%s: also with the way already shown" % size)
+        _back(instance)
     # Holding opens the city, also with a hero selected who could walk there, and lifting the finger does nothing more.
     for mouse: bool in [false, true]:
         for square: Vector2i in [home, wall]:
