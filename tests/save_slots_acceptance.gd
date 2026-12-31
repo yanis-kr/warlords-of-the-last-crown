@@ -111,6 +111,18 @@ static func _turns(check: Callable, tree: SceneTree, root: String) -> void:
     check.call(main.confirm_dialog.visible and main.confirm_dialog.message.text.contains("(day 2, ")
         and main.state.snapshot() == untouched, "the start screen asks before an older manual save puts a newer autosave at risk")
     main.confirm_dialog.cancel_button.pressed.emit()
+    # The list counts weeks of five days, as the daily report does (#947).
+    var saves: Array[Dictionary] = main.start_menu.slots
+    var weeks := {}
+    for day: int in [1, 5, 6, 7, 10, 11]:
+        var entries: Array[Dictionary] = saves.duplicate(true)
+        entries[0].day = day
+        main.start_menu.open_slots(entries, false)
+        var dated: Button = main.start_menu.find_child("Restore0", true, false)
+        weeks[day] = dated.accessibility_name.get_slice("Week ", 1).to_int() \
+            if dated.accessibility_name.contains("Day %d ·" % day) else 0
+    check.call(weeks == {1: 1, 5: 1, 6: 2, 7: 2, 10: 2, 11: 3}, "the list of saves counts weeks of five days: %s" % weeks)
+    main.start_menu.open_slots(saves, false)
     var row: Button = main.start_menu.find_child("Restore0", true, false)
     check.call(row.accessibility_name.begins_with("Autosave") and row.accessibility_name.contains("Week 1")
         and row.accessibility_name.contains("Day 2") and row.accessibility_name.contains("Blue Kingdom")

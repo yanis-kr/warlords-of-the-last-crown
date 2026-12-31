@@ -23,6 +23,7 @@ const FactionSetup = preload("res://scripts/core/faction_setup.gd")
 const SWORD = preload("res://assets/ui/menu-sword.svg")
 const MenuTitle = preload("res://scripts/ui/menu_title.gd")
 const HallOfFame = preload("res://scripts/core/hall_of_fame.gd")
+const Production = preload("res://scripts/core/production.gd")
 const ScoreText = preload("res://scripts/ui/score_text.gd")
 const CampaignIntroduction = preload("res://scripts/ui/campaign_introduction.gd")
 const DailyTips = preload("res://scripts/ui/daily_tips.gd")
@@ -291,7 +292,7 @@ func _build_slots() -> void:
         if entry.recovered:
             title += tr(" · Recovered")
         var detail := tr("%s\nWeek %d · Day %d · %s\n%s UTC") % [
-            campaign, ceili(entry.day / 7.0), entry.day, entry.kingdom, date]
+            campaign, Production.week_of(entry.day), entry.day, entry.kingdom, date]
         var button := _menu_button("Restore%d" % index, title, restore_requested.emit.bind(entry.path), false, detail, body)
         RealmUi.focus_inside(button)
         button.custom_minimum_size.y = _touch(150 if entry.recovered else 128)  # "Recovered" takes a second line

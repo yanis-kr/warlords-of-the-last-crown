@@ -1,6 +1,6 @@
 # Warlords of the Last Crown: game design (TAD)
 
-This is the only governing design document. It states the rules **as the game plays them today** (version 1.0.0). Mythology belongs to [LORE.md](LORE.md), screens' wording and art to [PRESENTATION.md](PRESENTATION.md), and engineering contracts to the documents listed in chapter 42. Earlier versions are kept as history in [archive](archive/README.md) and govern nothing.
+This is the only governing design document. It states the rules **as the game plays them today** (version 1.0.1). Mythology belongs to [LORE.md](LORE.md), screens' wording and art to [PRESENTATION.md](PRESENTATION.md), and engineering contracts to the documents listed in chapter 42. Earlier versions are kept as history in [archive](archive/README.md) and govern nothing.
 
 - **How to change it.** Change the rule here in the same pull request as the game. An owner decision carries its date and issue number. State the rule itself, not what it replaced.
 - **Numbers.** Where a table repeats a number of the engine, the engine's constant and this table must agree. Balance numbers stay configurable and change only with evidence or an owner decision.
@@ -1155,7 +1155,7 @@ The lesson is an ordinary campaign of its own, shown and played with the real co
 - A device has one autosave and three slots, shared by all campaigns. A new campaign starts the autosave; it never writes to a slot.
 - End Turn saves the next person's turn after the computers have played, or the final outcome. In Hot Seat that happens before the pass screen. An End Turn that is canceled or refused saves nothing.
 - Saving asks for a slot, and asks again before it replaces a filled one. Loading asks once, yes or no, when progress would be lost. Leaving with unsaved progress asks first. A failed save is told and can be repeated.
-- The lists show for every save its campaign, map, week, day, kingdom and time, or that it is empty or cannot be read. A damaged slot may return to its last good version.
+- The lists show for every save its campaign, map, week (of five days, chapter 5), day, kingdom and time, or that it is empty or cannot be read. A damaged slot may return to its last good version.
 - A shared campaign always resumes behind the pass screen. A report not yet read stays.
 - The one save of versions before the slots is in Slot 1.
 - **Older saves** go on under today's rules on the map they were started on. What they keep from their time, such as guards, chests, towers and the values of places, is said with the rule. The one exception is in chapter 3.
