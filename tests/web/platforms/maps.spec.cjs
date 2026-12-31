@@ -2,6 +2,7 @@
 // Emulated browsers, not physical devices. The times are written to the report; they depend on the machine and decide nothing.
 const { test, expect } = require('@playwright/test');
 const { openGame } = require('../helpers/portrait.cjs');
+const { gesture } = require('../acceptance/helpers.cjs');
 const { closeFirstTip, controlNames, tapControl } = require('../helpers/menu.cjs');
 
 test('@maps a Large campaign is playable on this screen', async ({ page, request, hasTouch }, testInfo) => {
@@ -65,10 +66,7 @@ test('@maps a Large campaign is playable on this screen', async ({ page, request
     await drawn(1200);
     await page.mouse.up();
   } else {
-    const touch = await page.context().newCDPSession(page);
-    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: gate[0], y: gate[1] }] });
-    await drawn(1200);
-    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await gesture(page, [['touchstart', [[1, ...gate]], 1500], ['touchend', [[1, ...gate]], 400]]);
   }
   await drawn(600);
   expect(await controlNames(frame), 'holding the city opens City Management').toContain('Build tab');

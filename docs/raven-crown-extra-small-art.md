@@ -57,7 +57,7 @@ scouted information.
 | Visible dropped artifact bag | `artifact_bag.png` |
 | Standard artifact reward | `artifact_standard.png` |
 | Ultimate artifact reward | `artifact_ultimate.png` |
-| Map Fragment Site | `fragment_obelisk.png` |
+| Obelisk | `fragment_obelisk.png` |
 | Guard badge or hostile neutral patrol | `neutral_guard.png` |
 | Unhostile neutral encounter or offer | `neutral_encounter.png` |
 | Known Ancient Forge | `forge.png` |

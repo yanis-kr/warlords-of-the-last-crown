@@ -5800,6 +5800,7 @@ func _on_tile_pressed(tile: Vector2i) -> void:
                 Sounds.play("step")
             _after_movement(_movement_result(army.tile != tile, moved), original_id)
         elif tile == preview_destination and not board.preview.is_empty():
+            _last_tap_key = ""  # the order is given: another quick tap must not open the city as well
             _follow_preview()  # a second tap on the previewed destination confirms it (TAD 31.2)
         else:
             preview_destination = tile
