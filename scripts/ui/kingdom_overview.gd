@@ -529,11 +529,15 @@ func _city_actions(body: Container, city: Dictionary, points: float) -> void:
         buy.accessibility_name = "%s - %s" % [buy.text, state.settlement_name(city)]
         RealmUi.style_button(buy, true, int(15 * points))
     var actions := _row(body, points, true)
-    var captions := [tr("Build (%d)") % CityUi.startable(state, city), tr("Recruit"), tr("Garrison")]
+    var full: bool = state.is_recruitment_full(state.player, city.tile)
+    var captions := [tr("Build (%d)") % CityUi.startable(state, city), tr("Recruit · Full") if full else tr("Recruit"), tr("Garrison")]
     for key: String in ["Build", "Recruit", "Garrison"]:
         var button := _shortcut(actions, captions.pop_front(), points, _direct.bind(city, key))
         button.name = key
         button.accessibility_name = "%s · %s" % [button.text, state.settlement_name(city)]
+        if full and key == "Recruit":
+            RealmUi.style_spent(button, int(14 * points))
+            button.accessibility_name = "%s · %s · %s" % [tr("Recruit"), tr("Garrison full"), state.settlement_name(city)]
 
 func _city_card(body: VBoxContainer, city: Dictionary, points: float) -> String:
     var recruiting := tabs.current_tab == Tab.RECRUITMENT

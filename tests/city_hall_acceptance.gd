@@ -230,7 +230,8 @@ static func _question(check: Callable, tree: SceneTree) -> void:
     if warned:
         instance._confirm_queue_end()
     var early := false
-    for frame in 600:
+    var patience := Time.get_ticks_msec() + 30000
+    while Time.get_ticks_msec() < patience:
         await tree.process_frame
         early = early or (Gains.gain(instance) != null and not instance.new_day_report.visible)
         if instance.new_day_report.visible:

@@ -3702,6 +3702,21 @@ func _army_recruitment(troop: String, army: Dictionary, reserve: int, price: int
     result.maximum = mini(reserve, mini(result.capacity, result.affordable))
     return result
 
+## Troops wait in this own city and not one of them fits, neither in the garrison nor with an army that stands there (#936).
+## Gold does not matter. False while the city is occupied: nobody can be recruited then, whatever the room.
+func is_recruitment_full(acting_player: int, tile: Vector2i) -> bool:
+    var city := settlement_at(tile)
+    if city.get("owner", 0) != acting_player or Economy.is_occupied(city):
+        return false
+    var waiting: Array = city.production.keys().filter(func(troop: String) -> bool: return city.production[troop].get("reserve", 0) > 0)
+    if waiting.is_empty():
+        return false
+    var free: int = city.garrison_capacity - Movement.leadership_used(city.garrison)
+    var armies: Array = army_ids_at(acting_player, tile).map(func(id: int) -> Dictionary: return factions[acting_player].armies[id])
+    return waiting.all(func(troop: String) -> bool:
+        return free < Movement.TROOPS[troop].leadership \
+            and armies.all(func(army: Dictionary) -> bool: return room_for(army, troop) <= 0))
+
 # Moves bought troops from the reserve into the army, or into the garrison when it is empty. `joining` says which hero
 # takes which of them.
 func _add_recruits(settlement: Dictionary, army: Dictionary, quantities: Dictionary, joining := {}) -> void:

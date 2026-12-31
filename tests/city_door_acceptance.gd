@@ -169,6 +169,7 @@ static func _map(check: Callable, tree: SceneTree, map: int) -> void:
             var before := _spent(game)
             var chosen: int = game._selected_armies[game.player]
             _pointer(board, _at(board, square), true, mouse)
+            check.call(not board._hold.is_stopped(), "%s: a press starts the hold" % size)
             board._hold.timeout.emit()
             var shown: bool = opened.call()
             _pointer(board, _at(board, square), false, mouse)

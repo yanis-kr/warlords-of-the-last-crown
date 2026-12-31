@@ -581,7 +581,7 @@ func _apply_tab() -> void:
     banner.show_status(state, city, tab != TAB_BUILD)
     # On the shortest phones the troops for sale need its height; City and Build still show it.
     banner.visible = tab != TAB_RECRUIT or not (CityUi.short(self) and not CityUi.shallow(self))
-    tab_strip.show_tabs(tab, CityUi.startable(state, city), CityUi.reserve_total(city))
+    tab_strip.show_tabs(tab, CityUi.startable(state, city), CityUi.reserve_total(city), state.is_recruitment_full(state.player, city.tile))
     _place_dismiss(tab)
     match tab:
         TAB_RECRUIT:

@@ -28,7 +28,7 @@ func _ready() -> void:
         add_child(button)
         buttons[entry[0]] = button
 
-func show_tabs(current: int, buildable: int, reserve: int) -> void:
+func show_tabs(current: int, buildable: int, reserve: int, full := false) -> void:
     var points := CityUi.unit(self)
     add_theme_constant_override("separation", int(5 * points))
     for entry: Array in TABS:
@@ -41,5 +41,10 @@ func show_tabs(current: int, buildable: int, reserve: int) -> void:
         button.accessibility_name = tr(entry[1]) + " tab"
         button.accessibility_description = {2: tr("%d buildings can be started") % buildable, 1: tr("%d troops in reserve") % reserve}.get(entry[0], "")
         button.custom_minimum_size.y = 46 * points
-        RealmUi.style_button(button, button.chosen, int(16 * points))
+        if full and entry[0] == 1:
+            button.accessibility_description += " · " + tr("Garrison full")
+        if full and entry[0] == 1 and not button.chosen:
+            RealmUi.style_spent(button, int(16 * points))
+        else:
+            RealmUi.style_button(button, button.chosen, int(16 * points))
         button.queue_redraw()

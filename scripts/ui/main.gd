@@ -2890,9 +2890,10 @@ func _add_city_ribbon_card(tile: Vector2i, reports: Array) -> void:
             button.add_child(alert)
         spoken.append(cue.text)
     if cue.reserve > 0:
-        var troops := _strip_cell("troops", str(cue.reserve), Color("145050"))
+        var troops := _strip_cell("troops", str(cue.reserve), RealmUi.SPENT if cue.full else Color("145050"))
         troops.name = "CityTroops%d_%d" % [tile.x, tile.y]
-        troops.accessibility_name = tr("%d troops ready to recruit") % cue.reserve
+        troops.set_meta("full", cue.full)
+        troops.accessibility_name = tr("%d troops ready to recruit") % cue.reserve + (" · " + tr("Garrison full") if cue.full else "")
         strip.add_child(troops)
         spoken.append(troops.accessibility_name)
     if strip.get_child_count() > 0:
@@ -5642,7 +5643,7 @@ func _open_city_from_map(gate: Vector2i, tab := SettlementManagement.TAB_CITY) -
 
 ## Holding an own city opens it, whoever is selected (#932). False on every other square, which shows its note.
 func _hold_city(tile: Vector2i) -> bool:
-    if tutorial or handoff.visible:
+    if tutorial or handoff.visible or enemy_turn_running:
         return false
     var gate := _own_city_at(tile)
     if gate == TerrainBoard.NO_FOCUS:
@@ -7140,7 +7141,7 @@ func _place_actions(army: Dictionary) -> Dictionary:
     if city.get("owner", 0) == actor:
         found.enter = [tr("Enter City"), ArtAssets.city_thumbnail(false), _open_city_from_map.bind(army.tile)]
         if not Economy.is_occupied(city) and CityUi.reserve_total(city) > 0:
-            found.recruit_city = [tr("Recruit"), null, _recruit_in_city.bind(army.tile)]
+            found.recruit_city = [tr("Recruit · Full") if state.is_recruitment_full(actor, army.tile) else tr("Recruit"), null, _recruit_in_city.bind(army.tile)]
     if not state.tower_garrison(actor, army.tile).is_empty():
         found.watchtower = [tr("Watchtower"), null, _open_watchtower]
     var site: Dictionary = state.neutral_recruitment_site(actor)
@@ -7166,6 +7167,16 @@ func _sync_place_buttons(army: Dictionary) -> void:
         if button.visible:
             button.text = found[action][0]
             button.icon = found[action][1]
+            if action == "recruit_city":
+                var full: bool = state.is_recruitment_full(state.player, army.tile)
+                button.accessibility_name = "%s · %s" % [tr("Recruit"), tr("Garrison full")] if full else ""
+                if button.get_meta("full", false) != full:
+                    button.set_meta("full", full)
+                    var size := button.get_theme_font_size("font_size")
+                    if full:
+                        RealmUi.style_spent(button, size)
+                    else:
+                        RealmUi.style_button(button, false, size)
 
 ## The rules are asked again at the press: a button that no longer applies does nothing and goes.
 func _use_place(action: String) -> void:

@@ -92,6 +92,7 @@ func _run_tests() -> void:
     await preload("res://tests/city_hall_acceptance.gd").run(check, self)
     await preload("res://tests/obelisk_acceptance.gd").run(check, self)
     await preload("res://tests/city_names_acceptance.gd").run(check, self)
+    await preload("res://tests/full_garrison_acceptance.gd").run(check, self)
     preload("res://tests/city_walls_acceptance.gd").run(check, self)
     await preload("res://tests/hard_rival_acceptance.gd").run(check, self)
     preload("res://tests/rule_text_acceptance.gd").run(check, self)
