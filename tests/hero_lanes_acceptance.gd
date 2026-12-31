@@ -155,6 +155,9 @@ static func _swapping(check: Callable) -> void:
         "lanes: an overfull garrison does not let the hero overfill")
 
 static func _independent_moves(check: Callable) -> void:
+    var received := {}
+    Movement.receive(received, {"troops": {"archers": 0}, "movement_spent": Vector2i.ONE}, "archers", Vector2i(0, 1))
+    check.call(received.archers == Vector2i(0, 1), "lanes: an empty slot cannot tire fresh archers")
     var f := _city()
     var game = f.game
     _fill(f.first, {"spearmen": 2, "cavalry": 1})

@@ -374,7 +374,7 @@ func _join_or_part() -> void:
         _say(tr("They now travel as one army.") if result.get("success", false) else tr("They cannot join here."), not result.get("success", false))
     var both := [armies[ids[0]], armies[ids[1]]]
     for troop: String in both[0].troops:
-        if both[1].troops.has(troop) and Movement.stack_spent(both[0], troop) != Movement.stack_spent(both[1], troop):
+        if both[0].troops[troop] > 0 and both[1].troops.get(troop, 0) > 0 and Movement.stack_spent(both[0], troop) != Movement.stack_spent(both[1], troop):
             moves.ask(tr("Join armies"), tr("Matching troop stacks keep the lower remaining movement, even if the heroes part again."), tr("Join"), join)
             return
     join.call()

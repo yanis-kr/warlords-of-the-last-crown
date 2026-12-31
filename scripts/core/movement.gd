@@ -82,7 +82,7 @@ static func stack_spent(army: Dictionary, troop: String) -> Vector2i:
     return army.get("troop_spent", {}).get(troop, army.movement_spent)
 
 static func receive(stacks: Dictionary, army: Dictionary, troop: String, arriving: Vector2i) -> void:
-    stacks[troop] = greater_spent(stack_spent(army, troop), arriving) if army.troops.has(troop) else arriving
+    stacks[troop] = greater_spent(stack_spent(army, troop), arriving) if army.troops.get(troop, 0) > 0 else arriving
 
 static func set_stacks(army: Dictionary, stacks: Dictionary) -> void:
     for troop: String in stacks.keys():

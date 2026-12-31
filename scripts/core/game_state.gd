@@ -3326,7 +3326,7 @@ func _move_between_lanes(result: Dictionary, now: Array, after: Array, city: Dic
                     else Movement.stack_spent(armies[now[1 - index].army], troop)
                 var army: Dictionary = armies[now[index].army]
                 Movement.receive(to.stacks, army, troop, arriving)
-                if army.troops.has(troop):
+                if army.troops.get(troop, 0) > 0:
                     var points: int = Movement.TROOPS[troop].points * Movement.UNITS_PER_POINT
                     var before := Movement.remaining(points, Movement.stack_spent(army, troop))
                     var left := Movement.remaining(points, to.stacks[troop])
