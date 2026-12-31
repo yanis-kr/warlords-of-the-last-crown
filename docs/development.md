@@ -45,7 +45,7 @@ Post-merge dependency reevaluation automation is tracked in #239; until it is im
 
 ## Browser profile smoke
 
-After `tools/build-web.ps1`, install WebKit (`npm ci` and `npx playwright install webkit`) and run `npm run test:iphone`. iPhone portrait WebKit is the main browser target. Since TAD v0.15, `npm run test:platforms` plays one campaign opening on iPad (both orientations), desktop Chromium (two sizes) and Android Chrome. These are browser emulations, not physical-device tests.
+After `tools/build-web.ps1`, install WebKit (`npm ci` and `npx playwright install webkit`) and run `npm run test:iphone`. iPhone portrait WebKit is the main browser target. Since TAD 30 `npm run test:platforms` plays one campaign opening on iPad (both orientations), desktop Chromium (two sizes) and Android Chrome. These are browser emulations, not physical-device tests.
 
 To check an exact deployed Pages build in PowerShell, set `$env:WARLORDS_WEB_URL` to the deployed game root and `$env:WARLORDS_EXPECTED_SHA` to the full expected commit, then run `npm run test:iphone`. The test verifies the manifest before opening the game. Remove those environment variables to return to local-export mode. The smoke currently covers startup and browser layout only; #237 tracks full gameplay and visual-regression coverage.
 

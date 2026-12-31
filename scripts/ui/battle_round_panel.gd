@@ -131,13 +131,17 @@ static func facts(report: Dictionary, number: int, side: int) -> Dictionary:
         result.heroes_lost = loss.get("hero_ids", []).size()
     return result
 
+## The flat defense for everyone: City Walls give more than a watchtower does.
+static func _flat(bonus: int) -> String:
+    return translated("walls +%d" if bonus >= Battle.CITY_WALLS.defense else "tower +%d") % bonus
+
 ## What one cell says and in which color: green helps that army, red hurts it, grey is neither.
 static func value(kind: String, side: Dictionary, force: Dictionary) -> Dictionary:
     var missing := {"text": translated("not recorded"), "color": EVEN}
     if kind in ["attack", "defense"] and side.has(kind) and not side.get("has_troops", true):
         # The bonus works on troops only; walls protect the heroes too.
         if kind == "defense" and side.get("walls", 0) > 0:
-            return {"text": translated("no troops") + " · " + translated("fortification +%d") % side.walls, "color": GOOD}
+            return {"text": translated("no troops") + " · " + _flat(side.walls), "color": GOOD}
         return {"text": translated("no troops"), "color": EVEN}
     match kind:
         "attack":
@@ -147,7 +151,7 @@ static func value(kind: String, side: Dictionary, force: Dictionary) -> Dictiona
                 return missing
             var shown := _signed(side.defense)
             if side.walls > 0:
-                shown.text += " · " + translated("fortification +%d") % side.walls
+                shown.text += " · " + _flat(side.walls)
                 shown.color = GOOD
             return shown
         "luck":
@@ -216,12 +220,17 @@ static func source_lines(report: Dictionary, number: int, side: int, own_side: b
         for entry: Array in [["_attack", "Attack"], ["_defense", "Defense"]] if own_side else []:
             var commander: Dictionary = details.get(own + entry[0], {}).get("commander", {})
             if commander.is_empty():
-                lines.append(translated(entry[1] + ": no troop bonus"))
+                if not details.get(own + entry[0], {}).has("wall_bonus"):
+                    lines.append(translated(entry[1] + ": no troop bonus"))
                 continue
             var leader: String = hero_names.get(commander.get("hero_id"), "")
             lines.append("%s: %s%s" % [translated(entry[1]), leader + ", " if not leader.is_empty() else "", ", ".join(bonus_parts(commander))])
         var walls := int(details.get(own + "_defense", {}).get("wall_defense", 0))
-        if walls > 0:
+        # Reports from before #926 hold no percentages for the walls.
+        if details.get(own + "_defense", {}).has("wall_bonus"):
+            lines.append(translated("City Walls: %s attack and %s defense for troops, +%d defense for everyone") % [
+                percent(details.get(own + "_attack", {}).get("wall_bonus", 0.0)), percent(details[own + "_defense"].wall_bonus), walls])
+        elif walls > 0:
             lines.append(translated("Fortification: +%d defense for everyone") % walls)
         var stats: Variant = details.get(own + "_attack", {}).get("troop_stats")
         if stats == null:

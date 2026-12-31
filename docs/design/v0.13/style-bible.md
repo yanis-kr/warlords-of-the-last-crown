@@ -1,6 +1,6 @@
 # Raven Crown style bible
 
-One page for anyone adding art to v0.13 or later (TAD section 10, #567). Read it with [art-handoff.md](art-handoff.md), which covers file paths, anchors and delivery.
+One page for anyone adding art to v0.13 or later ([TAD 30](../../TAD.md#30-platforms-and-layout), #567). Read it with [art-handoff.md](art-handoff.md), which covers file paths, anchors and delivery.
 
 ## Look
 

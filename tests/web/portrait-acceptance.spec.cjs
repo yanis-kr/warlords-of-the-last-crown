@@ -1,8 +1,8 @@
 const { chooseSaveSlot, restoreSlot } = require('./helpers/menu.cjs');
-// iPhone portrait acceptance (TAD v0.10 #449). Canvas taps use CSS pixels on the iPhone 13 profile (390x664 viewport).
+// iPhone portrait acceptance (TAD 30, #449). Canvas taps use CSS pixels on the iPhone 13 profile (390x664 viewport).
 const { test, expect } = require('./helpers/test.cjs');
 const { openGame, startSmallCampaign, tapAndExpectScreenChange } = require('./helpers/portrait.cjs');
-const { controlNames, tapControl } = require('./helpers/menu.cjs');
+const { controlNames, skipStory, tapControl } = require('./helpers/menu.cjs');
 const { drag, readSave } = require('./acceptance/helpers.cjs');
 
 const END_TURN = [353, 23];
@@ -13,7 +13,7 @@ const SAVE_CAMPAIGN = /^Save Campaign$/;
 // Roster carousel cards (v0.13): heroes at the lower left, cities beside them; the dial is hidden unless the compass is used.
 const CITY_CARD = [104, 577];
 const HERO_CARD_IDLE = [43, 577];
-// City screen (TAD v0.13 section 7.1): buildings and buttons are touched where the game publishes their rectangles.
+// City screen (TAD 32.1): buildings and buttons are touched where the game publishes their rectangles.
 const BARRACKS_PLOT = /^Barracks, /;
 const TAVERN_PLOT = /^Tavern, /;
 const MARKET_PLOT = /^Market, /;
@@ -131,7 +131,7 @@ test('@fast @turn Hot Seat: two players take turns on one phone and the map is h
   expect(await names()).toEqual(expect.arrayContaining(['Blue Kingdom: Human', 'Orange Kingdom: Human']));
   await testInfo.attach('hot-seat-setup.png', { body: await page.screenshot(), contentType: 'image/png' });
   await tapControl(page, frame, 'Start Campaign', { wait: 1500 });
-  await tapControl(page, frame, 'Skip Introduction', { wait: 1500 });
+  await skipStory(page, frame, { wait: 1500 });
   for (const player of ['Blue', 'Orange']) {
     await expect.poll(names).toContain('Ready');
     await expect(map).toBeHidden();

@@ -1,6 +1,6 @@
 extends RefCounted
 
-## The world map in City Management (TAD v0.15 9.3, #687).
+## The world map in City Management (TAD 32.4, #687).
 const Exchange = preload("res://tests/exchange_screen_acceptance.gd")
 const Choices = preload("res://scripts/ui/campaign_choices.gd")
 const Game = preload("res://scripts/core/game_state.gd")

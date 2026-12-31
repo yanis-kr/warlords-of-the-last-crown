@@ -1,6 +1,6 @@
 extends Control
 
-## The screens around a campaign (issue #609, TAD v0.13 section 9): main menu, New Campaign, Settings, How to Play, the
+## The screens around a campaign (issue #609, TAD 37.1): main menu, New Campaign, Settings, How to Play, the
 ## Game Guide and the Legend. It asks for things to happen through signals and never touches a campaign itself.
 
 signal continue_requested
@@ -24,6 +24,7 @@ const SWORD = preload("res://assets/ui/menu-sword.svg")
 const MenuTitle = preload("res://scripts/ui/menu_title.gd")
 const HallOfFame = preload("res://scripts/core/hall_of_fame.gd")
 const ScoreText = preload("res://scripts/ui/score_text.gd")
+const CampaignIntroduction = preload("res://scripts/ui/campaign_introduction.gd")
 const DailyTips = preload("res://scripts/ui/daily_tips.gd")
 const DailyRumors = preload("res://scripts/ui/daily_rumors.gd")
 const KingdomShield = preload("res://scripts/ui/kingdom_shield.gd")
@@ -36,6 +37,7 @@ const SOUND_LABELS: Array[String] = ["On", "Off"]
 const SOUND_NOTES: Array[String] = ["Short sounds for buttons, moves, battles and rewards.", "No sound effects."]
 const MUSIC_NOTES: Array[String] = ["Quiet music on the map, drums in battle.", "No music."]
 const RUMOR_NOTES: Array[String] = ["News of your rivals in the report that opens each day.", "No rumors."]
+const STORY_NOTES: Array[String] = ["The story opens every new campaign.", "New campaigns start at the first turn. The Legend still shows the story."]
 const TIP_NOTES: Array[String] = ["A short tip in the report that opens each day.", "No tips."]
 const MOTION_LABELS: Array[String] = ["System", "On", "Off"]
 const MOTION_MODES: Array[int] = [0, 2, 1]  # Animations System / On / Off as reduced-motion modes
@@ -557,6 +559,9 @@ func _build_settings() -> void:
     _section(sheet, tr("Rumors"))
     _segments(sheet, "Rumors", tr("Rumors"), SOUND_LABELS, 0 if DailyRumors.saved(preference_path) else 1, RUMOR_NOTES,
         func(index: int) -> void: DailyRumors.save(index == 0, preference_path))
+    _section(sheet, tr("Story"))
+    _segments(sheet, "Story", tr("Story"), SOUND_LABELS, 0 if CampaignIntroduction.enabled(preference_path) else 1, STORY_NOTES,
+        func(index: int) -> void: CampaignIntroduction.save(index == 0, preference_path))
     if _hall_in_settings() and not over_campaign:
         var hall := _menu_button("OpenHallOfFame", tr("Hall of Fame"), open_hall, false, "", body)
         RealmUi.focus_inside(hall)

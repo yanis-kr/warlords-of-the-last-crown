@@ -1,6 +1,6 @@
 extends RefCounted
 
-## TAD v0.13 art integration. Every illustrated asset the Raven Crown look needs is declared in
+## TAD 30 art integration. Every illustrated asset the Raven Crown look needs is declared in
 ## `assets/art-manifest.json` (path, size, transparency, anchor, footprint, gate and connection points, filtering
 ## and purpose). Rendering code asks this class for a texture by id. A new file at the manifest path replaces the art
 ## with no code change.
@@ -103,7 +103,7 @@ static func ranked(troops: Array) -> Array:
 static func has_troop_portrait(troop: String) -> bool:
     return TROOP_ORDER.has(troop)
 
-## Shared troop art for every kingdom (TAD v0.14). The cloth takes the color of
+## Shared troop art for every kingdom (TAD 3). The cloth takes the color of
 ## `kingdom`, by default the one whose screen this is; "" leaves the picture as painted.
 static func troop_portrait(troop: String, _civilization := "", kingdom := OWN_KINGDOM) -> Texture2D:
     var id := "troop_portrait_" + troop

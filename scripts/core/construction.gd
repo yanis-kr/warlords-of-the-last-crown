@@ -16,6 +16,9 @@ const BUILDINGS := {
     "City Walls": {"cost": 450, "days": 2, "requires": []},
 }
 
+## What each hero learns on the first visit to a City Hall of their own kingdom (owner, 2026-12-30, #933).
+const CITY_HALL_XP := 75
+
 static func restriction(capital: Dictionary, building: String, gold: int) -> String:
     if not BUILDINGS.has(building):
         return "Building unavailable."
@@ -33,7 +36,7 @@ static func restriction(capital: Dictionary, building: String, gold: int) -> Str
         return "Insufficient gold."
     return ""
 
-## Presentation-neutral status for one building (TAD v0.12 3.1). One construction slot
+## Presentation-neutral status for one building (TAD 32.1). One construction slot
 ## exists per settlement and there is no queue, so "queued" is never a status.
 ## Priority: built, building, locked, busy, need_gold, available (occupied overrides all but built/building).
 const STATUS_LABELS := {

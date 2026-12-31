@@ -24,6 +24,10 @@ const GOOD := Color("84d9ab")
 const BAD := Color("ff9d7a")
 ## What needs the player's eye, such as the slowest troop. Always beside a word, never color alone.
 const WARN := Color("ffc360")
+## A button that works but has nothing to give now, such as Recruit in a full city: solid gray, never the faint dark of one that is off.
+const SPENT := Color("4d535b")
+const SPENT_EDGE := Color("8b929b")
+const SPENT_TEXT := Color("dfe2e6")
 const TRACK := Color("2b3a4e")
 
 ## Sizes in canvas units; the canvas is 640 wide on every phone.
@@ -146,6 +150,16 @@ static func style_button(button: Button, primary := false, size := 20) -> void:
     button.end_bulk_theme_override()
     if button is OptionButton:
         _style_menu(button)
+
+## Gray, and still a button (#936). The words beside it must say why.
+static func style_spent(button: Button, size := 20) -> void:
+    style_button(button, false, size)
+    button.add_theme_stylebox_override("normal", box(SPENT, SPENT_EDGE))
+    button.add_theme_stylebox_override("hover", box(SPENT.lightened(0.08), SPENT_EDGE))
+    for state: String in ["pressed", "hover_pressed"]:
+        button.add_theme_stylebox_override(state, box(SPENT.darkened(0.2), SPENT_EDGE))
+    for color_name: String in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
+        button.add_theme_color_override(color_name, SPENT_TEXT)
 
 ## The open list of an OptionButton.
 static func _style_menu(button: OptionButton) -> void:

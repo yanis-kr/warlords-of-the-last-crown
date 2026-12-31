@@ -3,7 +3,7 @@ extends RefCounted
 const Movement = preload("res://scripts/core/movement.gd")
 const SIDES := [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]
 
-# TAD v0.10 section 5: every castle is 3x3 with a single gate centered on the side it faces. Offsets are
+# TAD 14.7: every castle is 3x3 with a single gate centered on the side it faces. Offsets are
 # relative to the gate, which stays inside the footprint and remains the settlement's stable key.
 static func centered(outward: Vector2i) -> Array[Vector2i]:
     match outward:
@@ -183,7 +183,7 @@ static func clear_perimeter(terrain: Dictionary, cells: Dictionary) -> void:
             if terrain.has(tile) and not cells.has(tile) and not Movement.is_ground_passable(terrain, tile):
                 terrain[tile] = Movement.Terrain.GRASSLAND
 
-# TAD v0.11 #468, v0.13 #547: every gate's approach cell is a road tile, and the approaches and every road that serves
+# TAD 4.2, #468, #547: every gate's approach cell is a road tile, and the approaches and every road that serves
 # a landmark join one network without loose ends. New road uses only passable ground outside any footprint, reuses
 # existing road for free and prefers straight runs. Everything runs in map order, so a seed always yields the same roads.
 # Each piece joins its nearest neighbour, and mirrored pieces are joined together from the same map, so a map that is

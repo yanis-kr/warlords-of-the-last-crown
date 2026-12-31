@@ -1,6 +1,6 @@
 # Guided Tutorial
 
-The rules are in [TAD v0.15 §6](tad-v15-platforms-and-worlds.md). This page says where things are.
+The rules are in [TAD 37.3](TAD.md#373-guided-tutorial-644-741-897). This page says where things are.
 
 | File | What it does |
 | --- | --- |

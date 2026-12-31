@@ -4,7 +4,7 @@ This document defines the game's presentation and identifies future work. [LORE.
 
 ## Main menu
 
-The start screens (title, New Campaign, Settings, How to Play) are specified in [TAD v0.13 §3.1](tad-v13-raven-crown.md). Do not show the full legend automatically on every launch.
+The start screens (title, New Campaign, Settings, How to Play) are specified in [TAD 4.1 and 37](TAD.md#37-start-screens-story-and-tutorial). Do not show the full legend automatically on every launch.
 
 ## The Legend
 
@@ -14,7 +14,7 @@ Show the [official legend](LORE.md#the-legend) over the main artwork or another 
 
 ### Illustrated introduction
 
-[#898](https://github.com/yanis-kr/warlords-of-the-last-crown/issues/898) tells the legend in six paintings (0.26.0). They are shown after campaign configuration and before the first playable turn of the first campaign started on a device. Later campaigns go straight to the first turn, and **Watch the Story** in The Legend replays it. Every picture has **Next** and **Skip Introduction**; on the last, **Begin Campaign** takes the place of Next (**Close** in a replay). A tap on the painting also turns the page, but never begins the campaign. Nothing advances on its own, and there is no voice narration.
+[#898](https://github.com/yanis-kr/warlords-of-the-last-crown/issues/898) tells the legend in six paintings (0.26.0). They are shown after campaign configuration and before the first playable turn of every new campaign (1.0.0, [#923](https://github.com/yanis-kr/warlords-of-the-last-crown/issues/923)). Loaded saves and the tutorials go straight to the game, and **Watch the Story** in The Legend replays it. The pictures turn by themselves: each stays 5 seconds, or longer where its caption takes more at 200 words a minute, and the last one waits for **Begin Campaign** ([#927](https://github.com/yanis-kr/warlords-of-the-last-crown/issues/927)). The time stops while the app or the browser tab is hidden, and where the platform reports an active screen reader the pictures wait for Next. Every picture has **Next** and **Skip Introduction**; on the last, **Begin Campaign** takes the place of Next (**Close** in a replay). A tap on the painting also turns the page, but never begins the campaign. Skip opens a small window with a ticked box, **Show the story when a campaign starts**, and **OK**, which saves the choice on this device and goes to the first turn; the story stands still meanwhile, and Escape or a tap beside the window leads back to it. **Settings** has the same choice as Story, On or Off. Off means that new campaigns start at the first turn. In The Legend the story always plays, and Skip asks nothing. There is no voice narration.
 
 | # | Scene | Caption |
 | --- | --- | --- |

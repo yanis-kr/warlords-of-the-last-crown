@@ -529,11 +529,15 @@ func _city_actions(body: Container, city: Dictionary, points: float) -> void:
         buy.accessibility_name = "%s - %s" % [buy.text, state.settlement_name(city)]
         RealmUi.style_button(buy, true, int(15 * points))
     var actions := _row(body, points, true)
-    var captions := [tr("Build (%d)") % CityUi.startable(state, city), tr("Recruit"), tr("Garrison")]
+    var full: bool = state.is_recruitment_full(state.player, city.tile)
+    var captions := [tr("Build (%d)") % CityUi.startable(state, city), tr("Recruit · Full") if full else tr("Recruit"), tr("Garrison")]
     for key: String in ["Build", "Recruit", "Garrison"]:
         var button := _shortcut(actions, captions.pop_front(), points, _direct.bind(city, key))
         button.name = key
         button.accessibility_name = "%s · %s" % [button.text, state.settlement_name(city)]
+        if full and key == "Recruit":
+            RealmUi.style_spent(button, int(14 * points))
+            button.accessibility_name = "%s · %s · %s" % [tr("Recruit"), tr("Garrison full"), state.settlement_name(city)]
 
 func _city_card(body: VBoxContainer, city: Dictionary, points: float) -> String:
     var recruiting := tabs.current_tab == Tab.RECRUITMENT
@@ -761,7 +765,7 @@ func _refresh() -> void:
     ]
     var burial: Vector2i = state.revealed_burial_tile(state.player)
     var progress: Dictionary = state.victory_progress(state.player)
-    heading.text += " · Crown Relics %d / %d · Map fragments: %d / %d" % [
+    heading.text += " · Crown Relics %d / %d · Obelisks: %d / %d" % [
         progress.relics, progress.total_relics, state.fragment_count(state.player), state.fragment_total(),
     ]
     title.text = state.faction_label(state.player)
@@ -1054,7 +1058,8 @@ func _hero_progress(hero: Dictionary) -> String:
 func _hero_history_lines(hero: Dictionary) -> PackedStringArray:
     var lines := PackedStringArray()
     for entry: Dictionary in hero.get("history", []):
-        var label: String = entry.event
+        # Saves from before 1.0.0 (#929) keep the old words in the hero's history.
+        var label: String = "Obelisk visited" if entry.event == "Map fragment discovered" else entry.event
         if entry.has("day"):
             label = "Day %d · %s" % [entry.day, label]
         if entry.has("detail"):

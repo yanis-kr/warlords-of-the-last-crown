@@ -1,6 +1,6 @@
 # v0.13 reference images
 
-Owner-supplied AI concept illustrations, supplied with the TAD v0.13 planning brief (2026-12-21). Generator, prompts and licence terms were not recorded by the owner; the licence posture is open decision D8 in [the TAD](../../tad-v13-raven-crown.md). They are **references only**: never shipped in the game export and never used as a working UI. Written geometry, data and interaction requirements win over any illustrative detail.
+Owner-supplied AI concept illustrations, supplied with the TAD v0.13 planning brief (2026-12-21). Generator, prompts and licence terms were not recorded by the owner; the licence posture is open decision D8 in [the TAD](../../archive/tad-v13-raven-crown.md). They are **references only**: never shipped in the game export and never used as a working UI. Written geometry, data and interaction requirements win over any illustrative detail.
 
 | File | Caption | Role |
 | --- | --- | --- |

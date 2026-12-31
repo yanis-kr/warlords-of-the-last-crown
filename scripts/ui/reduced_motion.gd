@@ -1,6 +1,6 @@
 extends RefCounted
 
-## Reduced motion preference (TAD v0.12 section 6). The browser reports `prefers-reduced-motion`; native
+## Reduced motion preference (TAD 34). The browser reports `prefers-reduced-motion`; native
 ## builds and tests use the `override` below. Presentation code asks once and never changes game state.
 
 static var override := -1  # -1 = ask the platform, 0 = force off, 1 = force on

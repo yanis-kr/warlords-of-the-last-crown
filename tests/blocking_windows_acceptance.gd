@@ -1,6 +1,6 @@
 extends RefCounted
 
-## Every window that blocks the game follows one rule (TAD v0.15 9.4, #689): what a keyboard or a screen reader can use is
+## Every window that blocks the game follows one rule (TAD 35.1, #689): what a keyboard or a screen reader can use is
 ## in the window, and nothing behind it gets a command.
 const Exchange = preload("res://tests/exchange_screen_acceptance.gd")
 const Menu = preload("res://tests/menu_acceptance.gd")

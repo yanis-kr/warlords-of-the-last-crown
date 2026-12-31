@@ -63,7 +63,8 @@ for (const [width, height] of [[390, 844], [375, 667]]) {
       await shows([/^Aldric: 12 Archers, /], [theirs('Archers')]);
     });
     await test.step('held troops ask how many', async () => {
-      await drag(own('Archers'), them, 800);
+      // The game counts a sure hold (650 ms) from the frame that saw the finger, and a busy runner draws that frame late.
+      await drag(own('Archers'), them, 1500);
       await shows([/^Move$/, /^Cancel$/, /^One more$/], [/^Done$/]);
       await shot('exchange-divide');
       await tap(/^Move$/, 'Move');

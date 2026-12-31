@@ -1,4 +1,4 @@
-// iPhone portrait helpers (TAD v0.10 section 1). Taps use CSS pixels on the 390x844 iPhone 13 profile;
+// iPhone portrait helpers (TAD 30). Taps use CSS pixels on the 390x844 iPhone 13 profile;
 // semantic controls are located through the accessibility mirror wherever possible.
 const { expect } = require('@playwright/test');
 const { startRetainedCampaign } = require('./menu.cjs');

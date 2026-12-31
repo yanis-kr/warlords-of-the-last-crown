@@ -1,4 +1,4 @@
-// The same campaign on every kind of screen (TAD v0.15): iPad in both orientations, desktop and Android Chrome.
+// The same campaign on every kind of screen (TAD 30): iPad in both orientations, desktop and Android Chrome.
 // Emulated browsers, not physical devices. Taps and clicks are real input at the place the game draws; none is repeated.
 const { test, expect } = require('@playwright/test');
 const { openGame } = require('../helpers/portrait.cjs');
@@ -61,7 +61,9 @@ test('@platform a campaign opens, moves and manages on this screen', async ({ pa
   await press('New Campaign');
   await fits('new campaign');
   await press('Start Campaign', 1500);
-  await press('Skip Introduction', 2500);
+  await press('Skip Introduction', 400);
+  await fits('skip the story');
+  await press('OK', 2500);
   await closeFirstTip(page, frame, { mouse });
   await fits('map');
   await shot('map');

@@ -1,6 +1,6 @@
 extends RefCounted
 
-## TAD v0.15 §2: one interface for every screen. A larger screen shows more of the game, at the size it has on a phone.
+## TAD 30: one interface for every screen. A larger screen shows more of the game, at the size it has on a phone.
 
 const UiStyle = preload("res://scripts/ui/ui_style.gd")
 const Choices = preload("res://scripts/ui/campaign_choices.gd")

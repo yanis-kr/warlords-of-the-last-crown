@@ -25,6 +25,9 @@ const HERO_ATTACK := 10
 const HERO_DEFENSE := 10
 const HERO_HP := Heroes.BASE_HP
 const PLAYBACK_VERSION := 1
+## What City Walls give everybody who defends the city: a flat defense, and percentages for the troops alone, which add to
+## those of the leading hero and need no hero (owner, 2026-12-30, #926). A watchtower gives only its own flat defense.
+const CITY_WALLS := {"defense": 5, "attack_bonus": 0.30, "defense_bonus": 0.30}
 
 static func resolve(attacker: Dictionary, defender: Dictionary, battle_seed: int,
         wall_defense := 0, at_settlement := false, record_details := false) -> Dictionary:
@@ -46,7 +49,8 @@ static func resolve(attacker: Dictionary, defender: Dictionary, battle_seed: int
                 "attacker_defense": {}, "defender_defense": {},
             }
         var attack_raw := _attack(attacking, at_settlement, detail.get("attacker_attack")) * attacker_multiplier
-        var defense_raw := _attack(defending, false, detail.get("defender_attack")) * defender_multiplier
+        var defense_raw := _attack(defending, false, detail.get("defender_attack"),
+            _wall_bonus("attack_bonus", wall_defense, at_settlement)) * defender_multiplier
         if rounds.is_empty() and first > 0:
             defense_raw = 0.0
         elif rounds.is_empty() and first < 0:
@@ -170,11 +174,17 @@ static func _first_strike(attackers: Array[Dictionary], defenders: Array[Diction
             return unit.has("hero") and Heroes.milestone_bonus(unit.hero, "first_strike") > 0))
     return leads.call(attackers) - leads.call(defenders)
 
+## The percentage that City Walls add to the troops behind them; 0 without walls and outside a settlement.
+static func _wall_bonus(stat: String, wall_defense: int, in_settlement: bool) -> float:
+    return CITY_WALLS[stat] if in_settlement and wall_defense > 0 else 0.0
+
 ## An army as [count, attack of one, raw damage one takes] in the order in which it falls. Heroes fall last, so the bonus they
 ## give holds for as long as there are troops.
 static func _ranks(units: Array[Dictionary], wall_defense: int, siege_attack: bool, siege_defense: bool) -> Array[Array]:
-    var attack := 1.0 + _bonus(units, "attack_bonus", "siege_attack" if siege_attack else "")
-    var defense := _bonus(units, "defense_bonus", "siege_defense" if siege_defense else "")
+    var attack := 1.0 + _bonus(units, "attack_bonus", "siege_attack" if siege_attack else "", null,
+        _wall_bonus("attack_bonus", wall_defense, siege_defense))
+    var defense := _bonus(units, "defense_bonus", "siege_defense" if siege_defense else "", null,
+        _wall_bonus("defense_bonus", wall_defense, siege_defense))
     var ranks: Array[Array] = []
     var last := ""
     for unit: Dictionary in units:
@@ -218,11 +228,12 @@ static func _wins(attacker: Array[Array], defender: Array[Array], luck: float, f
     return first[0] < sides[0].size()
 
 static func _power(units: Array[Dictionary], wall_defense: int, siege_attack: bool, siege_defense: bool) -> float:
-    var bonus := _bonus(units, "defense_bonus", "siege_defense" if siege_defense else "")
+    var bonus := _bonus(units, "defense_bonus", "siege_defense" if siege_defense else "", null,
+        _wall_bonus("defense_bonus", wall_defense, siege_defense))
     var durability := 0.0
     for unit: Dictionary in units:
         durability += unit.hp * _durability_factor(unit, bonus, wall_defense)
-    return _attack(units, siege_attack) * sqrt(durability)
+    return _attack(units, siege_attack, null, _wall_bonus("attack_bonus", wall_defense, siege_defense)) * sqrt(durability)
 
 static func _supported(army: Dictionary) -> bool:
     for troop: String in army.troops:
@@ -266,7 +277,7 @@ static func _weaker_hero(first: Dictionary, second: Dictionary) -> bool:
         return first_attack < second_attack
     return first.id < second.id
 
-static func _attack(units: Array[Dictionary], siege := false, detail: Variant = null) -> float:
+static func _attack(units: Array[Dictionary], siege := false, detail: Variant = null, wall_bonus := 0.0) -> float:
     var ordinary := 0
     var personal := 0
     if detail != null:
@@ -280,7 +291,7 @@ static func _attack(units: Array[Dictionary], siege := false, detail: Variant = 
                     "artifact_attack": artifact}
         else:
             ordinary += unit.attack
-    var bonus := _bonus(units, "attack_bonus", "siege_attack" if siege else "", detail)
+    var bonus := _bonus(units, "attack_bonus", "siege_attack" if siege else "", detail, wall_bonus)
     if detail != null:
         detail.ordinary_base = ordinary
         detail.hero_attack = personal
@@ -302,7 +313,8 @@ static func _record_troops(units: Array[Dictionary], attack: Dictionary, luck: f
         attack.troop_stats[unit.troop] = {"base_attack": unit.attack, "attack": effective,
             "with_luck": effective * luck, "base_defense": unit.defense}
 
-static func _bonus(units: Array[Dictionary], stat: String, siege_stat := "", detail: Variant = null) -> float:
+static func _bonus(units: Array[Dictionary], stat: String, siege_stat := "", detail: Variant = null,
+        wall_bonus := 0.0) -> float:
     var highest := 0.0
     for unit: Dictionary in units:
         if unit.has("hero"):
@@ -321,12 +333,15 @@ static func _bonus(units: Array[Dictionary], stat: String, siege_stat := "", det
                         "learned_bonus": learned, "artifact_bonus": artifact, "milestone_bonus": milestone,
                         "siege_bonus": siege}
     if detail != null:
-        detail.troop_bonus = highest
-    return highest
+        detail.troop_bonus = highest + wall_bonus
+        if wall_bonus > 0.0:
+            detail.wall_bonus = wall_bonus
+    return highest + wall_bonus
 
 static func _damage(units: Array[Dictionary], raw: float, wall_defense: int, in_settlement := false,
         detail: Variant = null) -> Dictionary:
-    var defense_bonus := _bonus(units, "defense_bonus", "siege_defense" if in_settlement else "", detail)
+    var defense_bonus := _bonus(units, "defense_bonus", "siege_defense" if in_settlement else "", detail,
+        _wall_bonus("defense_bonus", wall_defense, in_settlement))
     if detail != null:
         detail.wall_defense = wall_defense
         detail.targets = {}

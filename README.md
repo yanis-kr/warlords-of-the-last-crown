@@ -14,12 +14,12 @@ Install Godot 4.7.2 Standard and matching export templates, Git, and VS Code wit
 ./tools/build-web.ps1
 ```
 
-The build is in `build/web/`. The test runner exits nonzero on assertion failure. CI runs on pull requests, pushes to main, and manually; the validated main build deploys to [GitHub Pages](https://yanis-kr.github.io/warlords-of-the-last-crown/). See [development](docs/development.md), [deployment and device testing](docs/deployment.md), [architecture](docs/architecture.md), and the [provisional roadmap](docs/roadmap.md).
+The build is in `build/web/`. The test runner exits nonzero on assertion failure. CI runs on pull requests, pushes to main, and manually; the validated main build deploys to [GitHub Pages](https://yanis-kr.github.io/warlords-of-the-last-crown/). See [development](docs/development.md), [deployment and device testing](docs/deployment.md), and [architecture](docs/architecture.md).
 
 ## Project identity and plans
 
 - [Game design (TAD)](docs/TAD.md) — gameplay rules, balance baselines and implementation decisions.
 - [Lore and victory terminology](docs/LORE.md) — authoritative mythology.
 - [Art direction](docs/ART-DIRECTION.md), [marketing](docs/MARKETING.md), and [presentation](docs/PRESENTATION.md) — intended identity and future screens.
-- [Roadmap and local backlog](docs/roadmap.md) — provisional milestones and independent work items.
+- [Archive](docs/archive/README.md) — earlier design versions and plans, kept as history.
 - [Asset guidance](assets/branding/README.md) — planned artwork and provenance requirements.

@@ -1,6 +1,6 @@
 # Movement and encounter contract
 
-TAD §§6.7, 7.2 and 33.9. Use GameState for #185, #187 and #188. Queries are pure and rebuilt from current army, terrain knowledge, visible occupants and remembered landmarks on every call. Never build a route from the full scenario for display.
+TAD §§6.7, 7.1 and 31.2. Use GameState for #185, #187 and #188. Queries are pure and rebuilt from current army, terrain knowledge, visible occupants and remembered landmarks on every call. Never build a route from the full scenario for display.
 
 - `movement_range(player)` gives current-turn fixed-point costs in `safe` and `danger`, a `zones` map of known threats ordered by coordinate, and `remaining`. A danger cost is conditional travel cost through combat. Only safe keys guarantee no **known** interception. Fog still takes precedence. The legacy `reachable_tiles` combines both sets for candidate selection. An inactive player or missing army gets an empty dictionary.
 - `inspect_destination(player, tile)` gives `status` and a readable `reason`. Values are `valid`, `insufficient`, `occupied`, `encounter` and `unreachable`. An encounter without a route targets a hostile occupant directly. Use the normal attack queries and confirmation for that target. A route encounter means danger on approach.

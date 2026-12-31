@@ -116,7 +116,7 @@ var _known_kingdoms := {}
 var _forging := {}
 var _report_history: Dictionary = {}
 var _next_report_id := 1
-## Campaign Journal counters per faction (TAD v0.12 7). A save without them is "untracked" and shows no totals.
+## Campaign Journal counters per faction (TAD 26.3). A save without them is "untracked" and shows no totals.
 var _campaign_stats: Dictionary = {}
 ## Tells two campaigns on the same map apart in the Hall of Fame (#803). No rule uses it; 0 in older saves.
 var campaign_id := 0
@@ -768,7 +768,7 @@ func end_turn(acting_player: int) -> bool:
     _evaluate_victory()
     return true
 
-## Extra authoritative facts for the start-of-turn Kingdom Report (TAD v0.12 3.4). Every value
+## Extra authoritative facts for the start-of-turn Kingdom Report (TAD 26.2). Every value
 ## is read from state already computed this turn; nothing here changes the campaign.
 func _kingdom_report_extras(capitals: Array[Dictionary], starting_gold: int, occupied_before: Dictionary) -> Dictionary:
     var rows := []
@@ -835,6 +835,11 @@ func _process_settlement_turns(settlements_for_turn: Array[Dictionary]) -> void:
             settlement.turn_updates.building = project.building
             actions.record_city_event(settlement.tile, "construction")
             actions.record_city_event(settlement.tile, "recruitment")
+            if project.building == "City Hall":
+                var present := []
+                for army_id: int in army_ids_at(player, settlement.tile):
+                    present.append_array(factions[player].armies[army_id].heroes)
+                _visit_city_hall(player, settlement.tile, present)
     for settlement in settlements_for_turn:
         var recruit := _complete_hero_recruitment(settlement)
         if not recruit.is_empty():
@@ -1659,7 +1664,7 @@ func observed_estimate(acting_player: int, tile: Vector2i) -> String:
     return Battle.estimate(selected_army(player), CombatPrediction.representative(target.known, target.ground),
         target.walls, target.settlement)
 
-## Movement an adjacent attack needs against what the selected army has left (TAD v0.12 3.6).
+## Movement an adjacent attack needs against what the selected army has left (TAD 6.1).
 ## Never changes state; the reason is always explicit when the attack is unavailable.
 func attack_movement(acting_player: int, tile: Vector2i) -> Dictionary:
     var army := selected_army(player)
@@ -1988,7 +1993,7 @@ func _settlement_defense(capital: Dictionary, defender_id: int) -> Dictionary:
     return {
         "force": {"troops": combined, "heroes": defender.heroes,
             "troop_origins": TroopRoster.combine(army_origins(defender), garrison_origins(capital))},
-        "walls": 5 if capital.buildings.has("City Walls") else 0,
+        "walls": Battle.CITY_WALLS.defense if capital.buildings.has("City Walls") else 0,
     }
 
 func _resolve_battle(tile: Vector2i, defender: Dictionary, defender_faction := 0,
@@ -2091,7 +2096,8 @@ func known_guardians(acting_player: int, tile: Vector2i) -> Array[Vector2i]:
 
 ## Only a deliberate step wakes a rival army beside the square. Advancing after a battle, taking a gate, recruiting,
 ## merging and splitting do not (#832).
-func _arrival(tile: Vector2i, previous := Vector2i(-100, -100), stepped := false) -> bool:
+## Residents are heroes of the army who stood on the square before it came there, as after a merge.
+func _arrival(tile: Vector2i, previous := Vector2i(-100, -100), stepped := false, residents := []) -> bool:
     last_interceptions = []
     var moving := selected_army(player)
     _watch_arrival(moving, previous)
@@ -2126,6 +2132,7 @@ func _arrival(tile: Vector2i, previous := Vector2i(-100, -100), stepped := false
     if last_interceptions.is_empty():
         if not is_wall(tile):
             _explore_arrival(player, moving)
+            _visit_city_hall(player, tile, moving.heroes, residents)
         return false
     # Preserve participation per battle without letting XP or loot influence the
     # next mandatory fight. Later casualties retain rewards from prior victories.
@@ -2144,6 +2151,7 @@ func _arrival(tile: Vector2i, previous := Vector2i(-100, -100), stepped := false
     if not is_wall(tile) and not last_interceptions.back().attacker.heroes.is_empty() \
             and campaign_outcome == CampaignOutcome.ONGOING:
         _explore_arrival(player, moving)
+        _visit_city_hall(player, tile, moving.heroes, residents)
     _collect_left_artifacts(last_interceptions.back())
     for index in last_interceptions.size():
         var report := last_interceptions[index]
@@ -2450,6 +2458,7 @@ func merge(actor: int, source_id: int, destination_id: int, accepted: Dictionary
     var destination: Dictionary = armies[destination_id]
     var shares := HeroLanes.of(destination)
     shares.merge(HeroLanes.of(source))
+    var residents: Array = destination.heroes.map(func(hero: Dictionary) -> int: return hero.id)
     destination.heroes.append_array(source.heroes)
     _set_troops(destination, current.troops.duplicate(true), shares)
     destination.troop_origins = current.origins.duplicate(true)
@@ -2464,7 +2473,7 @@ func merge(actor: int, source_id: int, destination_id: int, accepted: Dictionary
     _ensure_army_number(actor, destination)
     _selected_armies[actor] = destination_id
     if not together:
-        _arrival(destination.tile)
+        _arrival(destination.tile, Vector2i(-100, -100), false, residents)
     actions.observe_cities(self, actor)
     _update_scouting(actor)
     _evaluate_victory()
@@ -3558,7 +3567,7 @@ func settlement_notices(settlement: Dictionary) -> PackedStringArray:
     var notices := PackedStringArray()
     if settlement.owner != player:
         return notices
-    # Completed/recruited/replenished notices end when the owner opens the settlement (TAD v0.12 3.5);
+    # Completed/recruited/replenished notices end when the owner opens the settlement (TAD 31.7);
     # "Undefended" is a standing condition and stays until it is resolved.
     var updates: Dictionary = {} if settlement.get("notices_acknowledged", false) else settlement.get("turn_updates", {})
     for troop: String in updates.get("restocked", []):
@@ -3692,6 +3701,21 @@ func _army_recruitment(troop: String, army: Dictionary, reserve: int, price: int
     result.capacity = room_for(army, troop)
     result.maximum = mini(reserve, mini(result.capacity, result.affordable))
     return result
+
+## Troops wait in this own city and not one of them fits, neither in the garrison nor with an army that stands there (#936).
+## Gold does not matter. False while the city is occupied: nobody can be recruited then, whatever the room.
+func is_recruitment_full(acting_player: int, tile: Vector2i) -> bool:
+    var city := settlement_at(tile)
+    if city.get("owner", 0) != acting_player or Economy.is_occupied(city):
+        return false
+    var waiting: Array = city.production.keys().filter(func(troop: String) -> bool: return city.production[troop].get("reserve", 0) > 0)
+    if waiting.is_empty():
+        return false
+    var free: int = city.garrison_capacity - Movement.leadership_used(city.garrison)
+    var armies: Array = army_ids_at(acting_player, tile).map(func(id: int) -> Dictionary: return factions[acting_player].armies[id])
+    return waiting.all(func(troop: String) -> bool:
+        return free < Movement.TROOPS[troop].leadership \
+            and armies.all(func(army: Dictionary) -> bool: return room_for(army, troop) <= 0))
 
 # Moves bought troops from the reserve into the army, or into the garrison when it is empty. `joining` says which hero
 # takes which of them.
@@ -4283,7 +4307,7 @@ func site_feedback(acting_player: int) -> String:
     if site.get("fragment", false):
         if Guardians.locked(locations, site):
             return "%s is guarded. Defeat the guards to study it." % site.name
-        return ""  # arrival already shows "Map fragments: n / N" in the move hint
+        return ""  # arrival already shows "Obelisks: n / N" in the move hint
     if not site.has("improvement") and not site.has("production") and Guardians.locked(locations, site):
         return "%s is guarded. Defeat the guards first." % site.name
     if site.has("improvement"):
@@ -4306,7 +4330,7 @@ func chest_rewards(acting_player: int) -> Dictionary:
         return {}
     return site.get("chest", {}).duplicate()
 
-## What standing on a chest means (TAD v0.12 3.2). A guarded chest stays locked by design
+## What standing on a chest means (TAD 36). A guarded chest stays locked by design
 ## (Guardians.locked); the answer must say so instead of silently doing nothing.
 ## Guard names are given only for guards the faction can currently see.
 func chest_status(acting_player: int) -> Dictionary:
@@ -4441,7 +4465,7 @@ func inspect_destination(acting_player: int, destination: Vector2i) -> Dictionar
         return {"status": "insufficient", "reason": "More movement is needed to arrive.", "route": route}
     return {"status": "valid", "reason": "", "route": route}
 
-# Authoritative combat preview for a tapped tile (TAD v0.11 #503). Reuses the movement plan, the guardian zones the
+# Authoritative combat preview for a tapped tile (TAD 12.6, #503). Reuses the movement plan, the guardian zones the
 # viewer has scouted and the targeted-attack approach; the UI only draws the answer. Returns {} when the move would
 # not trigger combat or when the trigger is not known to the viewer (hidden enemies are never revealed).
 func preview_combat_route(acting_player: int, tile: Vector2i) -> Dictionary:
@@ -4755,7 +4779,7 @@ func _discover_fragment(faction_id: int, army: Dictionary) -> void:
     factions[faction_id].fragments[tile] = true
     _share_experience(army.heroes, FRAGMENT_XP)
     var discoverer := Artifacts.first_hero(army.heroes)
-    _record_hero_event(discoverer, "Map fragment discovered", tile)
+    _record_hero_event(discoverer, "Obelisk visited", tile)
 
 ## A gold pile goes to the treasury of whoever walks onto it (#745).
 func _collect_gold(faction_id: int, tile: Vector2i) -> void:
@@ -4797,6 +4821,21 @@ func _use_improvement(faction_id: int, army: Dictionary) -> void:
     _update_scouting(faction_id)
     _note_gain(faction_id, site.name, site.improvement.description,
         str(site.improvement.get("picture", site.improvement.attribute)), improved)
+
+## A City Hall teaches each hero of its kingdom who comes to the gate, once in a lifetime for each city (#933). It is
+## remembered with the places that improve a hero; no such place stands on a gate. Whoever is hired there has not arrived.
+func _visit_city_hall(faction_id: int, tile: Vector2i, heroes: Array, residents := []) -> void:
+    var city := settlement_at(tile)
+    if city.is_empty() or city.owner != faction_id or not city.buildings.has("City Hall"):
+        return
+    var taught := heroes.filter(func(hero: Dictionary) -> bool:
+        return hero.id not in residents and not hero.get("visited_improvements", {}).has(tile))
+    if taught.is_empty():
+        return
+    for hero: Dictionary in taught:
+        hero.get_or_add("visited_improvements", {})[tile] = true
+        Heroes.add_experience(hero, Construction.CITY_HALL_XP, match_seed)
+    _note_gain(faction_id, settlement_name(city), "City Hall: +%d XP" % Construction.CITY_HALL_XP, "city_hall", taught)
 
 func _improve_hero(hero: Dictionary, tile: Vector2i) -> void:
     var improvement: Dictionary = locations[tile].improvement

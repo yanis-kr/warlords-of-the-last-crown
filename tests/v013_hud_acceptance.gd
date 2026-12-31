@@ -120,7 +120,7 @@ static func run(check: Callable, tree: SceneTree) -> void:
 	await _ribbon_variants(check, tree, instance)
 	await _carousel_collapse(check, tree, instance)
 	await _dial_clear_of_hero(check, tree, instance, instance.state.map_size / 2)
-	_double_tap_after_slow_frame(check, instance)
+	await _double_tap_after_slow_frame(check, tree, instance)
 	tree.root.size = Vector2i(844, 390)  # a map too short to lift the pad: it steps aside instead
 	for step in 4:
 		await tree.process_frame
@@ -348,7 +348,7 @@ static func _dial_clear_of_hero(check: Callable, tree: SceneTree, instance, hero
 
 ## The double-tap window opens when the first tap's response is drawn, so a slow redraw does not use it up.
 ## Headless Godot never draws, so the test sends the engine's "frame drawn" signal itself.
-static func _double_tap_after_slow_frame(check: Callable, instance) -> void:
+static func _double_tap_after_slow_frame(check: Callable, tree: SceneTree, instance) -> void:
 	instance._last_tap_key = ""
 	instance._register_tap("slow")
 	OS.delay_msec(instance.DOUBLE_TAP_MSEC + 100)
@@ -357,6 +357,8 @@ static func _double_tap_after_slow_frame(check: Callable, instance) -> void:
 	instance._register_tap("slow")
 	RenderingServer.frame_post_draw.emit()
 	OS.delay_msec(instance.DOUBLE_TAP_MSEC + 100)
+	for frame in instance.TerrainBoard.DOUBLE_TAP_FRAMES + 1:  # a real pause lasts several frames
+		await tree.process_frame
 	check.call(quick and not instance._register_tap("slow"),
 		"a second tap right after a slow redraw is a double tap; one after a real pause is not")
 	instance._last_tap_key = ""

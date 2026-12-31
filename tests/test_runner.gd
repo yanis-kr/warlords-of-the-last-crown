@@ -89,6 +89,12 @@ func _run_tests() -> void:
     await preload("res://tests/campaign_score_acceptance.gd").run(check, self)
     await preload("res://tests/hero_rank_acceptance.gd").run(check, self)
     await preload("res://tests/hero_growth_acceptance.gd").run(check, self)
+    await preload("res://tests/city_hall_acceptance.gd").run(check, self)
+    await preload("res://tests/obelisk_acceptance.gd").run(check, self)
+    await preload("res://tests/city_names_acceptance.gd").run(check, self)
+    await preload("res://tests/full_garrison_acceptance.gd").run(check, self)
+    await preload("res://tests/story_acceptance.gd").run(check, self)
+    preload("res://tests/city_walls_acceptance.gd").run(check, self)
     await preload("res://tests/hard_rival_acceptance.gd").run(check, self)
     preload("res://tests/rule_text_acceptance.gd").run(check, self)
     await preload("res://tests/sounds_acceptance.gd").run(check, self)
@@ -934,7 +940,7 @@ func _test_map_fragments() -> void:
         "restoring a campaign preserves discovery credit and the XP already awarded to each hero")
     var discoveries: Array = starting_hero.history
     check(discoveries.size() == 4 and discoveries[0] == {
-        "event": "Map fragment discovered", "day": 1, "tile": sites.front(),
+        "event": "Obelisk visited", "day": 1, "tile": sites.front(),
     } and not companion.has("history") and not third_hero.has("history"),
         "the discovery event credits the lowest-ID hero without changing shared XP")
     check(resumed.selected_army(1).heroes.back().history == discoveries,
@@ -987,16 +993,16 @@ func _test_fragment_scene() -> void:
     human.tile = tile + Vector2i.DOWN
     Tap.press(instance, human.tile)
     instance._step_direction(Vector2i.UP)
-    check(instance.move_hint.text == "Map fragments: 1 / 4", "arrival tells the player the faction's fragment count")
+    check(instance.move_hint.text == "Obelisks: 1 / 4", "arrival tells the player the faction's fragment count")
     instance._open_kingdom()
-    check(instance.kingdom_overview.heading.text.contains("Map fragments: 1 / 4"),
+    check(instance.kingdom_overview.heading.text.contains("Obelisks: 1 / 4"),
         "Kingdom Overview shows the active faction's progress")
     instance._close_kingdom()
     instance._end_turn()
     _confirm_end_turn_warning(instance)
     instance._accept_handoff()
     instance._open_kingdom()
-    check(instance.kingdom_overview.heading.text.contains("Map fragments: 0 / 4"),
+    check(instance.kingdom_overview.heading.text.contains("Obelisks: 0 / 4"),
         "the hot-seat handoff does not expose the previous faction's progress")
     instance.queue_free()
     await process_frame
@@ -1475,15 +1481,15 @@ func _test_improvement_sites() -> void:
     army.tile = visits.leadership
     check(not game.visit_improvement(2, warlord.id) and not game.visit_improvement(1, 2),
         "the visiting hero must belong to the current army")
-    check(game.visit_improvement(1, warlord.id) and warlord.leadership == 65
+    check(game.visit_improvement(1, warlord.id) and warlord.leadership == 70
         and not game.visit_improvement(1, warlord.id), "the Academy increases one hero's leadership once")
-    check(game.visit_improvement(1, companion.id) and game.leadership(army) == 130,
+    check(game.visit_improvement(1, companion.id) and game.leadership(army) == 140,
         "a second hero can independently improve at the same location")
     var split_tile: Vector2i = army.tile + Vector2i.DOWN
     check(game.split_army(1, companion.id, {}, split_tile), "an improved hero can leave their original army")
     game.select_army(1, game.army_id_at(1, split_tile))
     check(game.merge_with_army(1, 1) and not game.visit_improvement(1, companion.id)
-        and companion.leadership == 65, "splitting and merging preserves identity and visit history")
+        and companion.leadership == 70, "splitting and merging preserves identity and visit history")
     army.tile = visits.scouting
     game._update_scouting(1)
     var distant_tile: Vector2i = army.tile + Vector2i(4, 0)
@@ -2262,8 +2268,8 @@ func _test_small_camp_recruitment() -> void:
     check(game.recruitment_stock(1, camp).is_empty() and not game.recruit_troops(1, camp, "archers", 1, true),
         "camp guardians prevent purchases from all advertised troop reserves")
     army.tile = camp + Vector2i.LEFT
-    army.heroes[0].leadership = 100
-    army.troops = {"cavalry": 30}
+    army.heroes[0].leadership = 200
+    army.troops = {"cavalry": 60}  # twice the guards of 1.0.0 (#930)
     game._update_scouting(1)
     check(game.neutral_offer(1, camp).is_empty()
         and game.attack_neutral(1, camp).get("outcome", -1) == Battle.Outcome.ATTACKER_WINS
@@ -4641,9 +4647,8 @@ func _test_campaign_introduction() -> void:
     var instance = _new_main_scene(true)
     root.add_child(instance)
     await process_frame
+    instance.start_menu.preference_path = "user://introduction-%d.cfg" % Time.get_ticks_usec()  # not the device's own choice
     var intro = instance.campaign_introduction
-    var fresh := "user://test-story-%d.cfg" % Time.get_ticks_usec()
-    instance.start_menu.preference_path = fresh
     var presentation := FileAccess.get_file_as_string("res://docs/PRESENTATION.md")
     check(not intro.visible and instance.start_menu.visible, "launch opens the main menu without the introduction")
     instance._open_advanced_setup()
@@ -4696,7 +4701,6 @@ func _test_campaign_introduction() -> void:
     intro.begin_button.pressed.emit()
     check(intro._before == -1, "with Reduce Motion on they change without fade or zoom")
     ReducedMotion.override = motion
-    check(not intro.seen(fresh), "the story counts as seen only when it is over")
     var opening: Dictionary = instance.state.snapshot()
     instance._end_turn()
     _confirm_end_turn_warning(instance)
@@ -4704,24 +4708,50 @@ func _test_campaign_introduction() -> void:
         "End Turn is ignored while the introduction is open")
     for index in intro.SCENES.size() - 1:
         intro.begin_button.pressed.emit()
-    check(not intro.visible and intro.seen(fresh) and instance.board.is_visible_in_tree() and instance.state.snapshot() == opening
+    check(not intro.visible and instance.board.is_visible_in_tree() and instance.state.snapshot() == opening
         and instance.player_label.text == "Player 1 · Blue Kingdom", "Begin Campaign opens the unchanged first turn")
 
     instance._open_advanced_setup()
     instance.reward_choices.find_child("NewSmallCampaign", false, false).pressed.emit()
-    check(not intro.visible and instance.board.is_visible_in_tree() and instance.state.scenario_id == GameState.SMALL,
-        "later campaigns on this device go straight to the first turn")
-    DirAccess.remove_absolute(fresh)
-    instance._open_advanced_setup()
-    instance.reward_choices.find_child("NewSmallCampaign", false, false).pressed.emit()
-    var small_opening: Dictionary = instance.state.snapshot()
-    check(intro.visible, "a device that has not seen the story shows it")
-    intro.begin_button.pressed.emit()
+    check(intro.visible and intro.page == 0 and not instance.board.is_visible_in_tree()
+        and instance.state.scenario_id == GameState.SMALL, "the next campaign opens with the story too, from its first painting")
     intro.skip_button.pressed.emit()
-    check(not intro.visible and instance.board.is_visible_in_tree() and instance.state.snapshot() == small_opening,
-        "Skip Introduction opens the same unchanged first turn")
+    intro.ok_button.pressed.emit()
+    for turned: int in intro.SCENES.size():
+        instance._open_advanced_setup()
+        instance.reward_choices.find_child("NewSmallCampaign", false, false).pressed.emit()
+        var small_opening: Dictionary = instance.state.snapshot()
+        for index in turned:
+            intro.begin_button.pressed.emit()
+        check(intro.visible and intro.page == turned, "the story waits on painting %d" % (turned + 1))
+        intro.skip_button.pressed.emit()
+        intro.ok_button.pressed.emit()
+        check(not intro.visible and instance.board.is_visible_in_tree() and instance.state.snapshot() == small_opening,
+            "Skip Introduction on painting %d opens the same unchanged first turn" % (turned + 1))
 
-    DirAccess.remove_absolute(fresh)
+    # Two people on one device, twice in a row: the story once per campaign, then the pass screen. Skipped with the keyboard.
+    for campaign: int in 2:
+        var shared := preload("res://scripts/ui/campaign_choices.gd").new()
+        shared.share(2)
+        instance._start_chosen_campaign(shared)
+        await process_frame
+        check(intro.visible and not instance.handoff.visible and intro.begin_button.has_focus(),
+            "Hot Seat campaign %d opens with the story before anybody is asked to take the device" % (campaign + 1))
+        for key: Key in [KEY_UP if intro._controls.vertical else KEY_LEFT, KEY_ENTER, KEY_ENTER]:
+            for down: bool in [true, false]:
+                var press := InputEventKey.new()
+                press.keycode = key
+                press.physical_keycode = key
+                press.pressed = down
+                root.push_input(press)
+            await process_frame
+        check(not intro.visible and instance.handoff.visible, "an arrow key, Enter and Enter for OK skip it and lead to the first player's pass screen")
+        instance.ready_button.pressed.emit()
+        instance._end_turn()
+        _confirm_end_turn_warning(instance)
+        check(instance.state.player == 2 and instance.handoff.visible and not intro.visible, "the second player does not get the story again")
+        instance.ready_button.pressed.emit()
+
     instance._open_advanced_setup()
     var computer: OptionButton = instance.reward_choices.find_child("CampaignComputer", true, false)
     computer.select(computer.get_item_index(1))
@@ -4729,6 +4759,7 @@ func _test_campaign_introduction() -> void:
     check(intro.visible and not instance.handoff.visible and instance.state.is_computer_turn(),
         "a computer-first campaign waits for the introduction before the computer plays")
     intro.skip_button.pressed.emit()
+    intro.ok_button.pressed.emit()
     await _await_enemy_turn(instance)
     check(not instance.handoff.visible and instance.state.player == 2 and instance.state.day == 1,
         "after the introduction the computer's first turn plays in the open and returns control to the human")
@@ -4745,8 +4776,6 @@ func _test_campaign_introduction() -> void:
     instance.campaign_path = save_path
     root.add_child(instance)
     await process_frame
-    DirAccess.remove_absolute(fresh)
-    instance.start_menu.preference_path = fresh
     _restore_manual(instance)
     check(not instance.campaign_introduction.visible and not instance.handoff.visible,
         "resuming a saved campaign skips the introduction")
@@ -4758,6 +4787,7 @@ func _test_campaign_introduction() -> void:
         and not instance.board.is_visible_in_tree() and instance.state.scenario_id == GameState.STANDARD,
         "a configured Standard campaign shows the introduction before its first turn")
     instance.campaign_introduction.skip_button.pressed.emit()
+    instance.campaign_introduction.ok_button.pressed.emit()
     check(instance.board.is_visible_in_tree() and instance.state.player == 1,
         "the Standard campaign begins on its first human turn")
     instance.free()
@@ -4766,14 +4796,11 @@ func _test_campaign_introduction() -> void:
     instance = _new_main_scene(true)
     root.add_child(instance)
     await process_frame
-    DirAccess.remove_absolute(fresh)
-    instance.start_menu.preference_path = fresh
     instance._open_advanced_setup()
     instance.reward_choices.find_child("StartTutorial", true, false).pressed.emit()
     check(not instance.campaign_introduction.visible and instance.board.is_visible_in_tree(),
         "the guided tutorial does not show the campaign introduction")
     instance.free()
-    DirAccess.remove_absolute(fresh)
 
 func _test_small_start_scene() -> void:
     var instance = _new_main_scene()
@@ -5398,7 +5425,7 @@ func _test_capital_capture() -> void:
     var hold := game.attack_settlement(1, tile)
     var defended_round: Dictionary = hold.rounds[0]
     check(not hold.captured and hold.outcome == Battle.Outcome.DEFENDER_WINS and capital.owner == 2
-        and is_equal_approx(defended_round.defender_loss.hp, defended_round.attacker_raw / 1.65),
+        and is_equal_approx(defended_round.defender_loss.hp, defended_round.attacker_raw / (1.0 + (8 * 1.3 + 5) / 20.0)),  # Spearmen behind the walls (#926)
         "City Walls defend the capital and a defeated assault leaves ownership intact")
 
     game = _field_battle_fixture(42, tile)
@@ -6504,7 +6531,7 @@ func _test_hero_marker_privacy() -> void:
         var top: int = art.get_used_rect().position.y
         var head: Rect2i = art.get_region(Rect2i(0, top, art.get_width(), int(art.get_height() * 0.16))).get_used_rect()
         check(board.MOUNTED_POLE * art.get_width() < head.position.x, "the banner's lance stands clear of the head of %s" % rider)
-    # TAD v0.14: rivals ride the shared mounted art too, but one generic rider whatever their class, so the marker never
+    # TAD 3: rivals ride the shared mounted art too, but one generic rider whatever their class, so the marker never
     # discloses the enemy's hero composition.
     var enemy_army: Dictionary = game.selected_army(2)
     var generic: Texture2D = board._hero_marker_art(enemy, enemy_army)
@@ -6848,7 +6875,7 @@ func _test_touch_target_audit() -> void:
     instance.queue_free()
 
 func _test_portrait_hud_geometry() -> void:
-    # TAD v0.10 section 3: representative small, standard and large iPhone portrait sizes.
+    # TAD 30: representative small, standard and large iPhone portrait sizes.
     var instance = _new_main_scene()
     _mount_campaign_fixture(instance)
     instance.state.computer_faction = 2  # the reference configuration: a single-line top bar
@@ -7942,7 +7969,7 @@ func _test_tutorial_forge_scene() -> void:
     instance.free()
 
 func _test_first_tap_acts_immediately() -> void:
-    # TAD v0.11 #464/#465: with nothing selected, the very first map tap previews a route, and a second
+    # TAD 31.2, #464, #465: with nothing selected, the very first map tap previews a route, and a second
     # tap on the same tile moves the hero. No dial and no preliminary selection tap.
     var instance = _new_main_scene()
     _mount_campaign_fixture(instance)
@@ -7969,7 +7996,7 @@ func _test_first_tap_acts_immediately() -> void:
     await process_frame
 
 func _test_tap_and_dial_move_identically() -> void:
-    # TAD v0.11 #465: the dial is optional; tapping an adjacent tile twice yields the same engine state as one dial step.
+    # TAD 31.2, #465: the dial is optional; tapping an adjacent tile twice yields the same engine state as one dial step.
     var tapped = _new_main_scene()
     _mount_campaign_fixture(tapped)
     var dialed = _new_main_scene()
@@ -7999,7 +8026,7 @@ func _test_tap_and_dial_move_identically() -> void:
     await process_frame
 
 func _test_settlement_roads_connected() -> void:
-    # TAD v0.11 #468, v0.13 #547: every settlement's gate approach is a road, all roads form one network without loose
+    # TAD 4.2, #468, #547: every settlement's gate approach is a road, all roads form one network without loose
     # ends, and a map with the same settlements on both sides has the same roads on both sides.
     var Road: int = GameState.Movement.Terrain.ROAD
     var Footprints := GameState.Footprints

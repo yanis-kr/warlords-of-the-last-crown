@@ -6,12 +6,13 @@ const Movement = GameState.Movement
 const Heroes = GameState.Heroes
 const Production = GameState.Production
 const Economy = GameState.Economy
+const Opponent = preload("res://scripts/core/computer_opponent.gd")
 const TRIALS := 512
 const OPENING_SIEGES := 64
 
 static func run(check: Callable) -> void:
     var sites := GameState.SmallScenario.recruitment_site_types()
-    check.call(sites[0].guardians == {"spearmen": 24, "archers": 12, "cavalry": 6}
+    check.call(sites[0].guardians == {"spearmen": 36, "archers": 18, "cavalry": 9}
         and sites[0].guardians == sites[1].guardians and sites[2].guardians == {"giant_eagles": 16}
         and sites[2].guardians == sites[3].guardians and sites[4].guardians == {"dragons": 3},
         "paired camps and nests have equal guards and a brood holds the lair")
@@ -20,10 +21,52 @@ static func run(check: Callable) -> void:
         var hero := Heroes.create(1, role, "Leader")
         check.call(game.leadership({"heroes": [hero]}) < Movement.leadership_used({"dragons": 1}),
             "a starting %s cannot lead a Dragon alone" % role)
+    _camps(check)
     _opening_balance(check)
     _recovery(check)
     _army_comparisons(check)
     _field_upgrades(check)
+
+## Stronger camps (#930): the same guards on every map, saves keep theirs, and a rival attacks only when it is likely to win.
+static func _camps(check: Callable) -> void:
+    var guards := {"spearmen": 36, "archers": 18, "cavalry": 9}
+    var reserves := {"spearmen": 16, "archers": 8, "cavalry": 4}
+    for scenario: String in [GameState.EXTRA_SMALL, GameState.SMALL, GameState.SEEDED_SMALL, GameState.STANDARD, GameState.LARGE, GameState.CLASSIC]:
+        var game := GameState.new(1, 5, scenario)
+        var camps: Array = game.locations.values().filter(func(site: Dictionary) -> bool:
+            return site.get("name") in ["Mercenary Camp", "Forest Encampment"])
+        check.call((camps.is_empty() == (scenario == GameState.EXTRA_SMALL)) and camps.all(func(site: Dictionary) -> bool:
+            return site.guardians == guards and reserves.keys().all(func(troop: String) -> bool: return site.production[troop].reserve == reserves[troop])), "%s: %d camps, each with the new guards and the old troops for hire" % [scenario, camps.size()])
+    var game := GameState.new(1, 5, GameState.SMALL)
+    var tile: Vector2i = game.locations.keys().filter(func(at: Vector2i) -> bool: return game.locations[at].get("name") == "Mercenary Camp").front()
+    game.locations[tile].guardians = {"spearmen": 24, "archers": 12, "cavalry": 6}
+    var loaded := GameState.new()
+    check.call(loaded.restore_snapshot(game.snapshot()) and loaded.locations[tile].guardians == {"spearmen": 24, "archers": 12, "cavalry": 6},
+        "an older save keeps its camp guards")
+    # The army that used to take a camp every time leaves it alone now, on every difficulty; a larger one still takes it.
+    var from := GameState.NO_TILE
+    for way: Vector2i in Movement.DIRECTIONS:
+        if Movement.is_ground_passable(game.terrain, tile + way) and Movement.army_step_cost(game.terrain, tile + way, tile, {"troops": {}, "heroes": []}, game._wall_access) > 0:
+            from = tile + way
+            break
+    for difficulty: int in [GameState.AiDifficulty.EASY, GameState.AiDifficulty.NORMAL, GameState.AiDifficulty.HARD]:
+        for troops: Dictionary in [{"spearmen": 40, "archers": 20}, {"spearmen": 80, "archers": 40}]:
+            var trial := GameState.new()
+            trial.restore_snapshot(game.snapshot())
+            trial.locations[tile].guardians = guards.duplicate()
+            trial.ai_difficulties = {1: difficulty}
+            var army := trial.selected_army(1)
+            army.troops = troops.duplicate()
+            army.troop_origins = GameState.TroopRoster.from_counts(troops, "Human")
+            army.tile = from
+            army.movement_spent = Vector2i(0, 1)
+            for at: Vector2i in trial.locations.keys():
+                if at != tile:
+                    trial.locations.erase(at)
+            trial._update_scouting(1)
+            var seen := trial.attack_estimate(1, tile)
+            var fought := Opponent._engage_neighbor(trial, from)
+            check.call(fought == (troops.spearmen == 80), "difficulty %d: %s before a camp (%s) %s" % [difficulty, troops, seen, "fights" if fought else "leaves it"])
 
 static func _opening_balance(check: Callable) -> void:
     var game := GameState.new()

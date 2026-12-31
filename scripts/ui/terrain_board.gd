@@ -39,9 +39,16 @@ const FOCUS_CELL := 80.0
 const CLOSE_CELL := 160.0
 const SMALLEST_MAP := 24  # Extra Small
 const FAR_MARKER := 11.0
+## City names (#928): the letters grow with the zoom between these sizes. Below this square size (about 24 CSS pixels on a phone, 30 on larger screens) they are hidden.
+const CITY_NAME_CELL := 40.0
+const CITY_NAME_SHARE := 0.24
+const CITY_NAME_SMALLEST := 18
+const CITY_NAME_LARGEST := 26
 const SELECTION := Color("ffd84a")
 const SELECTION_INK := Color("2b1a05")
 const DOUBLE_TAP_MSEC := 450
+## On a slow screen one frame can last longer than that: a tap handled this few frames after the first is its second.
+const DOUBLE_TAP_FRAMES := 2
 const DRAG_THRESHOLD := 8.0
 const WHEEL_ZOOM := 1.2
 const NO_FOCUS := Vector2i(-1, -1)
@@ -57,6 +64,7 @@ var known_tower_sites: Dictionary = {}
 var selected := false
 var tutorial_target := NO_FOCUS
 var focus_tile := NO_FOCUS
+var used_ticks := 0  # places drawn as used in the last frame
 var reachable: Dictionary
 var preview: Dictionary
 # Authoritative combat preview (GameState.preview_combat_route): route up to the battle tile, drawn with crossed swords.
@@ -82,9 +90,11 @@ var _flight: Tween  # the view on its way to a place the player asked for
 var _ring := 0.0  # 1 to 0: how far the ring around that place still has to close
 var _whole := false  # the whole map is shown, whatever the size of the screen becomes
 var _mouse_down := false
+const BlockingWindow = preload("res://scripts/ui/blocking_window.gd")
 const PowerSheet = preload("res://scripts/ui/army_power_sheet.gd")
 const ReducedMotion = preload("res://scripts/ui/reduced_motion.gd")
 const BURIAL_GOLD := Color("efd675")
+var hold_opens := Callable()  # asked with the held square; true when it opened a screen instead of the note
 var _hold := Timer.new()
 var _preview := Label.new()
 var _touches: Dictionary[int, Vector2] = {}
@@ -95,6 +105,7 @@ var _tapped := NO_FOCUS
 var _tapped_origin := Vector2.ZERO
 var _tapped_cell := 0.0
 var _tapped_msec := 0
+var _tapped_frame := 0
 var _tap_drawn := true
 
 func _init() -> void:
@@ -302,13 +313,16 @@ func _end_hold() -> void:
     _preview.hide()
 
 func _inspect_square() -> void:
-    if state == null or _touches.size() != 1 or _dragging or _cell_size() <= 0:
+    if state == null or not (_touches.size() == 1 or _touches.is_empty() and _mouse_down) or _dragging or _cell_size() <= 0 \
+            or BlockingWindow.front() != null:  # a window that came up under the finger, such as the rivals' turn
         return
     var tile := Vector2i(((_press_position - _origin(_cell_size())) / _cell_size()).floor())
     if not state.terrain.has(tile):
         return
     _dragging = true # Consume release even if the preview is dismissed by a pinch.
     _tapped = NO_FOCUS
+    if hold_opens.is_valid() and hold_opens.call(tile):
+        return
     _preview.text = _square_text(tile)
     _preview.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     _preview.size = Vector2(minf(310, size.x), 0)
@@ -364,6 +378,10 @@ func _square_text(tile: Vector2i) -> String:
             lines.append("%s - %s" % [site.name, site.improvement.description])
             if _improvement_spent(tile):
                 lines.append("Already used by selected heroes")
+        elif marker.kind == Landmark.FRAGMENT:
+            lines.append("Obelisk")
+            if state.has_fragment(viewer, tile):
+                lines.append("Already visited by your kingdom")
         elif sight == Visibility.VISIBLE:
             lines.append(site.get("name", "Site"))
         else:
@@ -430,21 +448,28 @@ func _mouse_input(event: InputEventMouse) -> void:
             if event.pressed:
                 _mouse_down = true
                 _start_pointer(event.position)
+                _hold.start()
             elif _mouse_down:
                 _mouse_down = false
+                _end_hold()
                 _finish_pointer(event.position)
             accept_event()
         elif event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
             var factor := WHEEL_ZOOM if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / WHEEL_ZOOM
             _dragging = _dragging or _mouse_down
+            _end_hold()
             _adjust_camera(event.position, event.position, factor)
             accept_event()
     elif event is InputEventMouseMotion and _mouse_down:
         if event.button_mask & MOUSE_BUTTON_MASK_LEFT:
-            _drag_pointer(event.position - event.relative, event.position)
+            if not _preview.visible or event.position.distance_to(_press_position) >= DRAG_THRESHOLD:
+                _drag_pointer(event.position - event.relative, event.position)
+                if _dragging:
+                    _end_hold()
             accept_event()
         else:
             _mouse_down = false
+            _end_hold()
 
 func _start_pointer(position: Vector2) -> void:
     _press_position = position
@@ -470,6 +495,7 @@ func _finish_pointer(position: Vector2) -> void:
     _tapped_origin = origin
     _tapped_cell = cell_size
     _tapped_msec = Time.get_ticks_msec()
+    _tapped_frame = Engine.get_process_frames()
     _tap_drawn = false
     if not state.terrain.has(tile):
         return
@@ -478,10 +504,14 @@ func _finish_pointer(position: Vector2) -> void:
     else:
         tile_pressed.emit(tile)
 
+## Whether a tap now is still in time to be the second one of a tap answered at `msec` and handled in `frame`.
+static func in_double_tap(msec: int, frame: int) -> bool:
+    return Time.get_ticks_msec() - msec <= DOUBLE_TAP_MSEC or Engine.get_process_frames() - frame <= DOUBLE_TAP_FRAMES
+
 ## The square meant by the second tap of a double tap when the first one moved the view: the finger is still where that
 ## square, or another one of the same city, was. NO_FOCUS for every other tap, which counts in the view as it is now.
 func _second_tap_tile(position: Vector2) -> Vector2i:
-    if _tapped == NO_FOCUS or Time.get_ticks_msec() - _tapped_msec > DOUBLE_TAP_MSEC \
+    if _tapped == NO_FOCUS or not in_double_tap(_tapped_msec, _tapped_frame) \
             or is_equal_approx(_tapped_cell, _cell_size()) and _tapped_origin.is_equal_approx(_origin(_tapped_cell)):
         return NO_FOCUS
     var tile := Vector2i(((position - _tapped_origin) / _tapped_cell).floor())
@@ -503,6 +533,9 @@ func _draw() -> void:
     var map_rect := Rect2(origin, Vector2(state.map_size) * cell_size)
     draw_rect(map_rect, MAP_EDGE, false, 2.0)
     _draw_movement_boundary(origin, cell_size)
+    var cells_by_gate := _known_castle_cells()
+    # On the ground, below every site, hero, route and forecast.
+    _draw_city_names(origin, cell_size, cells_by_gate)
     _draw_locations(origin, cell_size)
     _draw_watchtowers(origin, cell_size)
     for tile: Vector2i in state.artifact_bags:
@@ -525,7 +558,6 @@ func _draw() -> void:
         var visible_now: bool = state.tile_visibility(state.player, forge) == Visibility.VISIBLE
         var color := Color("ffb85f") if visible_now else Color("9c744b")
         draw_circle(center, cell_size * 0.43, color, false, 2.0, true)
-    var cells_by_gate := _known_castle_cells()
     for settlement: Dictionary in state.settlements():
         _draw_settlement(settlement, origin, cell_size, cells_by_gate.get(settlement.tile, []))
     if not combat_preview.is_empty():
@@ -666,6 +698,7 @@ func _known_road_connections(tile: Vector2i) -> Array[Vector2i]:
     return connections
 
 func _draw_locations(origin: Vector2, cell_size: float) -> void:
+    used_ticks = 0
     var landmarks: Dictionary = state.scouted_landmarks(state.player)
     for tile: Vector2i in landmarks:
         var visibility: int = state.tile_visibility(state.player, tile)
@@ -677,8 +710,10 @@ func _draw_locations(origin: Vector2, cell_size: float) -> void:
         var guarded: bool = marker.guarded
         match marker.kind:
             Landmark.FRAGMENT:
-                _draw_site("fragment_obelisk", center, cell_size * 0.80,
-                    dimmed or state.has_fragment(state.player, tile))
+                var visited: bool = state.has_fragment(state.player, tile)
+                _draw_site("fragment_obelisk", center, cell_size * 0.80, dimmed or visited)
+                if visited:
+                    _draw_used_tick(center, cell_size)
             Landmark.CHEST:
                 _draw_site("treasure_chest", center, cell_size * 0.80, dimmed)
             Landmark.GOLD:
@@ -731,8 +766,8 @@ func _draw_site_guard(marker: Dictionary, center: Vector2, cell_size: float, dim
         Color("828a92") if dimmed else Color.WHITE)
 
 ## One recognisable building per kind of improvement (#470): fountain (troop defense), lodge (scouting),
-## library (experience), academy (leadership), shrine (a little experience). Full colour while available; once every hero of the selected
-## army has used it, or while only remembered, it is greyed and a tick marks it spent.
+## library (experience), academy (leadership), shrine (experience too). Full colour while available, grey once every hero of the
+## selected army has used it or while only remembered. The tick marks it spent, also under fog (#929).
 func _draw_improvement_site(improves: String, center: Vector2, cell_size: float, remembered: bool, spent: bool) -> void:
     var art := ArtAssets.site(IMPROVEMENT_SITE_KEYS.get(improves, "shrine"))
     var extent := Vector2.ONE * cell_size * 0.96
@@ -740,13 +775,18 @@ func _draw_improvement_site(improves: String, center: Vector2, cell_size: float,
     if remembered or spent:
         tint = Color("7f858c")
     draw_texture_rect(art, Rect2(center - extent / 2.0, extent), false, tint)
-    if spent and not remembered:
-        var tick := center + Vector2(0.28, -0.28) * cell_size
-        draw_circle(tick, cell_size * 0.16, Color("25313b"), true, -1, true)
-        draw_circle(tick, cell_size * 0.13, Color("5fbf6e"), true, -1, true)
-        var r := cell_size * 0.07
-        draw_polyline(PackedVector2Array([tick + Vector2(-r, 0.0), tick + Vector2(-r * 0.2, r * 0.8), tick + Vector2(r, -r * 0.7)]),
-            Color.WHITE, maxf(1.5, cell_size * 0.035), true)
+    if spent:
+        _draw_used_tick(center, cell_size)
+
+## A place with nothing left to give: an obelisk the kingdom has read, or an improvement the selected heroes have used.
+func _draw_used_tick(center: Vector2, cell_size: float) -> void:
+    used_ticks += 1
+    var tick := center + Vector2(0.28, -0.28) * cell_size
+    draw_circle(tick, cell_size * 0.16, Color("25313b"), true, -1, true)
+    draw_circle(tick, cell_size * 0.13, Color("5fbf6e"), true, -1, true)
+    var r := cell_size * 0.07
+    draw_polyline(PackedVector2Array([tick + Vector2(-r, 0.0), tick + Vector2(-r * 0.2, r * 0.8), tick + Vector2(r, -r * 0.7)]),
+        Color.WHITE, maxf(1.5, cell_size * 0.035), true)
 
 func _improvement_spent(tile: Vector2i) -> bool:
     var army: Dictionary = state.selected_army(state.player)
@@ -796,7 +836,7 @@ func _draw_site(key: String, center: Vector2, size_px: float, dimmed: bool) -> v
         Color("828a92") if dimmed else Color.WHITE)
 
 func _draw_route(origin: Vector2, cell_size: float) -> void:
-    # TAD v0.10 section 4. Shapes differ by turn so the preview never relies on color alone:
+    # TAD 31.2. Shapes differ by turn so the preview never relies on color alone:
     # filled dots = reached this turn, hollow diamonds = later turns, labelled turn boundaries.
     # A route that ends in combat uses the same red as the direct-attack preview, so both read as one thing (V-5).
     var combat_route: bool = not preview.get("encounters", []).is_empty()
@@ -1008,7 +1048,7 @@ func _tile_center(tile: Vector2i, origin: Vector2, cell_size: float) -> Vector2:
 
 func _draw_settlement(settlement: Dictionary, origin: Vector2, cell_size: float, cells: Array) -> void:
     var visibility: int = state.tile_visibility(state.player, settlement.tile)
-    # Every settlement owns a 3x3 walled footprint (TAD v0.10 section 5); hamlets share the castle art so
+    # Every settlement owns a 3x3 walled footprint (TAD 14.7); hamlets share the castle art so
     # their impassable walls are never invisible.
     var is_castle := true
     var stage := _settlement_stage(settlement, visibility, cells)
@@ -1055,11 +1095,52 @@ func _draw_settlement(settlement: Dictionary, origin: Vector2, cell_size: float,
         for index in kinds.size():
             _draw_settlement_glyph(center + Vector2(-0.35 + 0.30 * index, -0.35) * cell_size, cell_size, kinds[index])
 
+## The name of every city whose gate has been explored, below its walls (#928). It is no tap target: the board handles taps.
+func _draw_city_names(origin: Vector2, cell_size: float, cells_by_gate: Dictionary) -> void:
+    var font := RavenTheme.body_font(true)
+    var font_size := _city_name_size(cell_size)
+    for label: Dictionary in city_names(origin, cell_size, cells_by_gate):
+        var at := Vector2(label.rect.position.x, label.rect.position.y + font.get_ascent(font_size))
+        draw_string_outline(font, at, label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, maxi(4, font_size / 3), Color("14100a", 0.75 if label.dimmed else 0.95))
+        draw_string(font, at, label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color("b3aa98") if label.dimmed else Color("fff3d6"))
+
+static func _city_name_size(cell_size: float) -> int:
+    return clampi(roundi(cell_size * CITY_NAME_SHARE), CITY_NAME_SMALLEST, CITY_NAME_LARGEST)
+
+## [{"text", "rect", "dimmed"}] for the names in view; none when zoomed out so far that they would run together.
+func city_names(origin: Vector2, cell_size: float, cells_by_gate: Dictionary) -> Array[Dictionary]:
+    var labels: Array[Dictionary] = []
+    if cell_size < CITY_NAME_CELL:
+        return labels
+    var font := RavenTheme.body_font(true)
+    var font_size := _city_name_size(cell_size)
+    var view := Rect2(Vector2.ZERO, size)
+    var map := Rect2(origin, Vector2(state.map_size) * cell_size)
+    for settlement: Dictionary in state.settlements():
+        var visibility: int = state.tile_visibility(state.player, settlement.tile)
+        if visibility == Visibility.UNEXPLORED:
+            continue
+        var low: Vector2i = settlement.tile
+        var high: Vector2i = settlement.tile
+        for tile: Vector2i in cells_by_gate.get(settlement.tile, []):
+            low = low.min(tile)
+            high = high.max(tile)
+        var walls := Rect2(origin + Vector2(low) * cell_size, Vector2(high - low + Vector2i.ONE) * cell_size)
+        if not view.intersects(walls.grow(cell_size * 2.0)):
+            continue
+        var text: String = state.settlement_name(settlement)
+        var extent := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
+        var at := Vector2(walls.get_center().x - extent.x / 2.0, walls.end.y - cell_size * 0.04)
+        at.x = clampf(at.x, map.position.x + 4.0, maxf(map.position.x + 4.0, map.end.x - extent.x - 4.0))
+        at.y = minf(at.y, map.end.y - extent.y)
+        labels.append({"text": text, "rect": Rect2(at, extent), "dimmed": visibility == Visibility.EXPLORED})
+    return labels
+
 ## Faction colours are pale so they read as text on dark panels; painted cloth needs the saturated hue of the same colour.
 static func banner_color(color: Color) -> Color:
     return Color.from_hsv(color.h, maxf(color.s, 0.86), clampf(color.v, 0.60, 0.95))
 
-## TAD v0.14: every kingdom shares the Human settlement art, so ownership is a live banner in the owner's colour flown
+## TAD 3: every kingdom shares the Human settlement art, so ownership is a live banner in the owner's colour flown
 ## above the keep. It follows the scouted owner, so a capture (or what fog still remembers) updates it.
 func _draw_ownership_banner(cells: Array, origin: Vector2, cell_size: float, color: Color) -> void:
     var low: Vector2i = cells[0]
@@ -1151,7 +1232,7 @@ func _castle_art_plan(gate: Vector2i, known_cells: Array) -> Array:
         if not all_known:
             # When any cell is unknown, paint no wall art at all: an empty source means plain paved ground
             # in each known cell, so hidden bounds and the gate position cannot be inferred and no
-            # repeated wall fragments appear (owner playtest, TAD v0.11 #466).
+            # repeated wall fragments appear (owner playtest, #466).
             source = Rect2()
         parts.append({"tile": tile, "source": source, "tint": tint, "facing": facing})
     return parts
@@ -1160,7 +1241,7 @@ func _castle_sprite_for_facing(facing: Vector2i) -> Texture2D:
     var direction: String = CASTLE_FACINGS.get(facing, "south")
     return ArtAssets.texture("castle_human_" + direction)
 
-## Marker taxonomy (TAD v0.12 3.5): green tick = completed construction, gold pennant = troops ready,
+## Marker taxonomy (TAD 31.7): green tick = completed construction, gold pennant = troops ready,
 ## red slashed shield = undefended. Colour is never the only signal; each has its own shape.
 static func _notice_kinds(notices: PackedStringArray) -> Array[String]:
     var kinds: Array[String] = []
@@ -1397,7 +1478,7 @@ func _army_badge_center(faction: Dictionary, army: Dictionary, origin: Vector2, 
         center += Vector2(-0.18, 0.18) * cell_size
     return center
 
-## Every visible hero rides the shared mounted art (TAD v0.14); the lance banner carries the owner's colour. A rival
+## Every visible hero rides the shared mounted art (TAD 3); the lance banner carries the owner's colour. A rival
 ## army always shows the generic rider, so its marker never discloses the enemy's hero classes.
 func _hero_marker_art(faction: Dictionary, army: Dictionary) -> Texture2D:
     if army.heroes.is_empty():

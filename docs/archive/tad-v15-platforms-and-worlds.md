@@ -1,5 +1,7 @@
 # TAD v0.15 — Platforms and Worlds
 
+> **History.** This file governs nothing. The rules of the game are in the [TAD](../TAD.md); [the archive](README.md) says where each section went.
+
 Owner goal of 2026-12-23, epic #641. This amendment takes precedence over v0.14 and earlier versions only where it says so. Everything else stays in force, including the v0.14 rules for rival Human kingdoms.
 
 ## 1. Scope and owners
@@ -46,7 +48,7 @@ A screen sizes things in points (`ui_unit`, `CityUi.unit`) and chooses between a
 | Large | 96x96 | 6 |
 | Classic (0.27.0) | 80x120 | 6 |
 
-**Choosing a map.** New Campaign offers all of them. Extra Small and [Classic](TAD.md#46-classic-map) are drawn by hand and stay the same. The others are generated, so every campaign gets a new one. Each kingdom is played by a person or by a computer of its own difficulty (`tad-v13-raven-crown.md`, New Campaign).
+**Choosing a map.** New Campaign offers all of them. Extra Small and [Classic](tad-v07-consolidated.md#46-classic-map) are drawn by hand and stay the same. The others are generated, so every campaign gets a new one. Each kingdom is played by a person or by a computer of its own difficulty (`tad-v13-raven-crown.md`, New Campaign).
 
 **View.** Every size follows the same rules: choosing a hero or city brings it into view, the view never leaves the map, and the player can zoom out until the whole map is visible. Settlements, gates, roads, rivers, bridges, neutral armies, artifacts and terrain look the same on every size.
 
@@ -72,7 +74,7 @@ A screen sizes things in points (`ui_unit`, `CityUi.unit`) and chooses between a
 
 **Army Power (#646)** is the geometric mean of opening attack and effective health, rounded once to the nearest integer. Effective health sums each combatant's HP times its battle durability factor. This estimates how much damage a force deals while absorbing incoming hits. Doubling an identical troop force doubles its unrounded power. Each hero fights personally. For each troop bonus only the strongest commander applies, including class, learned bonuses, rank and equipped artifacts. Experience counts through its actual combat benefits only. Walls, siege bonuses, terrain and luck are excluded. The colored battle forecast answers "can I win?" because opponents, casualty order, fortifications and rolls matter. There are no relative strength bars.
 
-- `GameState.army_power(player, army_id)` and `garrison_power(player, gate)` read the active player's army or stationed troops alone. Missing or unauthorized queries return `{}`. Results have integer `total`, floating-point `attack` and `durability`, `by_troop` keyed by type (count, attack, durability), and `heroes` (hero_id, attack, defense, hp, durability). Sum attack and durability separately. The contributions already include bonuses. `attack_detail` and `defense_detail` explain troop_bonus and optional commander using the [battle fields](battle-events.md).
+- `GameState.army_power(player, army_id)` and `garrison_power(player, gate)` read the active player's army or stationed troops alone. Missing or unauthorized queries return `{}`. Results have integer `total`, floating-point `attack` and `durability`, `by_troop` keyed by type (count, attack, durability), and `heroes` (hero_id, attack, defense, hp, durability). Sum attack and durability separately. The contributions already include bonuses. `attack_detail` and `defense_detail` explain troop_bonus and optional commander using the [battle fields](../battle-events.md).
 - `known_army_power(player, tile)` returns `{low, high, exact, remembered: false}` for a visible hero-free opponent with known troop types. Endpoints use only the disclosed count bands. Otherwise return `{}`, including remembered sites and forces with heroes whose equipment scouting never reveals.
 - All three queries return fresh data without advancing randomness. No score is saved.
 - This replaces the previous field strength scale. `army_strength` returns the same total at scale 1 for management and transfer receipts. `settlement_defense_strength` remains a separate situational rating of the defending force with walls and siege bonuses on its historical scale.
@@ -83,7 +85,7 @@ A screen sizes things in points (`ui_unit`, `CityUi.unit`) and chooses between a
 
 The battle screen shows each round as the engine recorded it. The attacker is on the left and the defender on the right:
 
-1. **Attack bonus** and **Defense bonus:** the bonus applied to the troops in that round. City Walls are named separately, because they add a fixed amount of defense for everyone behind them.
+1. **Attack bonus** and **Defense bonus:** the bonus applied to the troops in that round. City Walls are named separately, because they also add a fixed amount of defense for everyone behind them. A watchtower's fixed defense is named as the tower's. Since 1.0.0 the bonus of the troops behind City Walls includes the walls' 30% (TAD §14.4).
 2. **Luck:** the round's random factor as a signed percentage, from −20% to +20%. Positive is green, negative red, zero brown.
 3. **Damage dealt:** the health the other side lost.
 4. **Troops lost** and **Troops left**, with heroes named separately.
@@ -192,11 +194,11 @@ Owner requirements of 2026-12-23, from playing on a physical iPhone. Issues: #68
 
 City Management (v0.13 §7.1) is the only screen for an own city. Every way in opens it on the tab the player asked for. The old construction screen, and the old recruitment screen for own cities, are removed once a written comparison shows that nothing is lost. Neutral recruitment keeps its screen.
 
-**The city comes before the hero.** A double tap on any known square of an own city opens City Management, also when a hero stands in the gate. It gives no order, moves nobody and leaves no route preview.
+**Holding opens the city (owner decision, 2026-12-30, #932; in 1.0.0).** Holding any square of an own city for half a second, with a finger or the left mouse button, opens City Management on the City tab, whoever is selected. It gives no order, moves nobody and selects nothing, and lifting the finger does nothing more.
 
-**The gate is the one exception (owner decision, 2026-12-23).** With another hero selected that can walk there and has movement left for the first step today, a double tap on the gate sends that hero to it, as on any other square; with a hero in the gate, the exchange opens on arrival. A double tap anywhere else in the city opens City Management, whoever is selected.
+**A double tap sends the hero (same decision).** With another hero selected that can walk there and has movement left for the first step today, a double tap on any square of the city sends that hero to its gate; with a hero in the gate, the exchange opens on arrival. With nobody to send, a double tap opens City Management, also when a hero stands in the gate, and leaves no route preview. This replaces the decision of 2026-12-23, by which only a double tap on the gate sent the hero and one on any other square opened the city.
 
-Two taps within the double-tap time (450 ms) count together on any squares of the same city, also when the first one moves the view. The square of the second tap decides.
+Two taps within the double-tap time (450 ms) count together on any squares of the same city, also when the first one moves the view.
 
 **A single tap stays as it was.** With another hero selected that can walk there, it shows the way, also to a hero in the gate (§5, Exchange screen). Otherwise a tap on the gate selects the hero in it, and, with no hero selected, a tap on a wall or an empty gate selects the city. A second tap after the double-tap time confirms the move as before, also when a third one follows quickly, and arriving at another hero opens the exchange.
 
@@ -290,7 +292,7 @@ On a phone it is nearly as wide as the screen and as tall as its content or the 
 
 **Hills and starting (0.17.7, #859).** Hills are drawn with their own ochre ground, never as meadow, so a square that looks like grass costs one movement point; costs do not change. A new campaign starts without a question, also when it replaces the autosave (0.27.0, #920); loading a save asks a plain yes or no (#910) and still defaults to No.
 
-**Holding a map square (0.17.12, #875).** A finger held still on the map for half a second opens a note near it: the terrain and what a step onto the square costs, straight and diagonal, for the selected army (a watchtower approach says straight only, a wall Impassable); a city, watchtower or known site; what a shrine or similar place gives and whether the selected heroes have used it; and Army Power as far as scouting shows it. An unexplored square says only that, and one out of sight says Last seen. Lifting the finger closes the note and does nothing else. Moving the finger or adding a second one closes it too.
+**Holding a map square (0.17.12, #875).** A finger held still on the map for half a second opens a note near it: the terrain and what a step onto the square costs, straight and diagonal, for the selected army (a watchtower approach says straight only, a wall Impassable); a city, watchtower or known site; what a shrine or similar place gives and whether the selected heroes have used it; and Army Power as far as scouting shows it. An unexplored square says only that, and one out of sight says Last seen. Lifting the finger closes the note and does nothing else. Moving the finger or adding a second one closes it too. Since 1.0.0 (#932) holding the left mouse button does the same, and an own city opens City Management instead of the note (§9.1); rival and neutral cities keep the note.
 
 **From obelisk to burial site (0.18.0, #883).** Once the burial square is known, and until the relic is dug up, tapping an obelisk the player has read shows that square, as Burial Site does. Tapping the same obelisk again acts on it as usual, and so does the first tap when one of the player's armies stands there. The lesson does not use this.
 
@@ -298,7 +300,7 @@ On a phone it is nearly as wide as the screen and as tall as its content or the 
 
 **Recruiting in the Kingdom Overview (0.18.2, #887).** A city's card has Recruit All with the price and the gold left afterwards. It fills the visiting hero first and then the garrison, by the rules of 9.9. If gold is short, cheaper troops come first. If gold or room does not cover everything, the button says how many of the ready troops it buys. The order is checked again when it is given; if it has changed, nothing is bought. The filters All, Recruit, Build and Both show how many cities they match. After Recruit All, that city stays in the list until the filter or tab changes or the overview is opened again.
 
-**Story introduction (0.26.0, #898).** The first campaign started on a device opens with six paintings and their captions; later campaigns, loaded saves and the tutorial do not. The preference `story/seen` remembers it, so saves hold nothing about it. The Legend replays it with Watch the Story. The campaign does not change and End Turn stays blocked while it is open. It covers the game under a rule of its own, as the start menu does: only its two buttons can be used. Text, controls and motion are in [PRESENTATION.md](PRESENTATION.md#illustrated-introduction).
+**Story introduction (0.26.0, #898; every campaign since 1.0.0, #923).** Every new campaign opens with six paintings and their captions, which can be skipped on any of them; loaded saves and the tutorials do not. In Hot Seat it plays once, before the first player's turn. The pictures turn by themselves after 5 seconds or the time to read the caption, and the last waits (#927). Skip asks in a window (§9.4) whether the story shall open the next campaign too; Settings has the same choice, a preference of this device, on by default. Saves hold nothing about it. The Legend always replays it with Watch the Story. The campaign does not change and End Turn stays blocked while it is open. It covers the game under a rule of its own, as the start menu does: only its two buttons, or the window of Skip, can be used. Text, controls and motion are in [PRESENTATION.md](../PRESENTATION.md#illustrated-introduction).
 
 **Look (0.17.1, #837).** The menu and the screens around a campaign (New Campaign, Saved Games, Settings, Hall of Fame, How to Play, the Game Guide and the Legend) use the night-blue and gold pieces of `RealmUi`, as the management screens do. One filled gold button is the main action; a chosen option turns gold. Since 0.17.2 the main menu itself shows the approved Sword design (#787): the title in the sky of Last Light Valley, plain words without plates, and one sword under the main action. Its Hall of Fame button wears the shared look where it stands in Settings. `tests/menu_look_acceptance.gd` checks that no wood, parchment or brass plate is left on them, that nothing leaves the screen and that every button can be touched, at six sizes.
 
@@ -321,6 +323,7 @@ What a hero can do where it stands is offered by buttons beside the movement dia
 - They are right at once after a move, a selection, a purchase, digging, a battle and a new turn. A button that no longer applies is gone, and pressing it in the last moment does nothing.
 - **Burial Site shows the place (#897).** The map draws back, flies to the burial site and comes down on it, and a ring closes in on the square; with reduced motion it goes there at once. The site has its own mark, just as bright in undiscovered land, and a diamond on the whole map. The Crown Relics window has the same button (after the dig, on larger maps, for the Ancient Forge), and so has a tap on any visited obelisk. It uncovers no land: a hero has to go closer before a way is known.
 - **They do not depend on the dial.** The dial is closed at first; the buttons are there whether it is open or closed.
+- **Recruit in a full city (1.0.0, #936).** A city is full when troops are waiting and not one of them fits, neither in the garrison nor with an own army that stands in the city. Room counts for each kind of troop: at 35/36 with only Cavalry waiting the city is full, with a Spearman it is not. A visiting hero with room keeps the normal look; a lack of gold does not count; an occupied city is not called full. Recruit is then gray in all four places, from one engine query: this button and the one on the kingdom's city card say "Recruit · Full", the Recruit tab in the city and the count on the Cities list keep their number in gray, and a screen reader hears "Garrison full". The gray is solid and differs from a button that is off, for it still opens the Recruit tab, where the player sees why and can make room. The open tab stays gold. Neutral recruitment and the Recruit filter of the Kingdom Report do not change.
 - They stand above the dial in the lower right corner, within reach of the thumb: one column, two when there are more than three. They cover neither a direction of the dial nor the selected hero's square; the group steps aside as the dial does today. Where neither the corner nor a place beside or above the square is free, it stays in the corner and covers the square, for example in a window of 390x550 with the dial open and four or five buttons. On a map too low for that (#862), such as a phone held sideways, the place buttons, Map and the compass stand to the left of the dial instead; there they keep the lists, the strip and End Turn free, and cover the hero's square only where nothing else is possible. `low_screen_acceptance.gd` checks it at 844x390, 667x375 and 568x320.
 - **The menu loses only true duplicates.** A command leaves it when a place button does the same in every case. Digging is possible on other squares than the known burial place, so Excavate stays in the menu for those. Visit, Collect and Resurrect stay in the menu unless they get a place button too.
 - The question at the dig site and the offer to recruit after a battle, both from #682, are part of this.
@@ -335,9 +338,9 @@ What a hero can do where it stands is offered by buttons beside the movement dia
 | Tap an own city with an empty gate, hero elsewhere selected | Shows the way there |
 | Second tap on an own city after more than 450 ms, way shown | Moves the hero; at another hero the exchange opens (§5) |
 | Second tap on another hero outside a city, way shown | Moves the hero; the exchange opens (§5) |
-| **Double tap on the map on an own city, any square but the gate** | **City Management, City tab** |
-| **Double tap on the gate; no other hero selected, or none that can walk there** | **City Management, City tab**, also with a hero in the gate |
-| **Double tap on the gate; another hero selected that can walk there** | **Moves that hero**; at another hero the exchange opens (§5) |
+| **Hold an own city for half a second, any square, finger or left mouse button** | **City Management, City tab** |
+| **Double tap on an own city, any square; no other hero selected, or none that can set out today** | **City Management, City tab**, also with a hero in the gate |
+| **Double tap on an own city, any square; another hero selected that can set out today** | **Moves that hero to the gate**; at another hero the exchange opens (§5) |
 | Double tap on the map on the selected hero outside a city | Hero screen |
 | Portrait in the ribbon, one hero; double tap in the Heroes carousel | Hero screen |
 | Portrait in the ribbon, merged army | Next hero of the army; the name row, 44 points high on a phone held upright, or the Details button on a wider screen opens the hero screen (#862) |
@@ -357,9 +360,9 @@ What a hero can do where it stands is offered by buttons beside the movement dia
 
 | Rule | Now |
 | --- | --- |
-| v0.9 §2.1 rule 3, v0.10 §3: a double tap on a hero opens the hero screen | On the map, not when the hero stands in an own city: the city opens, except on the gate when another selected hero can walk there (§9.1). The carousels (v0.13 §4.1) are unchanged |
-| v0.9 §2.1 rule 2, v0.10 §4, TAD §7.1: a second tap on the same destination confirms the move, also a quick one | Unchanged on the gate. On the other squares of an own city only after the double-tap time |
-| §5, Exchange screen: a hero is sent to another hero with the same two taps as any move | Unchanged when tapping the gate. On the other squares of the city the second tap comes after the double-tap time |
+| v0.9 §2.1 rule 3, v0.10 §3: a double tap on a hero opens the hero screen | On the map, not when the hero stands in an own city: the city opens, unless another selected hero can be sent there (§9.1). The carousels (v0.13 §4.1) are unchanged |
+| v0.9 §2.1 rule 2, v0.10 §4, TAD §7.1: a second tap on the same destination confirms the move, also a quick one | Unchanged, also on every square of an own city |
+| §5, Exchange screen: a hero is sent to another hero with the same two taps as any move | Unchanged, on every square of the city |
 | v0.13 §7.1: the header has Back, name and tier, treasury and income | Also Previous, Next, the position and the world map. On a phone Back is an icon; its accessible name says where it leads |
 | v0.13 §7.1 as built: cities are changed only on the map | Also in the city |
 | §3: no permanent small map | Still true for the adventure map. The small map is in City Management |
@@ -372,7 +375,7 @@ What a hero can do where it stands is offered by buttons beside the movement dia
 
 Each issue is checked at 375x667, 390x844 and 430x932; at 390x664 and 390x553 for the height Safari's controls leave, also changing while a window is open; on a supported iPad in both directions; in desktop Chrome; and on all four map sizes. The tests cover at least:
 
-- double tap on the gate and on another square of a city, with a hero in the gate and without, with and without another hero selected; and the hero's portrait;
+- double tap on the gate and on another square of a city, with a hero in the gate and without, with and without another hero selected; holding a city with a finger and with the mouse; and the hero's portrait;
 - the right tab from every Build and Recruit shortcut;
 - changing cities, and which city a purchase reaches;
 - the position of markers on the world map, and that it gives away nothing unknown;

@@ -139,7 +139,7 @@ static func _locations(tiles: Array[Vector2i], home: Vector2i, terrain: Dictiona
     sites[_opposite(sword)] = Opening.artifact_site(Artifacts.RING, {"spearmen": 10, "archers": 8})
     for _pair in range(2):
         var tile: Vector2i = tiles.pop_back()
-        var fragment := {"name": "Map Fragment Site", "guarded": false, "fragment": true}
+        var fragment := {"name": "Obelisk", "guarded": false, "fragment": true}
         sites[tile] = fragment
         sites[_opposite(tile)] = fragment.duplicate()
     for _pair in range(4):

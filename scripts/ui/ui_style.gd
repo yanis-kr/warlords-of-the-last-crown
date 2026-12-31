@@ -42,7 +42,7 @@ static func glyph(kind: String) -> Texture2D:
     _glyphs[kind] = texture
     return texture
 
-## The logical canvas (TAD v0.15 §2). Up to PHONE_WIDTH points the shorter side of the screen is 640 logical pixels, as on
+## The logical canvas (TAD 30). Up to PHONE_WIDTH points the shorter side of the screen is 640 logical pixels, as on
 ## every iPhone. A larger screen keeps that scale, so controls keep their size and the extra room shows more of the game.
 const CANVAS_BASE := Vector2(640, 480)
 const PHONE_WIDTH := 480.0

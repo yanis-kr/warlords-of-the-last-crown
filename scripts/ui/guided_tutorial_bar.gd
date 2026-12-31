@@ -1,5 +1,5 @@
 extends MarginContainer
-## The card of the Guided Tutorial (TAD v0.15 §6), below every screen of the game: which step this is, what to do next and
+## The card of the Guided Tutorial (TAD 37.3), below every screen of the game: which step this is, what to do next and
 ## why, and Next, Restart and Exit. It holds no rules; main.gd binds it to the lesson.
 
 signal continue_pressed

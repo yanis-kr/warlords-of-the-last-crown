@@ -37,11 +37,12 @@ static func topics() -> Array[Dictionary]:
             ["What to do each day", "Move your heroes, collect what you find, build in your cities and recruit troops. Then press End Turn."],
             ["Your rivals", "Every rival kingdom then takes its own turn. You see only what happens within sight of your heroes and cities."],
             ["Hot Seat", "Several players can share one device. Under New Campaign, choose the number of humans. They start far apart; tap a kingdom to change who plays it. After each turn the map is hidden until the next player presses Ready. Computers play the other kingdoms."],
-            ["The Kingdom Report", "Each new day opens with a report of your treasury, finished buildings, battles, rumors about your rivals and a tip of the day. Settings turns the rumors or the tips off. Open the menu, then World to see each realm’s cities and heroes. Tap an entry with an arrow to go there."],
+            ["The Kingdom Report", "Each new day opens with a report of your treasury, finished buildings, battles, rumors about your rivals and a tip of the day. Settings turns the rumors or the tips off, and the story before a campaign too. Open the menu, then World to see each realm’s cities and heroes. Tap an entry with an arrow to go there."],
         ]},
         {"title": "Moving", "art": "hero_mounted_ranger_human", "sections": [
             ["Tap twice", "Select a hero, tap a destination to see the route, then tap again to go. A long route continues on later days when you press Move again."],
             ["Looking around", "Drag the map to move it. Pinch, or turn the mouse wheel, to zoom. Tap a hero or city in the Heroes and Cities lists to go there."],
+            ["Hold and double tap", "Hold one of your cities to open it. Double tap it to send the selected hero there; with no hero to send, that opens the city too. Hold any other square to read about it. With a mouse, hold the left button."],
             ["Large maps", "On maps larger than Extra Small, Map shows the whole land. Tap a place to go there. This moves no hero. Back returns to your hero."],
             ["Pace", "The slowest troop sets the pace of the whole army. A hero without troops has %d movement points a day.\n%s" % [Movement.INDEPENDENT_HERO_POINTS, _paces()]],
             ["Terrain", "Movement points for one step: %s. Mountains and water stop everyone who cannot fly. An army flies only when all its troops do. A Ranger of the highest rank takes any army across." % _terrain()],
@@ -51,8 +52,8 @@ static func topics() -> Array[Dictionary]:
             ["Passing an enemy", "Hostile armies, neutral or of another kingdom, attack anyone who steps onto a square beside them. An army inside a city waits there. Routes go around the enemies you see, if there is a way."],
             ["What decides a battle", "Heroes fight beside their troops with their own attack and defense, and artifacts add to both.
 Bonuses for troops do not add up between heroes: only the hero with the best bonus counts.
-City walls make every defender harder to hurt.
-Luck changes each side's damage by up to a fifth in every round. The forecast allows for that; Army Power leaves luck out."],
+City Walls give the troops defending the city +%d%% attack and +%d%% defense, on top of their hero's bonus, and every defender +%d defense.
+Luck changes each side's damage by up to a fifth in every round. The forecast allows for that; Army Power leaves luck out." % [roundi(Battle.CITY_WALLS.attack_bonus * 100), roundi(Battle.CITY_WALLS.defense_bonus * 100), Battle.CITY_WALLS.defense]],
             ["Who falls first", "Battles are fought automatically, round by round. Troops fall in this order: %s. Heroes fall last." % ", ".join(Battle.TROOPS.keys().map(_name))],
             ["Afterwards", "The report shows who fell, who survived and what you won. To bring back a fallen hero, stop an army with room for one more hero where they fell and pay in gold. Your kingdom needs a free hero place too."],
             ["Troops", _troops()],
@@ -61,6 +62,7 @@ Luck changes each side's damage by up to a fifth in every round. The forecast al
             ["One at a time", "Open a city and tap a building site. Each city builds one thing at a time, and work stops while the city is occupied."],
             ["Income", "Your kingdom earns %d gold a day plus %d for each city. A Market adds %d. A Town Hall adds %d, and a City Hall raises that to %d." % [
                 Economy.BASIC_FACTION_INCOME, _city_income([]), _added_income("Market"), _added_income("Town Hall"), _added_income("City Hall")]],
+            ["City Hall", "Each hero who comes to a city of your kingdom with a City Hall gains %d experience, once in each city. A new hero gains it on returning, not when hired." % Construction.CITY_HALL_XP],
             ["Buildings", _buildings()],
         ]},
         {"title": "Recruiting", "art": "building_barracks_human", "sections": [

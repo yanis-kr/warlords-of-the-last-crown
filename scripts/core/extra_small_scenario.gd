@@ -110,7 +110,7 @@ static func create_locations() -> Dictionary:
     for tile: Vector2i in GUARDED_RELICS:
         sites[tile] = artifact_site(GUARDED_RELICS[tile], {"spearmen": 10, "archers": 8})
     for tile: Vector2i in FRAGMENT_SITES:
-        sites[tile] = {"name": "Map Fragment Site", "guarded": false, "fragment": true}
+        sites[tile] = {"name": "Obelisk", "guarded": false, "fragment": true}
     var neutral_forces := {
         Vector2i(11, 3): {"spearmen": 8},
         Vector2i(11, 10): {"spearmen": 6, "archers": 3},
@@ -136,6 +136,8 @@ static func update_saved_locations(locations: Dictionary, factions: Dictionary, 
     for site: Variant in locations.values():
         if site is Dictionary and site.get("improvement") is Dictionary and site.improvement.get("attribute") == "hp":
             site.improvement = create_locations()[FOUNTAIN].improvement
+        if site is Dictionary and site.get("fragment", false) and site.get("name") == "Map Fragment Site":
+            site.name = "Obelisk"  # the name before 1.0.0 (#929)
     if is_extra_small:
         for tile: Vector2i in CAPITAL_CHESTS:
             if locations.get(tile) is Dictionary:
@@ -169,13 +171,13 @@ static func neutral_recruitment_site(display_name: String, guards: Dictionary, r
     return site
 
 ## The places that improve a hero, once each; every map size has the first four (#720), and all but Extra Small the
-## Raven Shrine, a small boost near home (#729). "picture" names the site to draw where the attribute alone does not.
+## Raven Shrine near home (#729). "picture" names the site to draw where the attribute alone does not.
 const IMPROVEMENT_SITES := {
     "Library": {"attribute": "experience", "bonus": 200, "description": "+200 XP"},
-    "Warrior's Academy": {"attribute": "leadership", "bonus": 5, "description": "+5 leadership"},
+    "Warrior's Academy": {"attribute": "leadership", "bonus": 10, "description": "+10 leadership"},
     "Ranger's Lodge": {"attribute": "scouting", "bonus": 1, "description": "+1 scouting"},
     "Fountain of Endurance": {"attribute": "defense_bonus", "bonus": 0.05, "description": "+5% troop defense"},
-    "Raven Shrine": {"attribute": "experience", "bonus": 50, "description": "+50 XP", "picture": "shrine"},
+    "Raven Shrine": {"attribute": "experience", "bonus": 100, "description": "+100 XP", "picture": "shrine"},
 }
 
 static func improvement_site(display_name: String) -> Dictionary:

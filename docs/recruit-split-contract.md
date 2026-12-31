@@ -1,6 +1,6 @@
 # Recruiting contract: one order for hero and garrison
 
-TAD v0.15 section 9.9 (#694). `preview_recruit_split(actor, gate, army_id, quantities = null)`
+TAD 16.3 (#694). `preview_recruit_split(actor, gate, army_id, quantities = null)`
 divides one order between the army at the gate and the garrison and changes nothing.
 `army_id` `0` means that no hero is there. The army is filled first, in the default order
 (heavy shooters, giant eagles, cavalry, archers, then spearmen) and with whole troops only;

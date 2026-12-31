@@ -1,6 +1,6 @@
 extends RefCounted
 
-## City carousel badges (TAD v0.13 4.1, #554). One alert slot, highest priority wins:
+## City carousel badges (TAD 31.7, #554). One alert slot, highest priority wins:
 ## under attack > construction complete (unacknowledged) > construction actionable > construction in progress.
 ## The visitor badge is independent of it. Everything here is derived from the game state each time and never stored;
 ## the only saved fact is the engine's own completion notice, which it clears when City Details opens or at the owner's
@@ -50,7 +50,7 @@ static func describe(state, player: int, settlement: Dictionary, reports: Array)
     for army_id: int in state.army_ids_at(player, tile):
         visitors += state.factions[player].armies[army_id].heroes.size()
     return {"alert": alert, "text": text, "days": days, "visitors": visitors,
-        "reserve": reserve_ready(settlement)}
+        "reserve": reserve_ready(settlement), "full": state.is_recruitment_full(player, tile)}
 
 ## Troops waiting in the settlement's reserves; none while it is occupied, because they cannot be recruited then.
 static func reserve_ready(settlement: Dictionary) -> int:

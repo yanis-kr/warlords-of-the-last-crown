@@ -114,7 +114,7 @@ static func create_locations() -> Dictionary:
     for tile: Vector2i in GUARDED_RELICS:
         sites[tile] = Opening.artifact_site(GUARDED_RELICS[tile], {"spearmen": 10, "archers": 8})
     for tile: Vector2i in FRAGMENT_SITES:
-        sites[tile] = {"name": "Map Fragment Site", "guarded": false, "fragment": true}
+        sites[tile] = {"name": "Obelisk", "guarded": false, "fragment": true}
     for tile: Vector2i in [Vector2i(3, 7), Vector2i(11, 8), Vector2i(17, 12), Vector2i(26, 17)]:
         sites[tile] = Opening.chest_site("Medium")
         sites[_opposite(tile)] = Opening.chest_site("Medium")
@@ -134,7 +134,7 @@ static func recruitment_sites(mercenaries: Vector2i, eagles: Vector2i, dragons: 
 
 static func recruitment_site_types() -> Array[Dictionary]:
     var reserves := {"spearmen": 16, "archers": 8, "cavalry": 4}
-    var guards := {"spearmen": 24, "archers": 12, "cavalry": 6}
+    var guards := {"spearmen": 36, "archers": 18, "cavalry": 9}
     return [
         Opening.neutral_recruitment_site("Mercenary Camp", guards, reserves,
             Production.CYCLE_DAYS, "Human"),

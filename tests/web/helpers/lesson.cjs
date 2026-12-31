@@ -1,4 +1,4 @@
-// The Guided Tutorial (TAD v0.15 section 6), driven by real taps on its card and on the game's own controls.
+// The Guided Tutorial (TAD 37.3), driven by real taps on its card and on the game's own controls.
 const { expect } = require('@playwright/test');
 const { tapControl, openGuidedTutorial } = require('./menu.cjs');
 

@@ -1,4 +1,4 @@
-# TAD v0.8 campaign benchmark
+# v0.8 campaign benchmark
 
 Run `godot --headless --path . --script res://tests/v08_campaign_benchmark.gd` (or use `tools/run-godot-checked.cjs` with the Godot executable). The harness runs seed 8901 on extra-small, small, seeded-small, standard and large maps at Easy, Normal and Hard. Each campaign is capped at 40 days and is repeated; deterministic JSON results, excluding separate timing lines, must match. At days 2 and 10 when reached, the harness writes a binary campaign save, reloads it, and checks the next AI turn against the original. Failure to reach the day-2 check is reported as failure. Checkpoints report treasury, heroes, fallen markers, settlements, rival capitals and army troop leadership (a size proxy, not combat strength).
 

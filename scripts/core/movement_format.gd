@@ -1,6 +1,6 @@
 extends RefCounted
 
-## One formatter for movement points (TAD v0.12 3.6). Movement is stored in quarter points
+## One formatter for movement points (TAD 6.1). Movement is stored in quarter points
 ## (Movement.UNITS_PER_POINT); every screen shows remaining / maximum MP as readable decimals.
 
 const UNITS_PER_POINT := 4

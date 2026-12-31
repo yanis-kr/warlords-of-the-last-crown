@@ -1,6 +1,6 @@
 extends RefCounted
 
-## TAD v0.13 §5 exact movement frame. The remaining movement points trace the perimeter of the square hero portrait
+## TAD 31.6 exact movement frame. The remaining movement points trace the perimeter of the square hero portrait
 ## clockwise from the top midpoint, one twelfth of the perimeter per whole point, so the frame length is an
 ## absolute measure and never a share of the daily allowance. Bands (whole frame): (0, 3] red, (3, 6] yellow,
 ## (6, 12] green. Beyond 12 a purple second pass of (MP - 12) / 12 of the perimeter lies over the full green frame,

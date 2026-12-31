@@ -45,8 +45,8 @@ static func run(check: Callable) -> void:
         and offense.commander.hero_id == 1
         and is_equal_approx((offense.ordinary_base * 1.3 + offense.hero_attack) * first.attacker_multiplier,
             first.attacker_raw), "round attack breakdown records the contributing hero, artifact, and real luck")
-    check.call(defense.wall_defense == 5 and is_equal_approx(defense.troop_bonus, 0.15)
-        and is_equal_approx(target.durability_factor, 1.71)
+    check.call(defense.wall_defense == 5 and is_equal_approx(defense.troop_bonus, 0.45) and is_equal_approx(defense.wall_bonus, 0.3)
+        and is_equal_approx(target.durability_factor, 1.83)
         and is_equal_approx(target.raw_consumed / target.durability_factor, first.defender_loss.hp),
         "round damage accounts for the applied walls and troop defense, including partial HP")
     var slow := {"troops": {}, "heroes": [{"id": 3, "class": "Ranger", "hp": 4000}]}

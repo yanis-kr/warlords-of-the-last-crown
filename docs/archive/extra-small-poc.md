@@ -1,12 +1,14 @@
 # Extra Small two-player hot-seat POC
 
-Deliver one complete, saveable campaign for two human players sharing a device. The [TAD](TAD.md) governs rules and balance. The delivery groups below map to its [POC 0.1–0.5 roadmap](TAD.md#34-preliminary-development-roadmap). Each row is sized for a separate implementation issue or PR. M1–M9 are integration slices. M10 is the automated complete campaign engineering gate; optional human and physical follow-ups are in #227. The revised Crown victory and its acceptance follow-up are tracked in [issue #110](https://github.com/yanis-kr/warlords-of-the-last-crown/issues/110).
+> **History.** This file governs nothing. The rules of the game are in the [TAD](../TAD.md); [the archive](README.md) says where each section went.
+
+Deliver one complete, saveable campaign for two human players sharing a device. The [TAD](tad-v07-consolidated.md) governs rules and balance. The delivery groups below map to its [POC 0.1–0.5 roadmap](../archive/tad-v07-consolidated.md#34-preliminary-development-roadmap). Each row is sized for a separate implementation issue or PR. M1–M9 are integration slices. M10 is the automated complete campaign engineering gate; optional human and physical follow-ups are in #227. The revised Crown victory and its acceptance follow-up are tracked in [issue #110](https://github.com/yanis-kr/warlords-of-the-last-crown/issues/110).
 
 Use the current Godot project for the POC. Keep rules and scenario data separate from the UI. Use explicit commands, deterministic state and seeded randomness so headless tests can reproduce outcomes. Use simple visuals and short handoffs on a shared screen. Keep the existing web export working.
 
 ## Scenario contract
 
-The final scenario is one handcrafted 24 × 24 map, with a Human capital and an Orc capital, two human-controlled factions, zero neutral settlements, and no AI. Populate three Crown Relics, including one buried relic, six lesser artifacts, four fragment discovery locations, eight treasure chests, four permanent improvement sites, about twelve stationary neutral armies, one Eagle Nest and one Dragon Lair. The cap is three heroes per faction and per army. Use [TAD §4](TAD.md#4-map-configurations) for the full scenario and [§17](TAD.md#17-starting-army-and-resources) for the opening. Small-map neutral hamlets, procedural maps, AI and online play are later work.
+The final scenario is one handcrafted 24 × 24 map, with a Human capital and an Orc capital, two human-controlled factions, zero neutral settlements, and no AI. Populate three Crown Relics, including one buried relic, six lesser artifacts, four fragment discovery locations, eight treasure chests, four permanent improvement sites, about twelve stationary neutral armies, one Eagle Nest and one Dragon Lair. The cap is three heroes per faction and per army. Use [TAD §4](tad-v07-consolidated.md#4-map-configurations) for the full scenario and [§17](tad-v07-consolidated.md#17-starting-army-and-resources) for the opening. Small-map neutral hamlets, procedural maps, AI and online play are later work.
 
 ## Milestones
 
@@ -25,7 +27,7 @@ The final scenario is one handcrafted 24 × 24 map, with a Human capital and an 
 
 ## Decisions before implementation
 
-Resolve each group before implementing its affected behavior. TAD §36.3 lists the underlying provisional rules. A working fixture can use established mechanics and explicit configuration while later decisions are pending.
+Resolve each group before implementing its affected behavior. Section 36.3 of the [archived TAD v0.7](../archive/tad-v07-consolidated.md) lists the underlying provisional rules. A working fixture can use established mechanics and explicit configuration while later decisions are pending.
 
 | Decide before | Open decision | Proposed starting point for review |
 | --- | --- | --- |
