@@ -88,6 +88,7 @@ var _flight: Tween  # the view on its way to a place the player asked for
 var _ring := 0.0  # 1 to 0: how far the ring around that place still has to close
 var _whole := false  # the whole map is shown, whatever the size of the screen becomes
 var _mouse_down := false
+const BlockingWindow = preload("res://scripts/ui/blocking_window.gd")
 const PowerSheet = preload("res://scripts/ui/army_power_sheet.gd")
 const ReducedMotion = preload("res://scripts/ui/reduced_motion.gd")
 const BURIAL_GOLD := Color("efd675")
@@ -309,7 +310,8 @@ func _end_hold() -> void:
     _preview.hide()
 
 func _inspect_square() -> void:
-    if state == null or not (_touches.size() == 1 or _touches.is_empty() and _mouse_down) or _dragging or _cell_size() <= 0:
+    if state == null or not (_touches.size() == 1 or _touches.is_empty() and _mouse_down) or _dragging or _cell_size() <= 0 \
+            or BlockingWindow.front() != null:  # a window that came up under the finger, such as the rivals' turn
         return
     var tile := Vector2i(((_press_position - _origin(_cell_size())) / _cell_size()).floor())
     if not state.terrain.has(tile):

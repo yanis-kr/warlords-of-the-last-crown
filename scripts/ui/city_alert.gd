@@ -50,7 +50,7 @@ static func describe(state, player: int, settlement: Dictionary, reports: Array)
     for army_id: int in state.army_ids_at(player, tile):
         visitors += state.factions[player].armies[army_id].heroes.size()
     return {"alert": alert, "text": text, "days": days, "visitors": visitors,
-        "reserve": reserve_ready(settlement)}
+        "reserve": reserve_ready(settlement), "full": state.is_recruitment_full(player, tile)}
 
 ## Troops waiting in the settlement's reserves; none while it is occupied, because they cannot be recruited then.
 static func reserve_ready(settlement: Dictionary) -> int:
