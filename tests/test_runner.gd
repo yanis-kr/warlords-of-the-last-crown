@@ -580,6 +580,7 @@ func _test_visibility_and_routes() -> void:
         and game.tile_visibility(1, Vector2i(14, 4)) == Visibility.VISIBLE
         and game.tile_visibility(2, Vector2i(14, 4)) == Visibility.UNEXPLORED,
         "moving updates current visibility and retains the departing faction's exploration")
+    Movement.refresh(hero)
     hero.movement_spent = Vector2i(7, 8)
     var goal := Vector2i(14, 4)
     var planned := game.preview_route(1, goal)
@@ -919,7 +920,7 @@ func _test_map_fragments() -> void:
                 approach = direction
                 break
         human.tile = tile - approach
-        human.movement_spent = Vector2i(0, 1)
+        Movement.refresh(human)
         check(game.move_direction(1, approach) and game.has_fragment(1, tile),
             "entering %s grants the faction its fragment" % tile)
         if tile == sites.front():
@@ -948,7 +949,7 @@ func _test_map_fragments() -> void:
     human.heroes.pop_back()
     var first: Vector2i = sites.front()
     human.tile = first + Vector2i.DOWN
-    human.movement_spent = Vector2i(0, 1)
+    Movement.refresh(human)
     check(game.move_direction(1, Vector2i.UP) and companion.experience == 149 and third_hero.experience == 99
         and game.revealed_burial_tile(1) == burial, "losing the discovering hero preserves knowledge without repeat XP")
     human.tile = game.factions[1].capital.tile
@@ -2944,8 +2945,8 @@ func _test_disbanding() -> void:
         and faction.capital.production.spearmen.reserve == 12
         and faction.capital.garrison == {"spearmen": 14, "archers": 8},
         "disbanding removes only the selected army troops and grants no rewards")
-    check(game.movement_left(1) == 42 and game.move_direction(1, Vector2i.RIGHT),
-        "disbanding preserves the movement fraction and the lone hero can travel")
+    check(game.movement_left(1) == 44 and game.move_direction(1, Vector2i.RIGHT),
+        "disbanding preserves the hero’s own remaining movement and the lone hero can travel")
     var hero: Dictionary = game.selected_army(1)
     hero.troops = {"giant_eagles": 2}
     for terrain: int in [Terrain.WATER, Terrain.MOUNTAINS]:

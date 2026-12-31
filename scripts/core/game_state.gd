@@ -740,9 +740,7 @@ func end_turn(acting_player: int) -> bool:
     for army_id: int in factions[player].armies:
         var army: Dictionary = factions[player].armies[army_id]
         var previous := Movement.army_remaining(army)
-        army.movement_spent = Vector2i(0, 1)
-        army.erase("troop_spent")
-        army.erase("hero_spent")
+        Movement.refresh(army)
         var restored := Movement.army_remaining(army) - previous
         if restored > 0:
             restored_movement[army_id] = restored

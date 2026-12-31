@@ -46,6 +46,8 @@ static func army_remaining(army: Dictionary) -> int:
     var bonus := Heroes.highest(army.heroes, "movement_bonus") * UNITS_PER_POINT
     var left := remaining(maxi(budget, INDEPENDENT_HERO_POINTS * UNITS_PER_POINT + bonus), army.movement_spent)
     for troop: String in army.troops:
+        if army.troops[troop] <= 0:
+            continue
         left = mini(left, remaining(TROOPS[troop].points * UNITS_PER_POINT + bonus, stack_spent(army, troop)))
     return left
 
@@ -84,12 +86,17 @@ static func receive(stacks: Dictionary, army: Dictionary, troop: String, arrivin
 
 static func set_stacks(army: Dictionary, stacks: Dictionary) -> void:
     for troop: String in stacks.keys():
-        if not army.troops.has(troop) or stacks[troop] == army.movement_spent:
+        if army.troops.get(troop, 0) <= 0 or stacks[troop] == army.movement_spent:
             stacks.erase(troop)
     if stacks.is_empty():
         army.erase("troop_spent")
     else:
         army.troop_spent = stacks
+
+static func refresh(army: Dictionary) -> void:
+    army.movement_spent = Vector2i(0, 1)
+    army.erase("troop_spent")
+    army.erase("hero_spent")
 
 static func pay(army: Dictionary, cost: int) -> void:
     var stacks := {}

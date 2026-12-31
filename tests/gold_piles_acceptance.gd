@@ -152,7 +152,7 @@ static func _guards(check: Callable) -> void:
         for goal: Vector2i in piles(walk, true).slice(0, 3):
             if not _beside(walk, goal, 2):
                 continue
-            walk.selected_army(1).movement_spent = Vector2i(0, 1)
+            Game.Movement.refresh(walk.selected_army(1))
             var worth: int = walk.locations[goal].gold
             var result := walk.commit_targeted_attack(1, goal, walk.preview_targeted_attack(1, goal, 7))
             if result.status != "attacked" or walk.selected_army(1).is_empty() or walk.selected_army(1).tile == goal:
@@ -160,7 +160,7 @@ static func _guards(check: Callable) -> void:
             tried += 1
             early += walk.take_gold_found(1)
             var held: int = walk.factions[1].gold
-            walk.selected_army(1).movement_spent = Vector2i(0, 1)
+            Game.Movement.refresh(walk.selected_army(1))
             walk.follow_route(1, goal)
             paid += int(walk.factions[1].gold == held + worth and walk.take_gold_found(1) == worth and not walk.locations.has(goal))
     check.call(tried >= 12 and early == 0 and paid == tried, "after a fight beside the pile the next step pays it exactly (%d of %d)" % [paid, tried])
