@@ -968,7 +968,7 @@ Balance is judged by seeded simulations over every map and level. People's playt
 | Back in a city | Where the player came from: map, hero screen or Kingdom Report |
 | Menu button | The menu; Resume, Escape or a tap outside closes it |
 
-Two taps within 450 ms count together on any squares of the same city, also when the first moves the view.
+Two taps within 450 ms count together on any squares of the same city, also when the first moves the view. On a slow screen, where one frame can last longer than that, a tap at most two frames after the first counts too, on the map and in the lists.
 
 ## 31.4 Holding a square (#875)
 

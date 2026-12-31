@@ -6,6 +6,7 @@ extends RefCounted
 # Every call is a tap of its own, never the second one of a double tap, however fast the test runs.
 static func press(instance, tile: Vector2i) -> void:
     instance._last_tap_msec = -100000
+    instance._last_tap_frame = -100000
     instance._on_tile_pressed(tile)
     if instance.combat_preview_tile != Vector2i(-1, -1):
         instance._on_tile_pressed(tile)

@@ -47,6 +47,8 @@ const CITY_NAME_LARGEST := 26
 const SELECTION := Color("ffd84a")
 const SELECTION_INK := Color("2b1a05")
 const DOUBLE_TAP_MSEC := 450
+## On a slow screen one frame can last longer than that: a tap handled this few frames after the first is its second.
+const DOUBLE_TAP_FRAMES := 2
 const DRAG_THRESHOLD := 8.0
 const WHEEL_ZOOM := 1.2
 const NO_FOCUS := Vector2i(-1, -1)
@@ -103,6 +105,7 @@ var _tapped := NO_FOCUS
 var _tapped_origin := Vector2.ZERO
 var _tapped_cell := 0.0
 var _tapped_msec := 0
+var _tapped_frame := 0
 var _tap_drawn := true
 
 func _init() -> void:
@@ -492,6 +495,7 @@ func _finish_pointer(position: Vector2) -> void:
     _tapped_origin = origin
     _tapped_cell = cell_size
     _tapped_msec = Time.get_ticks_msec()
+    _tapped_frame = Engine.get_process_frames()
     _tap_drawn = false
     if not state.terrain.has(tile):
         return
@@ -500,10 +504,14 @@ func _finish_pointer(position: Vector2) -> void:
     else:
         tile_pressed.emit(tile)
 
+## Whether a tap now is still in time to be the second one of a tap answered at `msec` and handled in `frame`.
+static func in_double_tap(msec: int, frame: int) -> bool:
+    return Time.get_ticks_msec() - msec <= DOUBLE_TAP_MSEC or Engine.get_process_frames() - frame <= DOUBLE_TAP_FRAMES
+
 ## The square meant by the second tap of a double tap when the first one moved the view: the finger is still where that
 ## square, or another one of the same city, was. NO_FOCUS for every other tap, which counts in the view as it is now.
 func _second_tap_tile(position: Vector2) -> Vector2i:
-    if _tapped == NO_FOCUS or Time.get_ticks_msec() - _tapped_msec > DOUBLE_TAP_MSEC \
+    if _tapped == NO_FOCUS or not in_double_tap(_tapped_msec, _tapped_frame) \
             or is_equal_approx(_tapped_cell, _cell_size()) and _tapped_origin.is_equal_approx(_origin(_tapped_cell)):
         return NO_FOCUS
     var tile := Vector2i(((position - _tapped_origin) / _tapped_cell).floor())
