@@ -1292,12 +1292,14 @@ A player should be able to conquer the nearest standard neutral hamlet using thi
 | Tavern | 400 | 2 | None | Hero recruitment, +10 garrison |
 | Market | 250 | 2 | None | +50 income/day |
 | Town Hall | 450 | 3 | None | +75 income/day, +10 garrison |
-| City Hall | 600 | 3 | Town Hall | +75 additional income/day, +20 additional garrison |
+| City Hall | 600 | 3 | Town Hall | +75 additional income/day, +20 additional garrison, +75 XP for each visiting hero, once per city |
 | City Walls | 450 | 2 | None | +20 garrison, +5 effective defense |
 
 The Archery Range requires an existing completed Barracks.
 
 City Hall replaces Town Hall and satisfies Town Hall prerequisites.
+
+**City Hall experience (owner, 2026-12-30, #933; in 1.0.0).** A finished City Hall gives each hero of the city's own kingdom +75 XP on arriving at the gate, once per city for life, also after death and resurrection. Every hero of the army who has not had it there gets the full amount, without a question, and a card names the city, the bonus and the heroes. Heroes standing at the gate when the City Hall is finished get it then. A captured City Hall pays its new owner at once, besides the capture XP, but no hero twice for the same city. A hero hired in the city gets nothing at hiring, only on a later arrival. The same holds for computer rivals. City Halls in older saves pay on the next arrival.
 
 Human and Orc buildings have different visual appearances but identical functionality.
 
@@ -2149,8 +2151,9 @@ Death and resurrection do not reset eligibility.
 | Library visit | 200 |
 | Raven Shrine visit | 100 |
 | Ancient Tome, each hero of the army | 200 |
+| City Hall of the own kingdom, each hero once per city (#933) | 75 |
 
-Conquest XP is shared by surviving capturing heroes separately from ordinary combat XP. Entering a friendly settlement grants neither reward.
+Conquest XP is shared by surviving capturing heroes separately from ordinary combat XP. Entering a friendly settlement grants neither reward; only its City Hall gives experience, once for each hero (14.4).
 
 One-time faction rewards cannot be repeated through city exchanges, artifact transfers or revisiting locations.
 

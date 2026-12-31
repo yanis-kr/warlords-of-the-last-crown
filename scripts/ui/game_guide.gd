@@ -61,6 +61,7 @@ Luck changes each side's damage by up to a fifth in every round. The forecast al
             ["One at a time", "Open a city and tap a building site. Each city builds one thing at a time, and work stops while the city is occupied."],
             ["Income", "Your kingdom earns %d gold a day plus %d for each city. A Market adds %d. A Town Hall adds %d, and a City Hall raises that to %d." % [
                 Economy.BASIC_FACTION_INCOME, _city_income([]), _added_income("Market"), _added_income("Town Hall"), _added_income("City Hall")]],
+            ["City Hall", "Each hero who comes to a city of your kingdom with a City Hall gains %d experience, once in each city. A new hero gains it on returning, not when hired." % Construction.CITY_HALL_XP],
             ["Buildings", _buildings()],
         ]},
         {"title": "Recruiting", "art": "building_barracks_human", "sections": [
