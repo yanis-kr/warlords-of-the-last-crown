@@ -58,10 +58,10 @@ test('@acceptance v0.14 New Campaign: the choices reach the game, and replacing 
   // Blue moves first, so a computer opens before Orange plays.
   for (const choice of ['Orange Kingdom: AI Normal', 'Orange Kingdom: AI Hard', 'Blue Kingdom: Human', 'All AI: Hard']) await tapControl(page, s.frame, choice, { wait: 400 });
   await H.shot(s, 'v014-menu-6-orange-hard');
-  await tapControl(page, s.frame, 'Start Campaign', { wait: 1500 });
-  await H.shot(s, 'v014-menu-7-introduction');
+  await tapControl(page, s.frame, 'Start Campaign', { wait: 300 });
   await expect(s.frame.getByText('Long ago, the First King united', { exact: false })).toBeAttached();
-  await tapControl(page, s.frame, 'Next', { wait: 1500 });
+  // The pictures also turn by themselves (#927): a slow machine must not press Next on the second one.
+  await tapControl(page, s.frame, 'Next', { wait: 300 });
   await expect(s.frame.getByText('When he died, every lord reached', { exact: false })).toBeAttached();
   await H.shot(s, 'v014-menu-7-introduction-2');
   // The next picture comes by itself after about six seconds, and stands still behind the question of Skip (#927).

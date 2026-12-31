@@ -4647,6 +4647,7 @@ func _test_campaign_introduction() -> void:
     var instance = _new_main_scene(true)
     root.add_child(instance)
     await process_frame
+    instance.start_menu.preference_path = "user://introduction-%d.cfg" % Time.get_ticks_usec()  # not the device's own choice
     var intro = instance.campaign_introduction
     var presentation := FileAccess.get_file_as_string("res://docs/PRESENTATION.md")
     check(not intro.visible and instance.start_menu.visible, "launch opens the main menu without the introduction")

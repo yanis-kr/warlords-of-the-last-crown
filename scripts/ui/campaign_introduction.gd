@@ -48,12 +48,12 @@ class Tick extends CheckBox:
         side = 24.0 * points
         for icon: String in ["checked", "unchecked", "checked_disabled", "unchecked_disabled"]:
             add_theme_icon_override(icon, ImageTexture.create_from_image(Image.create_empty(int(side), int(side), false, Image.FORMAT_RGBA8)))
-        add_theme_constant_override("h_separation", int(12.0 * points))
+        add_theme_constant_override("h_separation", int(16.0 * points))
         custom_minimum_size.y = maxf(48.0 * points, touch)
         queue_redraw()
 
     func _draw() -> void:
-        var box := Rect2(Vector2(get_theme_stylebox("normal").content_margin_left, (size.y - side) / 2.0), Vector2(side, side))
+        var box := Rect2(Vector2(maxf(get_theme_stylebox("normal").content_margin_left, side / 3.0), (size.y - side) / 2.0), Vector2(side, side))
         draw_rect(box, RealmUi.GOLD_FILL if button_pressed else RealmUi.PLATE_DOWN)
         draw_rect(box, RealmUi.GOLD, false, side / 12.0)
         if button_pressed:
