@@ -121,7 +121,7 @@ static func _question(ui, id: String) -> Dictionary:
 
 static func _exchange(panel, lesson: Tutorial, id: String) -> Dictionary:
     if id == "share" and panel.open_question() == panel.moves.question and panel.moves.question.title == panel.tr("Tired troops"):
-        return _tap(panel.moves.question.get_ok_button(), "Some of these troops walked today. Together they go only as far as the most tired ones until tomorrow. That is fine here.")
+        return _tap(panel.moves.question.get_ok_button(), "Troops of the same type keep the lower remaining movement when combined. That is fine here.")
     if panel.open_question() != null:
         return _tap(panel.question_buttons()[1], "This is not part of the lesson. Go back.")
     if panel.halves[1].is_garrison():

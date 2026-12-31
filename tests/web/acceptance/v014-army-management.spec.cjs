@@ -76,7 +76,7 @@ test('@acceptance shared square, Merge, Split, capture and garrison transfer nev
     expect(await names()).toEqual(expect.arrayContaining(['Archers x10', 'Merge']));
   });
 
-  const merged = await test.step('Merge joins them where they stand and costs no movement', async () => {
+  const beforeMerge = await test.step('Merge joins them where they stand and costs no movement', async () => {
     const before = await H.authoritative(s);
     await select(WARLORD);
     await touch(/^Merge$/, 'Merge');
@@ -91,7 +91,7 @@ test('@acceptance shared square, Merge, Split, capture and garrison transfer nev
     expect(total(a.armies)).toEqual(everything);
     expect(armyOf(a, 1).tile).toEqual(square);
     expect(left(armyOf(a, 1))).toBeCloseTo(Math.min(left(armyOf(before, 1)), left(armyOf(before, 3))), 5);
-    return a;
+    return before;
   });
 
   await test.step('a merged army survives reloading, then Split puts two armies back on the square', async () => {
@@ -121,7 +121,7 @@ test('@acceptance shared square, Merge, Split, capture and garrison transfer nev
     expect(total(a.armies)).toEqual(everything);
     for (const hero of [1, 3]) {
       expect(armyOf(a, hero).tile).toEqual(square);
-      expect(left(armyOf(a, hero))).toBeCloseTo(left(armyOf(merged, 1)), 5);
+      expect(left(armyOf(a, hero))).toBeCloseTo(left(armyOf(beforeMerge, hero)), 5);
     }
   });
 

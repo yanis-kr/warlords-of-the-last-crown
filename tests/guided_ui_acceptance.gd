@@ -164,7 +164,7 @@ static func _next_only(game, check: Callable, tree: SceneTree, css: Vector2) -> 
     game._save_campaign(false, func(_message: String) -> void: pass)
     check.call(not game.save_row.visible and not game.main_menu_button.visible and game.state.snapshot() == lesson and not FileAccess.file_exists(SAVE),
         "%s: no saving in the lesson" % css)
-    check.call(tired.contains("only as far as the most tired ones"), "%s: the lesson explains the question about tired troops: %s" % [css, tired])
+    check.call(tired.is_empty(), "%s: sharing archers with a hero without archers causes no fatigue warning" % css)
     check.call(lost.is_empty(), "%s: what to tap is on the screen, and neither the card nor a list covers it%s" % [css, lost])
     check.call(game.guided.finished and numbers.size() == Scenario.STEPS.size() and game.state.winner == 1,
         "%s: Next alone finishes every step (%d taps, step %s)" % [css, taps, game.guided.current().get("id", "end")])
@@ -313,6 +313,7 @@ static func _tired(game, check: Callable, tree: SceneTree, step: String, left: i
     await _next_until(game, tree, func() -> bool: return game.guided.current().get("id", "") == step)
     var army: Dictionary = game.guided.army()
     var budget: int = GameState.Movement.army_allowance(army)
+    GameState.Movement.refresh(army)
     army.movement_spent = Vector2i(budget - left, budget)
     game.guided._starts[game.guided.index] = game.state.snapshot()
     check.call(game.state.movement_left(1) == left, "the step %s begins with %d quarters of a movement point left" % [step, left])
