@@ -90,6 +90,7 @@ static func run(tree: SceneTree, check: Callable) -> void:
     for case: String in ["tired", "chest"]:
         army = game.selected_army(game.player)
         army.tile = home
+        Game.Movement.refresh(army)
         army.movement_spent = Vector2i(57, 100) if case == "tired" else Vector2i(0, 1)
         if case == "chest":
             game.locations[beside] = {"name": "Chest", "guarded": false, "chest": {"gold": 10, "experience": 10}}
@@ -108,7 +109,7 @@ static func run(tree: SceneTree, check: Callable) -> void:
     instance.reward_panel.hide()
     instance.board_and_controls.show()
     game.locations.erase(beside)
-    game.selected_army(game.player).movement_spent = Vector2i(0, 1)
+    Game.Movement.refresh(game.selected_army(game.player))
     data = game.snapshot()
     data.hamlets.erase(gate)
     game.restore_snapshot(data)
@@ -141,7 +142,7 @@ static func _second_tap(instance, check: Callable, home: Vector2i) -> void:
     var zone := guard + Vector2i.DOWN
     # A dangerous zone square: the hero stops in front of it and the player decides.
     game.selected_army(game.player).tile = home
-    game.selected_army(game.player).movement_spent = Vector2i(0, 1)
+    Game.Movement.refresh(game.selected_army(game.player))
     game.locations[guard].guardians = {"dragons": 40}
     game._update_scouting(game.player)
     instance._clear_selection()
@@ -203,7 +204,7 @@ static func _ready_hero(instance, home: Vector2i) -> void:
     var game = instance.state
     var army: Dictionary = game.selected_army(game.player)
     army.tile = home
-    army.movement_spent = Vector2i(0, 1)
+    Game.Movement.refresh(army)
     army.troops = {"spearmen": 16}
     game._update_scouting(game.player)
     instance.reward_panel.hide()

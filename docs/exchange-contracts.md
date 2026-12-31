@@ -68,3 +68,10 @@ A side is a hero's ID or the gate of an own city. `tests/hero_lanes_acceptance.g
 
 `army.troops` stays the authoritative total. `army.hero_troops` says who leads what, only while
 an army has two or more heroes.
+
+An army may carry `troop_spent`, a dictionary of spent fractions keyed by troop type.
+Absent entries use `movement_spent`, including in older saves. Transfers preserve the
+incoming fraction unless the destination already has that type, in which case both
+take the greater fraction spent. Use `Movement.stack_spent` for a portrait and
+`Movement.army_remaining` for travel. Individual troop portraits show remaining MP
+above the troop count. Tap twice to inspect daily and remaining movement.

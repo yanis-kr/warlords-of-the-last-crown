@@ -41,7 +41,8 @@ static func run(check: Callable, tree: SceneTree) -> void:
         and lanes.garrison_lane.leadership.text == "Leadership 10 / 30" and lanes.hero_lane.leadership.text == "Leadership 6 / %d" % game.leadership(army),
         "both lanes have seven places and name the leadership the same way")
     check.call(is_equal_approx(lanes.hero_lane.cell("cavalry").ring.mp, 16.0) and is_equal_approx(lanes.hero_lane.figure.ring.mp, 12.0)
-        and is_equal_approx(lanes.garrison_lane.cell("spearmen").ring.mp, 8.0) and lanes.garrison_lane.figure.ring.is_empty(),
+        and is_equal_approx(lanes.garrison_lane.cell("spearmen").ring.mp, 8.0) and lanes.garrison_lane.figure.ring.is_empty()
+        and lanes.garrison_lane.cell("spearmen").moves == "8 MP" and lanes.hero_lane.cell("cavalry").moves == "16 MP",
         "every picture wears the frame of its own moves")
     await Items._tap(tree, lanes.garrison_lane.cell("spearmen"))
     check.call(management.visible and lanes.garrison_lane.cell("spearmen").chosen and lanes.hero_lane.figure.target and game.snapshot() == before

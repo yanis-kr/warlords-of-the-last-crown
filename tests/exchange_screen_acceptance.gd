@@ -242,18 +242,19 @@ static func _limits(check: Callable, tree: SceneTree, instance: Node, game, army
         await Items._drag(tree, _source(mine, "troop", "giant_eagles"), hers.lane.figure, 0.0)
         check.call(army.troops.giant_eagles == some[0] and panel.message.text == some[1], "%d flyers over water: %s" % [some[0], panel.message.text])
     game.terrain[army.tile] = ground
-    # Tired troops cost the rested hero moves: the player is asked first.
+    # Tired troops cost matching troops moves: the player is asked first.
     _fill(army, {"spearmen": 4})
-    _fill(other, {"giant_eagles": 1})
+    _fill(other, {"spearmen": 1})
     army.movement_spent = Vector2i(1, 2)
     panel.refresh()
     await _settle(tree)
     await Items._drag(tree, _source(mine, "troop", "spearmen"), hers.lane.figure, 0.0)
-    check.call(panel.moves.question.title == "Tired troops" and panel.moves.words.text.contains("Mira can move 20 now, and only 4 after this.") and army.troops.spearmen == 4,
+    check.call(panel.moves.question.title == "Tired troops" and panel.moves.words.text.contains("The receiving army’s Spearmen go from 8 to 4 moves.") and army.troops.spearmen == 4,
         "tired troops are announced: %s" % panel.moves.words.text)
     await _answer(tree, panel, false)
     check.call(army.troops.spearmen == 4 and other.movement_spent.x == 0, "Cancel keeps the moves")
     # Slower but rested troops need no question.
+    _fill(other, {"giant_eagles": 1})
     army.movement_spent = Vector2i(0, 1)
     panel.refresh()
     await _settle(tree)

@@ -580,6 +580,7 @@ func _test_visibility_and_routes() -> void:
         and game.tile_visibility(1, Vector2i(14, 4)) == Visibility.VISIBLE
         and game.tile_visibility(2, Vector2i(14, 4)) == Visibility.UNEXPLORED,
         "moving updates current visibility and retains the departing faction's exploration")
+    Movement.refresh(hero)
     hero.movement_spent = Vector2i(7, 8)
     var goal := Vector2i(14, 4)
     var planned := game.preview_route(1, goal)
@@ -919,7 +920,7 @@ func _test_map_fragments() -> void:
                 approach = direction
                 break
         human.tile = tile - approach
-        human.movement_spent = Vector2i(0, 1)
+        Movement.refresh(human)
         check(game.move_direction(1, approach) and game.has_fragment(1, tile),
             "entering %s grants the faction its fragment" % tile)
         if tile == sites.front():
@@ -948,7 +949,7 @@ func _test_map_fragments() -> void:
     human.heroes.pop_back()
     var first: Vector2i = sites.front()
     human.tile = first + Vector2i.DOWN
-    human.movement_spent = Vector2i(0, 1)
+    Movement.refresh(human)
     check(game.move_direction(1, Vector2i.UP) and companion.experience == 149 and third_hero.experience == 99
         and game.revealed_burial_tile(1) == burial, "losing the discovering hero preserves knowledge without repeat XP")
     human.tile = game.factions[1].capital.tile
@@ -2735,7 +2736,7 @@ func _test_capital_transfers() -> void:
     game.move_direction(1, Vector2i.LEFT)
     check(game.movement_left(1) == 28, "moving out and back consumes 1 MP")
     check(game.transfer_at_capital(1, "spearmen", 8, false) and hero.troops.is_empty()
-        and game.movement_left(1) == 42, "lone Warlord retains the spent fraction with its 12 MP allowance")
+        and game.movement_left(1) == 44, "a Warlord who spent one point has eleven left alone")
     check(game.transfer_at_capital(1, "spearmen", 8, true) and capital.garrison.is_empty()
         and game.movement_left(1) == 28, "reattaching troops restores zero movement")
     var approach: Vector2i = capital.tile + Vector2i.RIGHT
@@ -2744,8 +2745,8 @@ func _test_capital_transfers() -> void:
     game.move_direction(1, Vector2i.LEFT)
     game.terrain[approach] = Terrain.ROAD
     check(game.movement_left(1) == 22 and game.transfer_at_capital(1, "spearmen", 8, false)
-        and game.movement_left(1) == 33, "spent fraction is preserved after further ground travel")
-    check(game.move_direction(1, Vector2i.RIGHT) and game.movement_left(1) == 31,
+        and game.movement_left(1) == 38, "the hero and Spearmen each spent two and a half points")
+    check(game.move_direction(1, Vector2i.RIGHT) and game.movement_left(1) == 36,
         "hero can travel without ordinary troops")
     game.end_turn(1)
     game.end_turn(2)
@@ -2756,7 +2757,7 @@ func _test_capital_transfers() -> void:
     game.move_direction(1, Vector2i.ONE)
     game.move_direction(1, -Vector2i.ONE)
     check(game.movement_left(1) == 23 and game.transfer_at_capital(1, "spearmen", 8, false)
-        and game.movement_left(1) == 34 and game.transfer_at_capital(1, "spearmen", 8, true)
+        and game.movement_left(1) == 39 and game.transfer_at_capital(1, "spearmen", 8, true)
         and game.movement_left(1) == 23, "rounded display does not change exact movement carryover")
 
 func _mount_campaign_fixture(instance) -> void:
@@ -2944,8 +2945,8 @@ func _test_disbanding() -> void:
         and faction.capital.production.spearmen.reserve == 12
         and faction.capital.garrison == {"spearmen": 14, "archers": 8},
         "disbanding removes only the selected army troops and grants no rewards")
-    check(game.movement_left(1) == 42 and game.move_direction(1, Vector2i.RIGHT),
-        "disbanding preserves the movement fraction and the lone hero can travel")
+    check(game.movement_left(1) == 44 and game.move_direction(1, Vector2i.RIGHT),
+        "disbanding preserves the hero’s own remaining movement and the lone hero can travel")
     var hero: Dictionary = game.selected_army(1)
     hero.troops = {"giant_eagles": 2}
     for terrain: int in [Terrain.WATER, Terrain.MOUNTAINS]:
@@ -2999,7 +3000,8 @@ func _test_multiple_armies() -> void:
     check(game.split_army(1, 1, {"spearmen": 4}, destination), "one hero can depart with assigned troops")
     var detached: Dictionary = game.factions[1].armies[game.army_id_at(1, destination)]
     check(detached.heroes[0].id == 1 and detached.troops == {"spearmen": 4}
-        and detached.movement_spent == Vector2i(5, 8) and merged.movement_spent == Vector2i(1, 2)
+        and detached.movement_spent == Vector2i(1, 8) and Movement.stack_spent(detached, "spearmen") == Vector2i(5, 8)
+        and merged.movement_spent == Vector2i(1, 2)
         and merged.troops == {"spearmen": 6, "archers": 8},
         "split conserves troops and charges the departing army for its step")
     check(not merged.has("combined_number") and not detached.has("combined_number"),
@@ -3045,7 +3047,7 @@ func _test_adjacent_army_transfer() -> void:
         and source.troops == {"spearmen": 4} and target.troops == {"spearmen": 4}
         and source.tile == source_tile and target.tile == target_tile
         and source.heroes.size() == 3 and target.heroes.size() == 3
-        and source.movement_spent == Vector2i(3, 4) and target.movement_spent == Vector2i(3, 4),
+        and source.movement_spent == Vector2i(3, 4) and Movement.stack_spent(target, "spearmen") == Vector2i(3, 4),
         "adjacent armies hand off proportional origins without relocating, merging, or refreshing movement")
 
     var path := "user://army-transfer-%d.save" % Time.get_ticks_usec()
@@ -3846,7 +3848,7 @@ func _test_class_milestones() -> void:
     check(game.direction_cost(1, Vector2i.LEFT) == 4
         and game.reachable_tiles(1)[forest] == 4 and game.preview_route(1, forest).path == [forest],
         "Pathfinder applies the same forest cost to the dial, reachable tiles and route planning")
-    check(game.follow_route(1, forest) == forest and army.movement_spent == Vector2i(1, 10),
+    check(game.follow_route(1, forest) == forest and Movement.stack_spent(army, army.troops.keys().front()) == Vector2i(1, 10),
         "following the forest route charges the reduced fixed-point cost")
     army.tile = start
     check(game.direction_cost(1, Vector2i.UP) == 12, "Pathfinder still pays the swamp penalty")

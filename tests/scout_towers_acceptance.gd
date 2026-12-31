@@ -55,7 +55,7 @@ static func run(check: Callable) -> void:
     check.call(g.transfer_at_tower(1, t, "spearmen", 1, false) and not g.transfer_at_tower(1, t, "spearmen", 0, false) and a.troops.spearmen == n - 1, "one spear posted")
     a.movement_spent = Vector2i(0, 1)
     check.call(g.transfer_at_tower(1, t, "spearmen", 1, true) and not g.transfer_at_tower(1, t, "spearmen", 1, true) and a.troops.spearmen == n \
-        and a.movement_spent == Vector2i(1, 2), "retrieval preserves fatigue and count")
+        and Game.Movement.stack_spent(a, "spearmen") == Vector2i(1, 2), "retrieval preserves fatigue and count")
     g.transfer_at_tower(1, t, "spearmen", 1, false)
     a.tile = g.factions[1].capital.tile
     g.end_turn(1)

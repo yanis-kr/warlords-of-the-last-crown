@@ -31,6 +31,8 @@ static func describe(army: Dictionary, hero: Dictionary = {}) -> Dictionary:
             if Heroes.highest([candidate], "movement_bonus") == bonus:
                 givers.append(str(candidate.name))
     var whole := {"troops": troops, "heroes": heroes, "movement_spent": army.get("movement_spent", Vector2i(0, 1))}
+    if army.has("troop_spent"):
+        whole.troop_spent = army.troop_spent
     @warning_ignore("integer_division")
     return {
         "solo_base": Movement.INDEPENDENT_HERO_POINTS, "personal_bonus": personal,

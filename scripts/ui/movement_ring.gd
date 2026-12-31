@@ -24,6 +24,8 @@ const TRACK := Color(0.05, 0.04, 0.03, 0.55)
 static func describe(army: Dictionary) -> Dictionary:
 	var spent: Vector2i = army.get("movement_spent", Vector2i.ZERO)
 	var allowance: int = Movement.army_allowance(army)
+	if army.has("troop_spent"):
+		return describe_fraction(Movement.army_remaining(army), Vector2i(0, 1))
 	return describe_fraction(allowance, spent)
 
 static func describe_fraction(allowance_units: int, spent: Vector2i) -> Dictionary:
