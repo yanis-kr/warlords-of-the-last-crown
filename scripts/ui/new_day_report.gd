@@ -13,6 +13,7 @@ signal rumors_hidden
 const Movement = preload("res://scripts/core/movement.gd")
 const Battle = preload("res://scripts/core/battle.gd")
 const Artifacts = preload("res://scripts/core/artifacts.gd")
+const Production = preload("res://scripts/core/production.gd")
 const ArtAssets = preload("res://scripts/ui/art_assets.gd")
 const Motion = preload("res://scripts/ui/motion.gd")
 ## Within this many squares a battle in the open is told by its direction from a city.
@@ -93,10 +94,9 @@ func open(receipt: Dictionary, incoming_faction_name: String, settlement_names :
     _context = context
     _finished_once = false
     var turn: Vector2i = _receipt.get("turn", Vector2i.ZERO)
-    var week := int((turn.y - 1) / 5) + 1
-    var week_day := posmod(turn.y - 1, 5) + 1
     heading.text = "Day %d · %s" % [turn.y, incoming_faction_name]
-    summary.text = "Week %d · Day %d of 5" % [week, week_day]
+    summary.text = "Week %d · Day %d of %d" % [
+        Production.week_of(turn.y), Production.day_of_week(turn.y), Production.CYCLE_DAYS]
     details.text = "" if _context.get("tip_only", false) else "\n".join(receipt_lines(_receipt, settlement_names))
     _build_rows()
     var points := CityUi.unit(self)

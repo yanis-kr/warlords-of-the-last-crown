@@ -1,6 +1,7 @@
 extends RefCounted
 
 const NewDayReport = preload("res://scripts/ui/new_day_report.gd")
+const Production = preload("res://scripts/core/production.gd")
 
 static func run(check: Callable) -> void:
     var gate_a := Vector2i(6, 2)
@@ -46,6 +47,9 @@ static func run(check: Callable) -> void:
     report.open(receipt, "Rival Realm", {gate_a: "Rival Capital"})
     var correct_date := report.heading.text == "Day 11 · Rival Realm" \
         and report.summary.text == "Week 3 · Day 1 of 5"
+    var dates := [1, 5, 6, 10, 11].map(func(day: int) -> Array:
+        return [Production.week_of(day), Production.day_of_week(day)])
+    check.call(dates == [[1, 1], [1, 5], [2, 1], [2, 5], [3, 1]], "a week is five days and begins on Day 1 (#947)")
     var modal_blocks_map := report.visible and report.mouse_filter == Control.MOUSE_FILTER_STOP \
         and report.done.visible and report.done.custom_minimum_size.y >= 44
     report.done.pressed.emit()

@@ -22,6 +22,13 @@ const NEUTRAL_LINES := {
 }
 const DRAGON_CYCLE_DAYS := 10
 
+## A week is as long as a production cycle (TAD 5). Day 1 is the first day of Week 1.
+static func week_of(day: int) -> int:
+    return floori((day - 1) / float(CYCLE_DAYS)) + 1
+
+static func day_of_week(day: int) -> int:
+    return posmod(day - 1, CYCLE_DAYS) + 1
+
 static func advance_neutral(locations: Dictionary) -> void:
     for site: Dictionary in locations.values():
         var production: Dictionary = site.get("production", {})
