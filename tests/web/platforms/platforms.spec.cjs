@@ -61,7 +61,9 @@ test('@platform a campaign opens, moves and manages on this screen', async ({ pa
   await press('New Campaign');
   await fits('new campaign');
   await press('Start Campaign', 1500);
-  await press('Skip Introduction', 2500);
+  await press('Skip Introduction', 400);
+  await fits('skip the story');
+  await press('OK', 2500);
   await closeFirstTip(page, frame, { mouse });
   await fits('map');
   await shot('map');

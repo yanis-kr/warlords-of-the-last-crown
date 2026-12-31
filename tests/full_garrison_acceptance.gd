@@ -112,6 +112,17 @@ static func _screens(check: Callable, tree: SceneTree) -> void:
             await Exchange._settle(tree)
             var tab: Button = screen.tab_strip.buttons[screen.TAB_RECRUIT]
             check.call(tab.text == "Recruit (1)" and _gray(tab) == full and ("Garrison full" in tab.accessibility_description) == full, "full garrison: the Recruit tab, " + name)
+            if not full:  # five places left and gold for them: a real purchase fills the city, and the open screen says so at once
+                city.production.spearmen.reserve = 6
+                game.factions[1].gold = 1000
+                screen.tabs.current_tab = screen.TAB_RECRUIT
+                await Exchange._settle(tree)
+                check.call(not game.is_recruitment_full(1, city.tile), "full garrison: there is room before the purchase, " + name)
+                screen.recruit_tab.select_button.pressed.emit()
+                screen.recruit_tab.recruit_button.pressed.emit()
+                await Exchange._settle(tree)
+                screen.tabs.current_tab = screen.TAB_CITY
+                check.call(city.production.spearmen.reserve == 1 and _gray(tab) and tab.text == "Recruit (1)", "full garrison: buying the last places turns the tab gray, " + name)
             screen.back_button.pressed.emit()
         var off := Button.new()
         RealmUi.style_button(off)

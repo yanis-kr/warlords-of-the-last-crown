@@ -3,7 +3,7 @@
 const { test, expect } = require('../helpers/test.cjs');
 const H = require('./helpers.cjs');
 const { openGame } = require('../helpers/portrait.cjs');
-const { closeFirstTip, controlNames, tapControl } = require('../helpers/menu.cjs');
+const { closeFirstTip, controlNames, skipStory, tapControl } = require('../helpers/menu.cjs');
 
 const MENU = ['New Campaign', 'Hall of Fame', 'How to Play', 'Settings'];
 
@@ -64,7 +64,12 @@ test('@acceptance v0.14 New Campaign: the choices reach the game, and replacing 
   await tapControl(page, s.frame, 'Next', { wait: 1500 });
   await expect(s.frame.getByText('When he died, every lord reached', { exact: false })).toBeAttached();
   await H.shot(s, 'v014-menu-7-introduction-2');
-  await tapControl(page, s.frame, 'Skip Introduction', { wait: 1500 });
+  // The next picture comes by itself after about six seconds, and stands still behind the question of Skip (#927).
+  await expect(s.frame.getByText('At the Ancient Forge, its guardians', { exact: false })).toBeAttached({ timeout: 30000 });
+  await tapControl(page, s.frame, 'Skip Introduction', { wait: 600 });
+  await expect(s.frame.getByRole('button', { name: 'Show the story when a campaign starts' })).toHaveAttribute('aria-pressed', 'true');
+  await H.shot(s, 'v014-menu-7-skip');
+  await tapControl(page, s.frame, 'OK', { wait: 1500 });
   await closeFirstTip(page, s.frame);
   await expect(s.frame.getByRole('button', { name: 'End Turn', exact: true })).toBeVisible({ timeout: 60000 });
   await H.shot(s, 'v014-menu-8-first-turn');
@@ -91,7 +96,7 @@ test('@acceptance v0.14 New Campaign: the choices reach the game, and replacing 
   await tapControl(page, s.frame, 'New Campaign');
   for (const choice of ['Blue Kingdom: AI Hard', 'Orange Kingdom: Human']) await tapControl(page, s.frame, choice, { wait: 400 });
   await tapControl(page, s.frame, 'Start Campaign', { wait: 1500 });
-  await tapControl(page, s.frame, 'Skip Introduction', { wait: 1500 });  // every new campaign opens with the story (#923)
+  await skipStory(page, s.frame, { wait: 1500 });  // every new campaign opens with the story (#923)
   expect((await H.readSave(s.frame)).stamp, 'starting a campaign leaves the slot alone').toBe(before.stamp);
   await H.press(s, 'Menu');
   await H.shot(s, 'v014-menu-11-campaign-menu');

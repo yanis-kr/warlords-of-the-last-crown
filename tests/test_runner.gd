@@ -93,6 +93,7 @@ func _run_tests() -> void:
     await preload("res://tests/obelisk_acceptance.gd").run(check, self)
     await preload("res://tests/city_names_acceptance.gd").run(check, self)
     await preload("res://tests/full_garrison_acceptance.gd").run(check, self)
+    await preload("res://tests/story_acceptance.gd").run(check, self)
     preload("res://tests/city_walls_acceptance.gd").run(check, self)
     await preload("res://tests/hard_rival_acceptance.gd").run(check, self)
     preload("res://tests/rule_text_acceptance.gd").run(check, self)
@@ -4714,6 +4715,7 @@ func _test_campaign_introduction() -> void:
     check(intro.visible and intro.page == 0 and not instance.board.is_visible_in_tree()
         and instance.state.scenario_id == GameState.SMALL, "the next campaign opens with the story too, from its first painting")
     intro.skip_button.pressed.emit()
+    intro.ok_button.pressed.emit()
     for turned: int in intro.SCENES.size():
         instance._open_advanced_setup()
         instance.reward_choices.find_child("NewSmallCampaign", false, false).pressed.emit()
@@ -4722,6 +4724,7 @@ func _test_campaign_introduction() -> void:
             intro.begin_button.pressed.emit()
         check(intro.visible and intro.page == turned, "the story waits on painting %d" % (turned + 1))
         intro.skip_button.pressed.emit()
+        intro.ok_button.pressed.emit()
         check(not intro.visible and instance.board.is_visible_in_tree() and instance.state.snapshot() == small_opening,
             "Skip Introduction on painting %d opens the same unchanged first turn" % (turned + 1))
 
@@ -4733,7 +4736,7 @@ func _test_campaign_introduction() -> void:
         await process_frame
         check(intro.visible and not instance.handoff.visible and intro.begin_button.has_focus(),
             "Hot Seat campaign %d opens with the story before anybody is asked to take the device" % (campaign + 1))
-        for key: Key in [KEY_UP if intro._controls.vertical else KEY_LEFT, KEY_ENTER]:
+        for key: Key in [KEY_UP if intro._controls.vertical else KEY_LEFT, KEY_ENTER, KEY_ENTER]:
             for down: bool in [true, false]:
                 var press := InputEventKey.new()
                 press.keycode = key
@@ -4741,7 +4744,7 @@ func _test_campaign_introduction() -> void:
                 press.pressed = down
                 root.push_input(press)
             await process_frame
-        check(not intro.visible and instance.handoff.visible, "an arrow key and Enter skip it and lead to the first player's pass screen")
+        check(not intro.visible and instance.handoff.visible, "an arrow key, Enter and Enter for OK skip it and lead to the first player's pass screen")
         instance.ready_button.pressed.emit()
         instance._end_turn()
         _confirm_end_turn_warning(instance)
@@ -4755,6 +4758,7 @@ func _test_campaign_introduction() -> void:
     check(intro.visible and not instance.handoff.visible and instance.state.is_computer_turn(),
         "a computer-first campaign waits for the introduction before the computer plays")
     intro.skip_button.pressed.emit()
+    intro.ok_button.pressed.emit()
     await _await_enemy_turn(instance)
     check(not instance.handoff.visible and instance.state.player == 2 and instance.state.day == 1,
         "after the introduction the computer's first turn plays in the open and returns control to the human")
@@ -4782,6 +4786,7 @@ func _test_campaign_introduction() -> void:
         and not instance.board.is_visible_in_tree() and instance.state.scenario_id == GameState.STANDARD,
         "a configured Standard campaign shows the introduction before its first turn")
     instance.campaign_introduction.skip_button.pressed.emit()
+    instance.campaign_introduction.ok_button.pressed.emit()
     check(instance.board.is_visible_in_tree() and instance.state.player == 1,
         "the Standard campaign begins on its first human turn")
     instance.free()

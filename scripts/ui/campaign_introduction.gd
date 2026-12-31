@@ -1,13 +1,16 @@
 extends Control
 
 ## The illustrated story (#898): six paintings with a caption each, before every new campaign (#923) and again from
-## The Legend. Presentation only: Skip on any picture and Begin Campaign lead to the same first turn.
+## The Legend. Presentation only: Skip on any picture and Begin Campaign lead to the same first turn. The pictures turn by
+## themselves; the last one waits. Skipping asks whether the story shall open the next campaign too (#927).
 
 signal finished
 signal presentation_changed
 
 const UiStyle = preload("res://scripts/ui/ui_style.gd")
 const ReducedMotion = preload("res://scripts/ui/reduced_motion.gd")
+const BlockingWindow = preload("res://scripts/ui/blocking_window.gd")
+const PREFERENCE_PATH := "user://preferences.cfg"
 
 const SCENES: Array[Dictionary] = [
     {"art": "res://assets/story/01-first-kingdom.webp",
@@ -24,6 +27,11 @@ const SCENES: Array[Dictionary] = [
         "caption": "It is said that one ruler will reforge the Crown and unite the land. Conquer your rivals or reclaim the Crown. The fate of the kingdom is yours to decide."},
 ]
 const FADE_SECONDS := 0.6
+## A picture stays this long, and longer where its caption takes more at this many words a minute.
+const LEAST_SECONDS := 5.0
+const WORDS_PER_MINUTE := 200.0
+## A tap meant for Next does nothing for a moment when the last picture has just come by itself.
+const MISTAP_SECONDS := 0.7
 const ZOOM_SECONDS := 14.0
 const ZOOM := 0.06
 ## At least this part of a painting's height is always seen, and what is cut off comes mostly from its dark foot.
@@ -32,12 +40,39 @@ const LEAST_SEEN := 0.66
 const LEAST_WIDTH := 0.8
 const CROP_FROM_TOP := 0.3
 
+## The box in the window behind Skip: a square with a tick, large enough for a finger.
+class Tick extends CheckBox:
+    var side := 24.0
+
+    func fit(points: float, touch: float) -> void:
+        side = 24.0 * points
+        for icon: String in ["checked", "unchecked", "checked_disabled", "unchecked_disabled"]:
+            add_theme_icon_override(icon, ImageTexture.create_from_image(Image.create_empty(int(side), int(side), false, Image.FORMAT_RGBA8)))
+        add_theme_constant_override("h_separation", int(12.0 * points))
+        custom_minimum_size.y = maxf(48.0 * points, touch)
+        queue_redraw()
+
+    func _draw() -> void:
+        var box := Rect2(Vector2(get_theme_stylebox("normal").content_margin_left, (size.y - side) / 2.0), Vector2(side, side))
+        draw_rect(box, RealmUi.GOLD_FILL if button_pressed else RealmUi.PLATE_DOWN)
+        draw_rect(box, RealmUi.GOLD, false, side / 12.0)
+        if button_pressed:
+            draw_polyline(PackedVector2Array([box.position + Vector2(0.22, 0.52) * side, box.position + Vector2(0.43, 0.73) * side,
+                box.position + Vector2(0.79, 0.28) * side]), RealmUi.ON_GOLD, side / 8.0, true)
+
+var preference_path := PREFERENCE_PATH
 var page := 0
 var replay := false  # opened from The Legend, not before a campaign
 var story: Label
 var begin_button: Button  # Next, and Begin Campaign on the last picture
 var skip_button: Button
 var picture_rect := Rect2()
+var question: BlockingWindow  # opened by Skip
+var show_again: Tick
+var ok_button: Button
+var _question_words: Label
+var _came_alone := false  # this picture was not asked for
+var _away := false  # the app is in the background
 var _controls: BoxContainer
 var _textures := {}
 var _before := -1  # the picture that fades out
@@ -60,14 +95,77 @@ func _ready() -> void:
     _controls = BoxContainer.new()
     _controls.mouse_filter = Control.MOUSE_FILTER_IGNORE
     add_child(_controls)
-    skip_button = _control("SkipIntroduction", _finish)
+    skip_button = _control("SkipIntroduction", _skip)
     begin_button = _control("BeginCampaign", _next)
+    _build_question()
     resized.connect(func() -> void: fit(_unit))
     set_process(false)
 
+## Whether a new campaign opens with the story: the player's choice on this device, on until told otherwise.
+static func enabled(path := PREFERENCE_PATH) -> bool:
+    var config := ConfigFile.new()
+    if config.load(path) != OK:
+        return true
+    var value: Variant = config.get_value("story", "enabled", true)
+    return value if value is bool else true
+
+static func save(on: bool, path := PREFERENCE_PATH) -> void:
+    var config := ConfigFile.new()
+    config.load(path)  # keeps the other preferences
+    config.set_value("story", "enabled", on)
+    config.save(path)
+
+func _build_question() -> void:
+    question = BlockingWindow.new()
+    question.name = "SkipStory"
+    var center := CenterContainer.new()
+    center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    question.add_child(center)
+    var frame := PanelContainer.new()
+    frame.name = "SkipStoryFrame"
+    question.frame = frame
+    center.add_child(frame)
+    var column := VBoxContainer.new()
+    frame.add_child(column)
+    _question_words = CityUi.label(tr("Skip the story"), 20, RealmUi.GOLD, true)
+    _question_words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    column.add_child(_question_words)
+    show_again = Tick.new()
+    show_again.name = "ShowStoryAgain"
+    show_again.text = tr("Show the story when a campaign starts")
+    show_again.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    show_again.toggled.connect(func(_on: bool) -> void: presentation_changed.emit())
+    column.add_child(show_again)
+    ok_button = Button.new()
+    ok_button.name = "SkipStoryOk"
+    ok_button.text = tr("OK")
+    ok_button.pressed.connect(_skip_confirmed)
+    column.add_child(ok_button)
+    question.first_focus = ok_button
+    question.visibility_changed.connect(func() -> void: presentation_changed.emit())
+    add_child(question)
+
+## Skip before a campaign asks about the next ones; the story stands still meanwhile. Escape or a tap beside the window
+## leads back to the story.
+func _skip() -> void:
+    if replay:
+        _finish()
+        return
+    show_again.set_pressed_no_signal(true)
+    show_again.queue_redraw()
+    question.show()
+
+func _skip_confirmed() -> void:
+    save(show_again.button_pressed, preference_path)
+    question.hide()
+    _finish()
+
 func open(css_unit: float, again := false) -> void:
     replay = again
+    question.hide()
     _before = -1
+    _came_alone = false
     show()
     _turn_to(0)
     fit(css_unit)
@@ -90,6 +188,21 @@ func fit(css_unit: float) -> void:
     var tall := maxf(52.0 * _unit, UiStyle.touch_px(self))
     for button: Button in [skip_button, begin_button]:
         button.custom_minimum_size.y = tall
+
+    question.frame.add_theme_stylebox_override("panel", RealmUi.window_style(18.0 * _unit))
+    question.frame.custom_minimum_size.x = minf(size.x - margin * 2.0, 340.0 * _unit)
+    question.frame.get_child(0).add_theme_constant_override("separation", int(gap))
+    _question_words.add_theme_font_size_override("font_size", int(20 * _unit))
+    RealmUi.style_button(show_again, false, int(17 * _unit))
+    for state: String in ["pressed", "hover_pressed"]:  # only the box turns gold; the gold button is OK
+        show_again.add_theme_stylebox_override(state, show_again.get_theme_stylebox("normal"))
+    for color_name: String in ["font_pressed_color", "font_hover_pressed_color"]:
+        show_again.add_theme_color_override(color_name, RealmUi.TEXT)
+    for color_name: String in ["font_color", "font_hover_color", "font_focus_color"]:
+        show_again.add_theme_color_override(color_name, RealmUi.TEXT)
+    show_again.fit(_unit, UiStyle.touch_px(self))
+    RealmUi.style_button(ok_button, true, int(18 * _unit))
+    ok_button.custom_minimum_size.y = tall
 
     var full := size.y + insets.y + insets.w  # the painting reaches the edges of the glass
     var picture := Vector2(minf(full / 1.5, size.x * 0.5), full)
@@ -119,15 +232,39 @@ func fit(css_unit: float) -> void:
     _controls.size = Vector2(width, controls)
     queue_redraw()
 
+## How long a picture stays before the next one comes by itself; 0 for the last, which waits.
+static func seconds(index: int) -> float:
+    if index >= SCENES.size() - 1:
+        return 0.0
+    var words: int = TranslationServer.translate(SCENES[index].caption).split(" ", false).size()
+    return maxf(LEAST_SECONDS, words * 60.0 / WORDS_PER_MINUTE)
+
+## A screen reader needs its own time for each caption. Only some platforms tell whether one is in use.
+static func _read_aloud() -> bool:
+    return DisplayServer.has_method("accessibility_screen_reader_active") and int(DisplayServer.call("accessibility_screen_reader_active")) == 1
+
+func _notification(what: int) -> void:
+    if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_RESUMED:
+        _away = what == NOTIFICATION_APPLICATION_PAUSED  # a hidden browser tab draws no frames, so there it stops by itself
+
 func _process(delta: float) -> void:
-    _shown += minf(delta, 0.1)  # a slow frame does not swallow the fade
+    if _away or question.visible:
+        return
+    _shown += minf(delta, 0.1)  # a slow frame does not swallow the fade, and a long stop skips no picture
     if _shown >= FADE_SECONDS:
         _before = -1
         if page + 1 < SCENES.size():
             _art(page + 1)  # ready before the next tap, and loaded when nothing moves much
-    if _shown >= (FADE_SECONDS if ReducedMotion.enabled() else ZOOM_SECONDS):
+    var stays := seconds(page)
+    if stays > 0.0 and _shown >= stays and not _read_aloud():
+        _came_alone = true
+        _turn()
+        return
+    var moving := _shown < (FADE_SECONDS if ReducedMotion.enabled() else ZOOM_SECONDS)
+    if moving or _shown < FADE_SECONDS + 0.2:
+        queue_redraw()
+    elif stays == 0.0:
         set_process(false)
-    queue_redraw()
 
 func _gui_input(event: InputEvent) -> void:
     # A tap on the painting turns the page too, but never begins the campaign.
@@ -189,8 +326,13 @@ func _turn_to(index: int) -> void:
 
 func _next() -> void:
     if page + 1 >= SCENES.size():
-        _finish()
+        if not _came_alone or _shown >= MISTAP_SECONDS:
+            _finish()
         return
+    _came_alone = false
+    _turn()
+
+func _turn() -> void:
     _before = -1 if ReducedMotion.enabled() else page
     _turn_to(page + 1)
 

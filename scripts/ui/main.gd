@@ -5577,7 +5577,8 @@ func _present_new_campaign() -> void:
     autosave_warning = ""
     _mark_progress()
     _autosave()
-    if show_campaign_introduction:
+    if show_campaign_introduction and CampaignIntroduction.enabled(start_menu.preference_path):
+        campaign_introduction.preference_path = start_menu.preference_path
         board_and_controls.hide()
         campaign_introduction.open(ui_unit)
     else:
@@ -6690,7 +6691,7 @@ func _sync_web_semantics() -> void:
                 settlement_text.append(label.text)
     if campaign_introduction.is_visible_in_tree():  # read aloud when the page turns
         route_status = campaign_introduction.story.text
-    for screen: Control in [start_menu, confirm_dialog, guided_bar, handoff]:
+    for screen: Control in [start_menu, confirm_dialog, campaign_introduction.question, guided_bar, handoff]:
         if screen.is_visible_in_tree():
             for label: Label in screen.find_children("*", "Label", true, false):
                 if label.is_visible_in_tree() and not label.text.is_empty():
