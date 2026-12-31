@@ -2735,7 +2735,7 @@ func _test_capital_transfers() -> void:
     game.move_direction(1, Vector2i.LEFT)
     check(game.movement_left(1) == 28, "moving out and back consumes 1 MP")
     check(game.transfer_at_capital(1, "spearmen", 8, false) and hero.troops.is_empty()
-        and game.movement_left(1) == 42, "lone Warlord retains the spent fraction with its 12 MP allowance")
+        and game.movement_left(1) == 44, "a Warlord who spent one point has eleven left alone")
     check(game.transfer_at_capital(1, "spearmen", 8, true) and capital.garrison.is_empty()
         and game.movement_left(1) == 28, "reattaching troops restores zero movement")
     var approach: Vector2i = capital.tile + Vector2i.RIGHT
@@ -2744,8 +2744,8 @@ func _test_capital_transfers() -> void:
     game.move_direction(1, Vector2i.LEFT)
     game.terrain[approach] = Terrain.ROAD
     check(game.movement_left(1) == 22 and game.transfer_at_capital(1, "spearmen", 8, false)
-        and game.movement_left(1) == 33, "spent fraction is preserved after further ground travel")
-    check(game.move_direction(1, Vector2i.RIGHT) and game.movement_left(1) == 31,
+        and game.movement_left(1) == 38, "the hero and Spearmen each spent two and a half points")
+    check(game.move_direction(1, Vector2i.RIGHT) and game.movement_left(1) == 36,
         "hero can travel without ordinary troops")
     game.end_turn(1)
     game.end_turn(2)
@@ -2756,7 +2756,7 @@ func _test_capital_transfers() -> void:
     game.move_direction(1, Vector2i.ONE)
     game.move_direction(1, -Vector2i.ONE)
     check(game.movement_left(1) == 23 and game.transfer_at_capital(1, "spearmen", 8, false)
-        and game.movement_left(1) == 34 and game.transfer_at_capital(1, "spearmen", 8, true)
+        and game.movement_left(1) == 39 and game.transfer_at_capital(1, "spearmen", 8, true)
         and game.movement_left(1) == 23, "rounded display does not change exact movement carryover")
 
 func _mount_campaign_fixture(instance) -> void:
