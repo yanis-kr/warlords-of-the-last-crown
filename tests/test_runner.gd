@@ -2999,7 +2999,7 @@ func _test_multiple_armies() -> void:
     check(game.split_army(1, 1, {"spearmen": 4}, destination), "one hero can depart with assigned troops")
     var detached: Dictionary = game.factions[1].armies[game.army_id_at(1, destination)]
     check(detached.heroes[0].id == 1 and detached.troops == {"spearmen": 4}
-        and detached.movement_spent == Vector2i(7, 48) and Movement.stack_spent(detached, "spearmen") == Vector2i(5, 8)
+        and detached.movement_spent == Vector2i(1, 8) and Movement.stack_spent(detached, "spearmen") == Vector2i(5, 8)
         and merged.movement_spent == Vector2i(1, 2)
         and merged.troops == {"spearmen": 6, "archers": 8},
         "split conserves troops and charges the departing army for its step")
@@ -3847,7 +3847,7 @@ func _test_class_milestones() -> void:
     check(game.direction_cost(1, Vector2i.LEFT) == 4
         and game.reachable_tiles(1)[forest] == 4 and game.preview_route(1, forest).path == [forest],
         "Pathfinder applies the same forest cost to the dial, reachable tiles and route planning")
-    check(game.follow_route(1, forest) == forest and army.movement_spent == Vector2i(1, 10),
+    check(game.follow_route(1, forest) == forest and Movement.stack_spent(army, army.troops.keys().front()) == Vector2i(1, 10),
         "following the forest route charges the reduced fixed-point cost")
     army.tile = start
     check(game.direction_cost(1, Vector2i.UP) == 12, "Pathfinder still pays the swamp penalty")

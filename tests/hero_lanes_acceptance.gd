@@ -157,6 +157,14 @@ static func _swapping(check: Callable) -> void:
 static func _independent_moves(check: Callable) -> void:
     var f := _city()
     var game = f.game
+    _fill(f.first, {"spearmen": 2, "cavalry": 1})
+    Movement.pay(f.first, 4)
+    check.call(game.lane(1, f.one).movement == {"hero": 44, "spearmen": 28, "cavalry": 60},
+        "lanes: one point costs each fresh member one point")
+    check.call(_change(game, f.gate, f.one, [{"spearmen": 10, "archers": 6, "cavalry": 1}, {"spearmen": 2}]).success
+        and game.lane(1, f.gate).movement.cavalry == 60, "lanes: returning cavalry retain fifteen moves")
+    f = _city()
+    game = f.game
     _fill(f.first, {})
     f.first.heroes[0].movement_bonus = 1
     f.first.movement_spent = Vector2i(3, 13)

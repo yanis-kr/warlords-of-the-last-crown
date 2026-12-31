@@ -93,14 +93,14 @@ static func set_stacks(army: Dictionary, stacks: Dictionary) -> void:
 
 static func pay(army: Dictionary, cost: int) -> void:
     var stacks := {}
-    if army.has("troop_spent"):
+    if not army.troops.is_empty():
         var bonus := Heroes.highest(army.heroes, "movement_bonus") * UNITS_PER_POINT
         for troop: String in army.troops:
             stacks[troop] = _charge(stack_spent(army, troop), TROOPS[troop].points * UNITS_PER_POINT + bonus, cost)
     if army.has("hero_spent"):
         var fractions := hero_fractions(army)
         for id: int in fractions:
-            fractions[id] = _charge(fractions[id], _hero_budget(army), cost)
+            fractions[id] = _charge(fractions[id], hero_budget(army), cost)
         set_heroes(army, fractions)
     else:
         army.movement_spent = spend(army, cost)
@@ -115,13 +115,11 @@ static func greater_spent(first: Vector2i, second: Vector2i) -> Vector2i:
 
 static func spend(army: Dictionary, cost: int) -> Vector2i:
     # Store the fraction exactly so composition swaps never compound rounding.
-    return _charge(army.movement_spent, _hero_budget(army), cost)
+    return _charge(army.movement_spent, hero_budget(army), cost)
 
-static func _hero_budget(army: Dictionary) -> int:
+static func hero_budget(army: Dictionary) -> int:
     var budget := army_allowance(army)
-    if army.has("troop_spent"):
-        budget = maxi(budget, (INDEPENDENT_HERO_POINTS + Heroes.highest(army.heroes, "movement_bonus")) * UNITS_PER_POINT)
-    return budget
+    return maxi(budget, (INDEPENDENT_HERO_POINTS + Heroes.highest(army.heroes, "movement_bonus")) * UNITS_PER_POINT)
 
 static func _charge(spent_fraction: Vector2i, budget: int, cost: int) -> Vector2i:
     var numerator := spent_fraction.x * budget + cost * spent_fraction.y

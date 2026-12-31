@@ -2352,6 +2352,8 @@ func _apply_survivors(faction_id: int, army_id: int, survivors: Dictionary) -> v
         return
     var shares := HeroLanes.of(armies[army_id])
     armies[army_id].heroes = survivors.heroes.duplicate(true)
+    if armies[army_id].has("hero_spent"):
+        Movement.inherit_group(armies[army_id], armies[army_id])
     if survivors.heroes.size() == 1:
         armies[army_id].erase("combined_number")
     # A fallen hero's troops follow the heroes who are left.
@@ -4194,7 +4196,21 @@ func level_up_hero(acting_player: int, hero_id: int, target_level: int, attribut
         return false
     var new_allowance := Movement.army_allowance(army)
     if new_allowance != allowance:
-        army.movement_spent = Movement.after_allowance_gain(army.movement_spent, allowance, new_allowance)
+        var fractions := Movement.hero_fractions(army)
+        var gain := new_allowance - allowance
+        var hero_budget := Movement.hero_budget(army) if army.has("troop_spent") else new_allowance
+        for id: int in fractions:
+            fractions[id] = Movement.after_allowance_gain(fractions[id], hero_budget - gain, hero_budget)
+        if army.has("troop_spent"):
+            var bonus := Heroes.highest(army.heroes, "movement_bonus") * Movement.UNITS_PER_POINT
+            var stacks := {}
+            for troop: String in army.troops:
+                var budget: int = Movement.TROOPS[troop].points * Movement.UNITS_PER_POINT + bonus
+                stacks[troop] = Movement.after_allowance_gain(Movement.stack_spent(army, troop), budget - gain, budget)
+            Movement.set_heroes(army, fractions)
+            Movement.set_stacks(army, stacks)
+        else:
+            Movement.set_heroes(army, fractions)
     var milestone: Dictionary = Heroes.MILESTONES.get(hero.class, {}).get(hero.level, {})
     if not milestone.is_empty():
         _record_hero_event(hero, "Class milestone", army.tile, milestone.title)
