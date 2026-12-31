@@ -148,6 +148,21 @@ static func _map(check: Callable, tree: SceneTree, map: int) -> void:
             _back(instance)
             if not in_gate:
                 game.factions[game.player].armies[resident_id] = resident
+    # With the way already shown the first of two quick taps sends the hero; the second must not open the city as well.
+    for square: Vector2i in [home, wall]:
+        ranger.tile = second
+        ranger.movement_spent = Vector2i(0, 1)
+        game.factions[game.player].armies.erase(resident_id)
+        instance._clear_selection()
+        instance._focus_hero_from_carousel(walker, ranger.heroes[0].id)
+        _wait(instance)
+        _tap(board, square)
+        _wait(instance)
+        _tap(board, square)
+        _tap(board, square)
+        check.call(ranger.tile == home and not city.visible, "%s: a double tap with the way shown only sends the hero" % size)
+        _back(instance)
+        game.factions[game.player].armies[resident_id] = resident
     # The hero has a way but no movement left today: nobody can be sent, so the city opens.
     resident.tile = home
     ranger.tile = second
@@ -159,6 +174,14 @@ static func _map(check: Callable, tree: SceneTree, map: int) -> void:
         _tap(board, square)
         _tap(board, square)
         check.call(ranger.tile == second and opened.call(), "%s: with a tired hero selected a double tap opens the city" % size)
+        _back(instance)
+        instance._focus_hero_from_carousel(walker, ranger.heroes[0].id)
+        _wait(instance)
+        _tap(board, square)
+        _wait(instance)
+        _tap(board, square)
+        _tap(board, square)
+        check.call(ranger.tile == second and opened.call(), "%s: also with the way already shown" % size)
         _back(instance)
     # Holding opens the city, also with a hero selected who could walk there, and lifting the finger does nothing more.
     for mouse: bool in [false, true]:
