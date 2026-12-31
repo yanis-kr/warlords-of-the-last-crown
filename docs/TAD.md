@@ -179,7 +179,7 @@ One round of all kingdoms is one day, and the first is Day 1. Every kingdom has 
 
 ## 6.1 Squares
 
-The map is made of squares, and armies move in eight directions. A straight step costs the terrain's cost, a diagonal step one and a half times that. An army on foot cannot move diagonally between two impassable neighbors. No diagonal step leads onto or off the road to a watchtower for those on foot. The steps in and out of a gate do not count as blocked by its walls. Movement is stored in quarter points and always shown as remaining / maximum, with decimals.
+The map is made of squares, and armies move in eight directions. A straight step costs the terrain's cost, a diagonal step one and a half times that. An army on foot cannot move diagonally between two impassable neighbors. Those on foot enter and leave the road to a watchtower only along its line, never diagonally or from the side. The steps in and out of a gate do not count as blocked by its walls. Movement is stored in quarter points and always shown as remaining / maximum, with decimals.
 
 Armies of one kingdom may share a square (section 33.5). Armies of different kingdoms never do.
 
@@ -1154,7 +1154,7 @@ The lesson is an ordinary campaign of its own, shown and played with the real co
 
 - A device has one autosave and three slots, shared by all campaigns. A new campaign starts the autosave; it never writes to a slot.
 - End Turn saves the next person's turn after the computers have played, or the final outcome. In Hot Seat that happens before the pass screen. An End Turn that is canceled or refused saves nothing.
-- Saving asks for a slot and asks before replacing a different campaign. Loading asks once, yes or no, when progress would be lost. Leaving with unsaved progress asks first. A failed save is told and can be repeated.
+- Saving asks for a slot, and asks again before it replaces a filled one. Loading asks once, yes or no, when progress would be lost. Leaving with unsaved progress asks first. A failed save is told and can be repeated.
 - The lists show for every save its campaign, map, week, day, kingdom and time, or that it is empty or cannot be read. A damaged slot may return to its last good version.
 - A shared campaign always resumes behind the pass screen. A report not yet read stays.
 - The one save of versions before the slots is in Slot 1.
