@@ -506,6 +506,8 @@ Use landscape-first iPhone presentation, adaptive iPad and desktop layouts, safe
 
 Tap a destination to preview the route, then confirm with a second tap or explicit Move control. Selecting a hostile object opens the confirmation in section 12.6 instead of issuing a movement or attack command. Tapping any visible part of a castle selects the whole settlement or routes the selected army to its gate. Provide a recenter control. Panning and zooming never issue movement commands.
 
+**City names on the map (1.0.0, #928).** Every city whose gate the kingdom has explored, own, rival or neutral, shows its name centered below its walls, dimmed under fog of war. The name says nothing about the owner. It lies on the ground: sites, heroes, routes and forecasts are drawn over it, and a tap on it acts on the square beneath. The letters grow with the zoom: from 11 to 16 CSS pixels on a phone and from about 13 to 20 on a tablet or computer. All names are hidden when a square is smaller than about 24 CSS pixels on a phone, 30 on larger screens.
+
 ## 7.2 Current-turn movement range
 
 While a mobile hero/army is selected, keep safely reachable terrain at normal brightness and slightly desaturate or dim terrain outside its remaining current-turn movement allowance. Use the engine's reachable-tile calculation, not a geometric radius.
