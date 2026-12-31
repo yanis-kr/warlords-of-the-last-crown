@@ -36,7 +36,7 @@ Notes in art manifests, provenance records, evidence and closed issues that name
 | 4.6 Classic | → 4.6 |
 | 5–5.2 Time | → 5 |
 | 6.1–6.7 Movement | → 6.1–6.7 |
-| 6.8 Permanent map objects | → 14.7, 24.5 |
+| 6.8 Permanent map objects | → 14.7, 24.4 |
 | 7–7.3 Interface and fog | → 7, 31, 28.6 |
 | 8–8.4 Troops | → 8 |
 | 9–9.10 Heroes | → 9 (prices and Tavern 9.2, leadership 9.3, stacking 9.4, limit 9.5, scouting 9.10) |
