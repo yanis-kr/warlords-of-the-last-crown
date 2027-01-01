@@ -36,13 +36,14 @@ static func run(check: Callable, _tree: SceneTree) -> void:
         check.call(not goes_home.call(), "%s: nor are troops the army may not take" % scenario)
     _trip(check)
     _home_command(check)
+    _home_guard(check)
     _campaign_plan(check)
     _two_gates(check)
 
-## On Extra Small one of two Hard heroes stays at the capital for the opening days (#901).
+## On Extra Small one of two Hard heroes stays at the capital for the whole campaign (#901, #957).
 static func _home_command(check: Callable) -> void:
-    for case: Array in [[Game.AiDifficulty.HARD, 4, true], [Game.AiDifficulty.HARD, AI.HOME_COMMAND_DAYS, true],
-            [Game.AiDifficulty.HARD, AI.HOME_COMMAND_DAYS + 1, false], [Game.AiDifficulty.NORMAL, 4, false]]:
+    for case: Array in [[Game.AiDifficulty.HARD, 4, true], [Game.AiDifficulty.HARD, 10, true],
+            [Game.AiDifficulty.HARD, 30, true], [Game.AiDifficulty.NORMAL, 4, false]]:
         var game := _two_heroes(case[0], case[1])
         var home: Vector2i = game.factions[1].capital.tile
         var stock: int = game.factions[1].capital.production.spearmen.reserve
@@ -92,6 +93,54 @@ static func _home_command(check: Callable) -> void:
     alone.ai_difficulties[1] = Game.AiDifficulty.HARD
     AI.play_turn(alone)
     check.call(alone.factions[1].armies.values()[0].tile != alone.factions[1].capital.tile, "a single hero still explores from the first day")
+
+## On Extra Small Hard goes out only while its capital keeps a guard (#957).
+static func _home_guard(check: Callable) -> void:
+    for case: Array in [[Game.AiDifficulty.HARD, AI.HOME_GUARD_DAY - 1, false], [Game.AiDifficulty.HARD, AI.HOME_GUARD_DAY, true],
+            [Game.AiDifficulty.NORMAL, AI.HOME_GUARD_DAY, false]]:
+        var game := _one_hero(case[0], case[1], {"spearmen": 30}, {"spearmen": 5})
+        check.call((AI._missing_guard(game, game._selected_armies[1]) == AI.HOME_GUARD - 5) == case[2],
+            "difficulty %d, day %d: the capital %s a guard" % [case[0], case[1], "wants" if case[2] else "does not ask for"])
+    var away := _one_hero(Game.AiDifficulty.HARD, AI.HOME_GUARD_DAY, {"spearmen": 30}, {"spearmen": 5})
+    var gate: Vector2i = away.factions[1].capital.tile
+    away.factions[1].capital.production.spearmen.reserve = 0
+    away.selected_army(1).tile = gate + Vector2i(3, 0)
+    away._update_scouting(1)
+    AI.play_turn(away)
+    check.call(away.factions[1].armies.values()[0].tile == gate, "an army comes back to a capital that is nearly empty: %s, gate %s" % [away.factions[1].armies.values()[0].tile, gate])
+    # A large army leaves the guard and goes; a small one stays itself.
+    for case: Array in [[{"spearmen": 60, "archers": 30}, true], [{"spearmen": 30}, false]]:
+        var game := _one_hero(Game.AiDifficulty.HARD, 12, case[0], {"spearmen": 5})
+        game.factions[1].capital.production.spearmen.reserve = 0
+        game.factions[1].gold = 0
+        AI.play_turn(game)
+        var army: Dictionary = game.factions[1].armies.values()[0]
+        var guard: int = Game.Movement.leadership_used(game.factions[1].capital.garrison)
+        check.call((army.tile != gate) == case[1] and (guard >= AI.HOME_GUARD) == case[1],
+            "an army of %s %s: garrison %d" % [case[0], "leaves a guard and goes" if case[1] else "is the guard", guard])
+    # City Walls come before a second hero.
+    var works := _one_hero(Game.AiDifficulty.HARD, 2, {"spearmen": 20}, {"spearmen": 10})
+    works.factions[1].capital.buildings.append("Archery Range")
+    works.factions[1].gold = 800
+    works.select_army(1, works.factions[1].armies.keys()[0])
+    AI._develop_kingdom(works)
+    check.call(works.factions[1].capital.pending_construction.get("building") == "City Walls" and works.active_hero_count(1) == 1,
+        "Hard starts City Walls before it hires: %s" % works.factions[1].capital.pending_construction)
+
+static func _one_hero(level: int, day: int, troops: Dictionary, garrison: Dictionary) -> Game:
+    var game := Game.new(1, 3, Game.EXTRA_SMALL)
+    game.ai_difficulties[1] = level
+    game.day = day
+    var army := game.selected_army(1)
+    army.heroes[0].leadership = 200
+    army.troops = troops.duplicate()
+    army.troop_origins = Game.TroopRoster.from_counts(troops, "Human")
+    var capital: Dictionary = game.factions[1].capital
+    army.tile = capital.tile
+    capital.garrison = garrison.duplicate()
+    capital.garrison_origins = Game.TroopRoster.from_counts(garrison, "Human")
+    game._update_scouting(1)
+    return game
 
 static func _two_heroes(level: int, day: int) -> Game:
     var game := Game.new(1, 3, Game.EXTRA_SMALL)

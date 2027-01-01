@@ -141,7 +141,7 @@ All levels use the same scouting, estimates, commands and battle rules as a play
 - A kingdom without a Tavern in any city builds one once it has 800 gold and room for another hero. This holds for every level.
 - On day one Hard, on every map but Extra Small, and Normal, when it knows a hostile army, may build an Archery Range and wait for its Archers instead of marching. On Extra Small Normal gives this up only for a goal its hero sees; what only its city sees can wait a day (#922).
 - On every map but Extra Small, Hard builds Stables, then City Walls, in an unattended capital and keeps troops worth 24 leadership there after day one (#809). It sends distant expeditions from day 3, returns to an own city that would fill at least a fifth of an army's leadership, and hires no further hero at an unattended, quiet capital until troops worth 16 leadership stand there beyond the 24.
-- On Extra Small, through day 10, a Hard rival with more than one army keeps one at its capital. It recruits there, takes up to half of each larger garrison group a day, and attacks a clearly weaker army beside the gate when it can step back the same day (#901).
+- On Extra Small Hard holds its capital first (#957). Once the Archery Range stands it builds City Walls before it hires a second hero. From day 4 it wants troops worth 40 leadership at the capital: an army returns while they are missing, and one that is large enough leaves them there and goes out with at least 45. Of several armies at the capital the one with the lowest leadership limit stays. It recruits there, takes what the garrison has beyond the 40, and attacks a clearly weaker army beside the gate when it can step back the same day (#901). Threats and clear chances come first.
 - Watchtowers are in chapter 25.
 
 **The Hard campaign plan (2026-12-29, #908).** On every map but Extra Small, Hard gathers strength before it marches. Threats and clear chances come first; then:
@@ -1232,6 +1232,7 @@ The rule stands in the section; this list says when and where it was decided.
 | 2026-12-30 | #933 | City Hall experience | 14.4 |
 | 2026-12-30 | #934 | One design document | – |
 | 2026-12-30 | #936 | Recruit in a full city | 31.5 |
+| 2027-01-01 | #957 | Hard holds its capital on Extra Small | 4.4 |
 
 **Still open for tuning,** without a decision to change them: scouting tiers and forecast limits, the levels of the computer rivals, the numbers of guards, target lengths, prices of return.
 

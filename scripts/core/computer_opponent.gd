@@ -9,8 +9,12 @@ const BUILD_ORDER := ["Barracks", "Archery Range", "Market", "Town Hall", "Stabl
 const ARMY_RECRUITS := ["archers", "spearmen", "cavalry", "heavy_shooters", "giant_eagles", "dragons"]
 const CAPITAL_RESERVE := 24
 const FIELD_MINIMUM := 16
-## On Extra Small a Hard rival with a second hero keeps one at its capital through this day (#901).
-const HOME_COMMAND_DAYS := 10
+## On Extra Small a Hard rival wants troops worth this much leadership at its capital, from this day on (#957). The
+## first strike of a rival can arrive a day later.
+const HOME_GUARD := 40
+const HOME_GUARD_DAY := 4
+## An army that leaves troops as a guard keeps at least this much leadership for the field.
+const GUARD_FIELD_FORCE := 45
 const LEVEL_CHOICES := ["leadership", "attack_bonus", "movement_bonus", "defense_bonus", "scouting"]
 const NO_TARGET := Vector2i(-1, -1)
 const DEFENSE_RANGE := 3
@@ -409,6 +413,8 @@ static func _form_column(game: GameState, army_id: int) -> void:
 # Preserve a core guard after the opening expedition, even before a rival is visible.
 static func _deployable(game: GameState, city: Dictionary) -> int:
     var used := Movement.leadership_used(city.garrison)
+    if _holds_capital(game) and game.day > 1 and city.tile == game.factions[game.player].capital.tile:
+        return maxi(0, used - HOME_GUARD)
     if _presses(game) and game.day > 1 and city.tile == game.factions[game.player].capital.tile:
         return maxi(0, used - CAPITAL_RESERVE)
     return used
@@ -456,6 +462,7 @@ static func _play_army(game: GameState, army_id: int) -> void:
     if _mobilize(game):
         return
     _form_column(game, army_id)
+    _post_guard(game, army_id)
     if _commands_home(game, army_id):
         _hold_home(game)
         return
@@ -486,6 +493,11 @@ static func _play_army(game: GameState, army_id: int) -> void:
         var order := _response(game, army, visited)
         if order.is_empty():
             order = _return_for_troops(game, army, visited)
+        if order.is_empty() and _missing_guard(game, army_id) > 0:
+            var gate: Vector2i = game.factions[game.player].capital.tile
+            if army.tile == gate:
+                return
+            order = _approach(game, game._movement_plan(game.player), gate, true, visited)
         if order.get("hold", false):
             return
         if order.has("move"):
@@ -523,16 +535,52 @@ static func _play_army(game: GameState, army_id: int) -> void:
         if next == NO_TARGET or _walk(game, next) == start:
             return
 
-## While another army explores, whoever stands at the capital leads its defense instead of walking off and leaving it
-## almost empty (#901). Later both go for the Crown. The other maps have a guard of their own (_deployable).
-static func _commands_home(game: GameState, army_id: int) -> bool:
-    if game.scenario_id != GameState.EXTRA_SMALL or game.ai_difficulty(game.player) != AiDifficulty.HARD \
-            or game.day > HOME_COMMAND_DAYS:
-        return false
+## A Hard rival on Extra Small holds its capital before it goes out (#957). The other maps have a guard of their own.
+static func _holds_capital(game: GameState) -> bool:
+    return game.scenario_id == GameState.EXTRA_SMALL and game.ai_difficulty(game.player) == AiDifficulty.HARD \
+        and game.factions[game.player].capital.owner == game.player
+
+## The leadership of troops the capital lacks while this army is away. Other armies at the gate count.
+static func _missing_guard(game: GameState, army_id: int) -> int:
+    if not _holds_capital(game) or game.day < HOME_GUARD_DAY:
+        return 0
     var home: Dictionary = game.factions[game.player].capital
+    var guard := Movement.leadership_used(home.garrison)
+    for id: int in game.army_ids_at(game.player, home.tile):
+        if id != army_id:
+            guard += Movement.leadership_used(game.factions[game.player].armies[id].troops)
+    return maxi(0, HOME_GUARD - guard)
+
+## A large army at a quiet capital leaves the missing guard behind instead of staying there as a whole.
+static func _post_guard(game: GameState, army_id: int) -> void:
+    var missing := _missing_guard(game, army_id)
+    var p := game.player
+    var army := game.selected_army(p)
+    if missing == 0 or army.tile != game.factions[p].capital.tile or not _visible_rivals(game).is_empty() \
+            or Movement.leadership_used(army.troops) - missing < GUARD_FIELD_FORCE:
+        return
+    # Archers for half of it: Spearmen alone hold for a while, but do not win.
+    for troop: String in ["archers", "spearmen", "cavalry"]:
+        var size: int = Movement.TROOPS[troop].leadership
+        var wanted := ceili(missing / 2.0) if troop == "archers" else missing
+        var count := mini(army.troops.get(troop, 0) >> 1, ceili(float(wanted) / size))
+        if count > 0 and game.transfer_at_capital(p, troop, count, false):
+            missing -= count * size
+        if missing <= 0:
+            return
+
+## Of several armies at the capital the one with the lowest leadership limit leads its defense (#901); the others go.
+static func _commands_home(game: GameState, army_id: int) -> bool:
+    if not _holds_capital(game):
+        return false
     var armies: Dictionary = game.factions[game.player].armies
-    return home.owner == game.player and armies.size() > 1 and armies[army_id].tile == home.tile \
-            and game.army_ids_at(game.player, home.tile).min() == army_id
+    var gate: Vector2i = game.factions[game.player].capital.tile
+    if armies.size() < 2 or armies[army_id].tile != gate:
+        return false
+    var limit := game.leadership(armies[army_id])
+    return not game.army_ids_at(game.player, gate).any(func(id: int) -> bool:
+        var other := game.leadership(armies[id])
+        return other < limit or (other == limit and id < army_id))
 
 ## The commander recruits, uses what is at the gate and beats a clearly weaker army beside it. The winner of
 ## a battle takes the loser's square, so it strikes only when it can also step back to the gate today without meeting another enemy.
@@ -1074,6 +1122,13 @@ static func _develop_kingdom(game: GameState) -> void:
         var ready: bool = settlement.buildings.has("Archery Range") or game.ai_difficulty(faction_id) != AiDifficulty.HARD
         if unattended and _presses(game) and not _settlement_threatened(game, tile):
             ready = ready and _deployable(game, settlement) >= FIELD_MINIMUM
+        if home and standing_heroes > 0 and settlement.buildings.has("Archery Range") and _holds_capital(game):
+            # Archers behind City Walls come before a second hero.
+            _muster(game, tile)
+            if game.construction_restriction(faction_id, tile, "City Walls").is_empty():
+                game.start_construction(faction_id, tile, "City Walls")
+            treasury = game.factions[faction_id].gold
+            ready = settlement.buildings.has("City Walls") or settlement.get("pending_construction", {}).get("building") == "City Walls"
         if standing_heroes == 0 or (treasury >= 750 and ready):
             var tavern := game.tavern_status(faction_id, tile)
             if not tavern.is_empty() and not tavern.candidates.is_empty() \
