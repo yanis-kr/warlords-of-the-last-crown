@@ -7,6 +7,9 @@ extends RefCounted
 
 const Scenario = preload("res://scripts/core/guided_scenario.gd")
 const Tutorial = preload("res://scripts/core/guided_tutorial.gd")
+const Battle = preload("res://scripts/core/battle.gd")
+const Heroes = preload("res://scripts/core/heroes.gd")
+const HeroPresentation = preload("res://scripts/ui/hero_presentation.gd")
 const Construction = preload("res://scripts/core/construction.gd")
 const NONE := Vector2i(-1, -1)
 
@@ -58,11 +61,18 @@ static func _open_screen(ui, lesson: Tutorial, id: String) -> Dictionary:
     if ui.battle_report.visible:
         var report = ui.battle_report
         if report.done.is_visible_in_tree() and not report.done.disabled:
+            if id == "fall" and not report.skip_button.disabled:
+                return _tap(report.skip_button, "Watch how Mara fights the Dragons, or skip to the result.")
+            if id == "fall" and lesson.reached("fall") and lesson.lair_guards() > 0:
+                return _tap(report.done, String(TranslationServer.translate(
+                    "Mara has fallen, and her troops with her. But only %d of 3 Dragons are left, and they stay that few.")) % lesson.lair_guards())
             return _tap(report.done, "Here you see who fell and what your hero gained.")
         return _tap(report.skip_button, "Battles run by themselves, round by round. Watch, or skip to the result.")
     if ui.attack_confirmation.visible:
-        var wanted: Vector2i = {"patrol": Scenario.BAND, "castle": Scenario.RIVAL}.get(id, NONE)
+        var wanted: Vector2i = {"patrol": Scenario.BAND, "castle": Scenario.RIVAL, "fall": Scenario.LAIR, "lair": Scenario.LAIR}.get(id, NONE)
         if ui.attack_tile == wanted and not ui.attack_confirmation.confirm_button.disabled:
+            if id == "fall" and not lesson.vanguard().is_empty():
+                return _tap(ui.attack_confirmation.confirm_button, "Mara cannot win this. Attack anyway, just this once: see what happens when a hero falls.")
             return _tap(ui.attack_confirmation.confirm_button, "Army Power sums up troops and heroes. Compare both sides, then attack.")
         return _tap(ui.attack_confirmation.cancel_button, "Not this battle yet. Go back to the map.")
     if ui.neutral_confirmation.visible:
@@ -71,7 +81,7 @@ static func _open_screen(ui, lesson: Tutorial, id: String) -> Dictionary:
                 if ui.neutral_confirmation.confirm_button.text == ui.tr("Join") else "This band may join you. Your hero rides up to them first.")
         return _tap(ui.neutral_confirmation.cancel_button, "This is not part of the lesson. Go back.")
     if ui.reward_panel.visible:
-        return _question(ui, id)
+        return _question(ui, lesson, id)
     if ui.excavation_panel.visible:
         if id == "dig" and lesson.army().tile == Scenario.FORGE:
             return _tap(_named(ui.excavation_panel, "StartExcavation"), "Digging takes the whole day and ends when your next turn begins. Start.")
@@ -79,10 +89,11 @@ static func _open_screen(ui, lesson: Tutorial, id: String) -> Dictionary:
     if ui.world_window.visible:
         return _tap(ui.world_window.first_focus, "This map shows where your cities lie. Close it to go on.")
     if ui.recruitment_panel.visible:
-        if lesson.army().tile == {"camp": Scenario.CAMP, "lair": Scenario.LAIR}.get(id, NONE):
+        if lesson.army().tile == {"camp": Scenario.CAMP, "nest": Scenario.NEST, "lair": Scenario.LAIR}.get(id, NONE):
             if ui.recruitment_panel.to_army.disabled:
                 return _say("No one can be hired here now. Next takes you back to the beginning of this step.")
             return _tap(ui.recruitment_panel.to_army, "One is enough for now. Buy for your army." if id == "camp"
+                else "Giant Eagles are fast and fly. Buy one for your army." if id == "nest"
                 else "Dragons cannot be trained in a city. They are strong, and expensive. Hire this one.")
         return _tap(ui.recruitment_panel.done, "New troops come here again in some days. Go back to the map.")
     if ui.settlement_management.visible:
@@ -104,15 +115,23 @@ static func _open_screen(ui, lesson: Tutorial, id: String) -> Dictionary:
         other.close = true
         return other
     if ui.command_frame.visible:
+        if id == "return" and _can_raise(lesson) and ui.visit_button.is_visible_in_tree():
+            return _tap(ui.visit_button, "Resurrect is here while your hero stands where another one fell.")
         return _tap(_named(ui.command_frame, "CloseActions"), "The menu holds settings, the guide and the rarer orders. Resume leads back.")
     return {}
 
-static func _question(ui, id: String) -> Dictionary:
+## The selected army stands at Mara's mark and can pay.
+static func _can_raise(lesson: Tutorial) -> bool:
+    return lesson.game.resurrection_options(1).any(func(option: Dictionary) -> bool:
+        return option.id == Scenario.MARA_ID and option.restriction.is_empty())
+
+static func _question(ui, lesson: Tutorial, id: String) -> Dictionary:
     var choices: Control = ui.reward_choices
     for entry: Array in [["EndTurnConfirm", "The game reminds you of what is left to do today. End the turn anyway."],
             ["TakeGold", "A chest gives gold or experience. Take the gold: it helps to pay for a building."],
-            ["PickUp0", "The same hero must carry every Crown Relic. Worn or in the backpack, both count." if id == "ring"
+            ["PickUp%d" % lesson.army().heroes.find(lesson.hero()), "The same hero must carry every Crown Relic. Worn or in the backpack, both count." if id == "ring"
                 else "A hero wears an artifact at once. The Sword makes the whole army stronger."],
+            ["Resurrect%d" % Scenario.MARA_ID if id == "return" else "-", "It costs 500 gold, and 50 more for each level. Bring Mara back."],
             ["LevelOption0", "Choose what your hero becomes better at, for good."]]:
         var button := _named(choices, entry[0])
         if button != null:
@@ -126,7 +145,7 @@ static func _exchange(panel, lesson: Tutorial, id: String) -> Dictionary:
         return _tap(panel.question_buttons()[1], "This is not part of the lesson. Go back.")
     if panel.halves[1].is_garrison():
         return _tap(panel.done_button, "Here troops move between the city and your hero. Go back.")
-    var mine: int = 0 if lesson.game.factions[1].armies.get(panel.halves[0].army_id, {}) == lesson.army() else 1
+    var mine: int = 1 if panel.halves[0].lane.side is int and panel.halves[0].lane.side == Scenario.ROWAN_ID else 0
     if id == "share":
         if panel.chosen.get("troop", "") == "archers":
             return _tap(panel.halves[1 - mine].lane.figure, "Now tap the other hero, or any green place. Dragging works as well.")
@@ -180,10 +199,33 @@ static func _on_map(ui, lesson: Tutorial, id: String, army: Dictionary) -> Dicti
             return _travel(ui, lesson, army, Scenario.RIDERS, "Not every band wants to fight. Tap the Free Riders.",
                 "Tap the riders again to hear their offer.")
         "camp":
-            return _travel(ui, lesson, army, Scenario.CAMP, "Troops are for hire at a Mercenary Camp. Often guards must be beaten first; here they are gone. Tap it.",
+            return _travel(ui, lesson, army, Scenario.CAMP, "A Mercenary Camp hires out Spearmen, Archers or Cavalry. Its guards are gone too. Tap it.",
                 "Tap it again to go there.")
+        "nest":
+            return _travel(ui, lesson, army, Scenario.NEST, "An Eagle Nest has Giant Eagles for hire. It usually has guards as well; these are gone already. Tap it.",
+                "Tap it again to go there.")
+        "fall":
+            var first := lesson.vanguard()
+            return _travel(ui, lesson, first if not first.is_empty() else army, Scenario.LAIR,
+                "Dragons are for hire at a Dragon Lair, but three of them guard it. Mara goes first. Tap the Lair.",
+                "The forecast warns you. A hero who loses a battle falls. Tap the Lair again.")
         "lair":
-            return _travel(ui, lesson, army, Scenario.LAIR, "A Dragon Lair works the same way. Tap it.", "Tap it again to go there.")
+            if lesson.lair_guards() == 0:
+                return _travel(ui, lesson, army, Scenario.LAIR, "The guards are gone, and the Lair is open for good. Tap it.", "Tap it again to go there.")
+            return _travel(ui, lesson, army, Scenario.LAIR, String(TranslationServer.translate(
+                "Guards who fell do not come back: of 3 Dragons %d are left. Now your first hero goes. Tap the Lair.")) % lesson.lair_guards(),
+                "Look at the forecast now. Tap the Lair again to attack.")
+        "return":
+            var mark: Vector2i = lesson.game.fallen_heroes[Scenario.MARA_ID].tile
+            if army.tile != mark:
+                return _travel(ui, lesson, army, mark, "A mark shows where Mara fell. Another hero can bring her back there. Tap it.", "Tap it again to go there.")
+            if not _is_selected(ui, lesson, army):
+                return _select(ui, lesson, army)
+            if _can_raise(lesson):
+                return _tap(ui.actions_button, "Your hero stands where Mara fell and can bring her back. Open the menu.")
+            if lesson.game.factions[1].gold < Heroes.resurrection_price(lesson.game.fallen_heroes[Scenario.MARA_ID].hero):
+                return _tap(ui.end_turn_button, "That has to wait. End the turn: tomorrow brings new gold.")
+            return _say("Mara cannot come back now. Next takes you back to the beginning of this step.")
         "places":
             var place := lesson.next_place()
             return _travel(ui, lesson, army, place, PLACE_LESSONS[Scenario.PLACES[place]], "Tap it again to go there.")
@@ -206,8 +248,14 @@ static func _on_map(ui, lesson: Tutorial, id: String, army: Dictionary) -> Dicti
                 if ui.meet_here_button.is_visible_in_tree():
                     return _tap(ui.meet_here_button, "Rowan is here. Tap the button to exchange.")
                 return _say("Rowan has moved. Next takes you back to the beginning of this step.")
-            return _travel(ui, lesson, army, lesson.ally().tile, "Your second hero, Rowan, has no troops yet. Send your hero there: tap Rowan.",
+            return _travel(ui, lesson, army, lesson.ally().tile, "Rowan, another of your heroes, has no troops yet. Send your first hero there: tap Rowan.",
                 "Tap Rowan again. When heroes meet, they can exchange.")
+        "merge":
+            if army.tile == lesson.ally().tile and _is_selected(ui, lesson, army):
+                if ui.merge_here_button.is_visible_in_tree():
+                    return _tap(ui.merge_here_button, _merging(lesson, army))
+                return _say("Rowan has moved. Next takes you back to the beginning of this step.")
+            return _travel(ui, lesson, army, lesson.ally().tile, "Up to three heroes can travel as one army. Go to Rowan: tap Rowan.", "Tap Rowan again.")
         "sword":
             return _travel(ui, lesson, army, Scenario.SWORD, "The Sword of Dominion, one of the three Crown Relics, lies near your city. Tap it.",
                 "Tap it again to go there.")
@@ -238,6 +286,19 @@ static func _on_map(ui, lesson: Tutorial, id: String, army: Dictionary) -> Dicti
             return _say("One hero must carry all three relics. Next takes you back to the beginning of this step.")
     return _say("Next takes you back to the beginning of this step.")
 
+## What one army of all of them has: everybody's troops, and of each kind of bonus the best (TAD 9.1).
+static func _merging(lesson: Tutorial, army: Dictionary) -> String:
+    var other := lesson.ally()
+    var troops: Dictionary = army.troops.duplicate()
+    for troop: String in other.troops:
+        troops[troop] = troops.get(troop, 0) + other.troops[troop]
+    var heroes: Array = army.heroes + other.heroes
+    return String(TranslationServer.translate(
+        "Merge adds up troops: Army Power %d becomes %d. Different bonuses work together: attack +%d%%, defense +%d%%, movement +%d. Of the same kind only the best counts.")) % [
+        Battle.army_power(army).total, Battle.army_power({"troops": troops, "heroes": heroes}).total,
+        roundi(HeroPresentation.commander_bonus(heroes, "attack_bonus") * 100), roundi(HeroPresentation.commander_bonus(heroes, "defense_bonus") * 100),
+        Heroes.highest(heroes, "movement_bonus")]
+
 ## The buried relic: go to the spot, dig with a rested hero and stay there overnight.
 static func _dig(ui, lesson: Tutorial, army: Dictionary) -> Dictionary:
     if lesson.game.buried_relic_recovered:
@@ -247,7 +308,7 @@ static func _dig(ui, lesson: Tutorial, army: Dictionary) -> Dictionary:
             return _tap(ui.place_buttons.burial, "You have visited all four obelisks, so the burial site is known. Tap Burial Site: the map takes you there.")
         var dark: bool = lesson.game.tile_visibility(1, Scenario.FORGE) == lesson.game.Visibility.UNEXPLORED
         if ui.map_focus_tile == Scenario.FORGE:
-            var card := _named(ui.hero_items, "HeroRibbonCard%d_1" % lesson.game.factions[1].armies.find_key(army))
+            var card := _card(ui, lesson, army)
             if card == null and ui.hero_chip.is_visible_in_tree():  # the list is minimized; the square of the hero would take the map away from the site
                 return _tap(ui.hero_chip, "Here lies the last relic. The mark shows even where the land is still dark. To go back to your hero, open the hero list." if dark
                     else "Here lies the last relic, on the marked square. To go back to your hero, open the hero list.")
@@ -270,11 +331,21 @@ static func _dig(ui, lesson: Tutorial, army: Dictionary) -> Dictionary:
 static func _is_selected(ui, lesson: Tutorial, army: Dictionary) -> bool:
     return ui.board.selected and lesson.game.selected_army(1) == army
 
+## The card of this army in the hero list; it carries the id of the hero who leads.
+static func _card(ui, lesson: Tutorial, army: Dictionary) -> Button:
+    return _named(ui.hero_items, "HeroRibbonCard%d_*" % lesson.game.factions[1].armies.find_key(army))
+
 static func _select(ui, lesson: Tutorial, army: Dictionary) -> Dictionary:
-    var other := lesson.ally()
-    if not other.is_empty() and other.tile == army.tile:  # a tap on the square would not say which of the two
-        var card := _named(ui.hero_items, "HeroRibbonCard%d_1" % lesson.game.factions[1].armies.find_key(army))
-        return _tap(card if card != null else ui.hero_chip, "Two of your heroes stand here. Choose the first one in the list.")
+    if lesson.game.army_ids_at(1, army.tile).size() > 1:  # a tap on the square would not say which of them
+        var card := _card(ui, lesson, army)
+        return _tap(card if card != null else ui.hero_chip, "More than one of your heroes stands here. Choose the marked one in the list." if card != null
+            else "More than one of your heroes stands here. Open the hero list.")
+    if army == lesson.vanguard():
+        var words := "This is Mara, another of your heroes, with troops of her own. Choose her to give orders."
+        if ui.board.selected:  # a tap on her square would send the selected hero to her
+            var card := _card(ui, lesson, army)
+            return _tap(card if card != null else ui.hero_chip, words)
+        return _square(army.tile, words)
     return _square(army.tile, "This is your hero. Tap the hero to give orders.")
 
 ## Whether the way to an enemy or to a band that may join is known, but neither a step on it nor the attack or the offer is possible before tomorrow.

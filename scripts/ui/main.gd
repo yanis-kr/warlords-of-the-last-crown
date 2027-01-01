@@ -1302,6 +1302,9 @@ func _open_excavation() -> void:
     var army: Dictionary = state.selected_army(state.player)
     for hero: Dictionary in army.heroes:
         excavator.add_item(hero.name, hero.id)
+    # One hero needs every Crown Relic, so the one with the most of them is proposed.
+    var relics: Array = army.heroes.map(func(hero: Dictionary) -> int: return state.carried_crown_relics(hero).size())
+    excavator.select(relics.find(relics.max()))
     fit_excavation.call()
     board_and_controls.hide()
     excavation_panel.show()
@@ -1385,6 +1388,7 @@ func _open_resurrection() -> void:
         if not available:
             label += "\n%s" % option.restriction
         var button := _add_reward_choice(label, _resurrect_hero.bind(option.id, option.name))
+        button.name = "Resurrect%d" % option.id
         button.disabled = not available
     _add_reward_choice("Back", _close_reward)
 
@@ -5003,7 +5007,7 @@ func _show_capture() -> bool:
             captors.append_array(army.heroes)
     Sounds.play("reward")
     _show_reward(tr("%s is yours") % state.settlement_name(city))
-    _picture_reward(_city_thumbnail(city.tile))
+    _picture_reward(_city_thumbnail(city.tile), 96 if guided == null else 64)
     var frame := PanelContainer.new()
     frame.name = "CaptureFacts"
     frame.add_theme_stylebox_override("panel", RealmUi.box(RealmUi.PLATE_DOWN, RealmUi.EDGE, 1, 14.0))

@@ -10,7 +10,7 @@ const Lesson = preload("res://scripts/core/guided_tutorial.gd")
 const Scenario = Lesson.Scenario
 
 const SAVE := "user://guided-ui-test.save"
-const TAPS := 118  # Next alone needs about 110; many more means that a tap did nothing
+const TAPS := 146  # Next alone needs about 138; many more means that a tap did nothing
 
 static func run(check: Callable, tree: SceneTree) -> void:
     var window := tree.root.size
@@ -25,7 +25,7 @@ static func run(check: Callable, tree: SceneTree) -> void:
     await _with_game(tree, Vector2(390, 664), _looking_around.bind(check, tree))
     for minimized: bool in [false, true]:
         await _with_game(tree, Vector2(390, 664), _burial_site.bind(check, tree, minimized))
-    for case: Array in [["castle", 8], ["castle", 16], ["join", 2], ["ring", 2], ["obelisks", 2], ["dig", 2]]:
+    for case: Array in [["castle", 8], ["castle", 16], ["lair", 2], ["join", 2], ["ring", 2], ["obelisks", 2], ["dig", 2]]:
         await _with_game(tree, Vector2(390, 664), _tired.bind(check, tree, case[0], case[1]))
     await _with_game(tree, Vector2(390, 664), _wandering.bind(check, tree, 101))  # once ended there with no movement left
     for luck in int(OS.get_environment("WANDER")) if OS.has_environment("WANDER") else 2:
@@ -59,7 +59,7 @@ static func _settle(game, tree: SceneTree) -> void:
         await tree.create_timer(0.35).timeout
     game._guided_sync()
 
-static func _next_until(game, tree: SceneTree, done: Callable, most := 130) -> bool:
+static func _next_until(game, tree: SceneTree, done: Callable, most := 160) -> bool:
     for tap in most:
         await _settle(game, tree)
         if done.call():
@@ -67,12 +67,13 @@ static func _next_until(game, tree: SceneTree, done: Callable, most := 130) -> b
         game.guided_bar.continue_button.pressed.emit()
     return false
 
-## Every soldier goes to Rowan on the real exchange screen: the last castle cannot be taken then, yet Next finds a way on.
+## Every soldier goes to Rowan on the real exchange screen and comes back by the merge. Then they are all gone: the castle
+## cannot be taken, yet Next finds a way on.
 static func _given_away(game, check: Callable, tree: SceneTree) -> void:
     game.guided.ally().heroes[0].leadership = 300  # room for everyone
     game.guided._starts[0] = game.state.snapshot()
     await _next_until(game, tree, func() -> bool: return game.exchange_panel.visible)
-    for troop: String in ["dragons", "cavalry", "archers"]:
+    for troop: String in ["dragons", "giant_eagles", "cavalry", "archers"]:
         var halves: Array = game.exchange_panel.halves
         var mine: int = 0 if game.state.factions[1].armies[halves[0].army_id] == game.guided.army() else 1
         for source: Dictionary in halves[mine].lane.sources:
@@ -82,11 +83,18 @@ static func _given_away(game, check: Callable, tree: SceneTree) -> void:
         await tree.process_frame
         halves[1 - mine].lane.figure.pressed.emit()
         await _settle(game, tree)
-    check.call(game.guided.army().troops.is_empty() and game.guided.current().id == "places", "the hero has given every soldier away")
+    check.call(game.guided.army().troops.is_empty() and game.guided.current().id == "merge", "the hero has given every soldier away")
+    check.call(await _next_until(game, tree, func() -> bool: return game.guided.current().id == "places"), "Rowan and the hero merge")
+    var army: Dictionary = game.guided.army()
+    check.call(army.heroes.size() == 3 and army.troops.get("dragons", 0) == 3, "three heroes travel together, with everybody's troops")
+    army.erase("hero_troops")
+    army.troops = {}
+    army.troop_origins = {}
+    game.guided._starts[game.guided.index] = game.state.snapshot()
     var restart := [false]
     var finished: bool = await _next_until(game, tree, func() -> bool:
         restart[0] = restart[0] or game.guided_bar.restart_button.visible
-        return game.guided.finished, 200)
+        return game.guided.finished, 300)
     check.call(finished, "Next still leads to the end (step %s)" % game.guided.current().get("id", "end"))
     check.call(restart[0], "after going back the card offers to start again")
 
@@ -329,7 +337,7 @@ static func _wandering(game, check: Callable, tree: SceneTree, luck: int) -> voi
     dice.seed = luck
     var taps := 0
     var trail := PackedStringArray()
-    while not game.guided.finished and taps < 400:
+    while not game.guided.finished and taps < 450:
         await _settle(game, tree)
         if taps < 200 and dice.randf() < 0.35:
             trail.append(_stray_tap(game, dice))

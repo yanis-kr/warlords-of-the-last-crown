@@ -7,7 +7,7 @@ const Game = Scenario.Game
 const Saves = preload("res://scripts/core/campaign_save.gd")
 const SAVE_PATH := "user://guided.save"
 const PROGRESS_PATH := "user://guided_progress.cfg"
-const LESSON := 3  # goes up when steps or map change: kept progress of another lesson fits neither
+const LESSON := 4  # goes up when steps or map change: kept progress of another lesson fits neither
 
 var game: Game
 var index := 0
@@ -35,17 +35,29 @@ func current() -> Dictionary:
 
 ## The army of the hero this lesson is about, wherever it is. Empty when the hero has fallen.
 func army() -> Dictionary:
+    return _army_of(1)
+
+## Rowan's army while it goes its own way.
+func ally() -> Dictionary:
+    return _apart(Scenario.ROWAN_ID)
+
+## Mara's army while it goes its own way.
+func vanguard() -> Dictionary:
+    return _apart(Scenario.MARA_ID)
+
+func _army_of(hero_id: int) -> Dictionary:
     for candidate: Dictionary in game.factions[1].armies.values():
-        if candidate.heroes.any(func(hero: Dictionary) -> bool: return hero.id == 1):
+        if candidate.heroes.any(func(hero: Dictionary) -> bool: return hero.id == hero_id):
             return candidate
     return {}
 
-## The other hero's army while it goes its own way.
-func ally() -> Dictionary:
-    for candidate: Dictionary in game.factions[1].armies.values():
-        if candidate.heroes.all(func(hero: Dictionary) -> bool: return hero.id != 1):
-            return candidate
-    return {}
+func _apart(hero_id: int) -> Dictionary:
+    var found := _army_of(hero_id)
+    return {} if found == army() else found
+
+## How many Dragons still guard the Lair.
+func lair_guards() -> int:
+    return game.locations[Scenario.LAIR].get("guardians", {}).get("dragons", 0)
 
 func hero() -> Dictionary:
     for candidate: Dictionary in army().get("heroes", []):
@@ -69,6 +81,14 @@ func reached(id: String) -> bool:
             return not game.locations.has(Scenario.RIDERS)
         "camp":
             return _hired(Scenario.CAMP)
+        "nest":
+            return _hired(Scenario.NEST)
+        "fall":
+            return game.fallen_heroes.has(Scenario.MARA_ID) or lair_guards() == 0
+        "return":
+            return not game.fallen_heroes.has(Scenario.MARA_ID)
+        "merge":
+            return ally().is_empty()
         "lair":
             return _hired(Scenario.LAIR)
         "places":

@@ -672,7 +672,7 @@ A cycle of a fully developed city brings troops worth 64 leadership (16 + 16 + 1
 | Eagle Nest, Eagle Roost | Giant Eagles | 16 Giant Eagles |
 | Dragon Lair | One Dragon | 3 Dragons with the values of a Lair guard (section 8.1) |
 
-- These places belong to nobody. Once the guards are beaten, the place is open to every kingdom for good. Its guards never surrender or join.
+- These places belong to nobody. Once the guards are beaten, the place is open to every kingdom for good. Guards who fall do not come back: after a lost attack the next army meets only the survivors, at full health. Guards never surrender or join.
 - Prices, batches and limits are those of chapter 16. All kingdoms share the recruits. The count goes on once a day, not once for each kingdom.
 - Only a hero who stands there can recruit, within their leadership; there is no garrison. After winning such a place the offer to recruit opens at once.
 - **The camp guards of 1.0.0 (2026-12-30, #930)** are half as many again as before. With Spearmen, Archers and Cavalry it takes about 105 to 110 leadership to win; one Dragon or 25 Giant Eagles win about nine times out of ten. What is for hire did not change. Existing saves keep their guards.
@@ -1138,12 +1138,13 @@ Every new campaign opens with six paintings and their captions (#898, #923); loa
 - **Skip** asks in a window whether the story shall open the next campaign too. Settings has the same choice. It is a preference of this device, on by default; saves hold nothing about it. The Legend can always replay the story.
 - The campaign does not change while it is open. Texts, controls and motion are in [PRESENTATION.md](PRESENTATION.md#illustrated-introduction).
 
-## 37.3 Guided Tutorial (#644, #741, #897)
+## 37.3 Guided Tutorial (#644, #741, #897, #955)
 
 The lesson is an ordinary campaign of its own, shown and played with the real controls.
 
 - **Two ways at every step:** Next shows the next tap and does it with the real control, or the player taps it. Next alone finishes the lesson.
-- Eighteen steps in nine chapters: exploring, battle, allies, your city, two heroes, places of power, artifacts, a rival castle, the Last Crown. The Crown is forged at the Ancient Forge as on the larger maps; the last card says how Extra Small differs.
+- Twenty-two steps in ten chapters: exploring, battle, a fallen hero, allies, your city, heroes together, places of power, artifacts, a rival castle, the Last Crown. The Crown is forged at the Ancient Forge as on the larger maps; the last card says how Extra Small differs.
+- **A fallen hero:** three Dragons guard the lesson's Lair. Mara attacks first, always falls and takes one or two with her. The player's hero beats the survivors, hires a Dragon and brings Mara back at her mark. An Eagle Nest and a Mercenary Camp, already without guards, show hiring. Later Rowan joins them, and the card says what adds up and that of each kind only the best bonus counts (section 9.1).
 - The card says which step this is, what to tap and why, and always has Exit. Leaving keeps the progress; Restart is offered on return.
 - A step ends when the campaign has reached its result, however the player got there. Nobody gets stuck: if the hero has fallen or a tap has had no effect three times, the lesson goes back to where the step began, and further back if that fails too.
 - Its only exception to the rules is a rival who does nothing on its turn. It never touches other campaigns, and its story, tips and rumors are off.
