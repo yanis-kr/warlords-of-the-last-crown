@@ -589,7 +589,7 @@ static func _post_guard(game: GameState, army_id: int) -> void:
         if missing <= 0:
             return
 
-## Of several armies at the capital the one with the lowest leadership limit leads its defense (#901); the others go.
+## Of several armies at the capital the one with the lowest leadership limit, then the fewest troops, leads its defense (#901); the others go.
 ## Later it goes too when it is a field force and the guard is complete without it, or the best army would sit there for good.
 static func _commands_home(game: GameState, army_id: int) -> bool:
     if not _holds_capital(game):
@@ -601,10 +601,10 @@ static func _commands_home(game: GameState, army_id: int) -> bool:
     if game.day >= HOME_RELEASE_DAY and _missing_guard(game, army_id) == 0 and _visible_rivals(game).is_empty() \
             and Movement.leadership_used(armies[army_id].troops) >= GUARD_FIELD_FORCE:
         return false
-    var limit := game.leadership(armies[army_id])
-    return not game.army_ids_at(game.player, gate).any(func(id: int) -> bool:
-        var other := game.leadership(armies[id])
-        return other < limit or (other == limit and id < army_id))
+    var rank := func(id: int) -> Array:
+        return [game.leadership(armies[id]), Movement.leadership_used(armies[id].troops), id]
+    var own: Array = rank.call(army_id)
+    return not game.army_ids_at(game.player, gate).any(func(id: int) -> bool: return rank.call(id) < own)
 
 ## The commander recruits, uses what is at the gate and beats a clearly weaker army beside it. The winner of
 ## a battle takes the loser's square, so it strikes only when it can also step back to the gate today without meeting another enemy.
