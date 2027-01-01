@@ -7,7 +7,7 @@ const Game = Scenario.Game
 const Saves = preload("res://scripts/core/campaign_save.gd")
 const SAVE_PATH := "user://guided.save"
 const PROGRESS_PATH := "user://guided_progress.cfg"
-const LESSON := 3  # goes up when steps or map change: kept progress of another lesson fits neither
+const LESSON := 4  # goes up when steps or map change: kept progress of another lesson fits neither
 
 var game: Game
 var index := 0
@@ -35,17 +35,29 @@ func current() -> Dictionary:
 
 ## The army of the hero this lesson is about, wherever it is. Empty when the hero has fallen.
 func army() -> Dictionary:
+    return _army_of(1)
+
+## Rowan's army while it goes its own way.
+func ally() -> Dictionary:
+    return _apart(Scenario.ROWAN_ID)
+
+## Mara's army while it goes its own way.
+func vanguard() -> Dictionary:
+    return _apart(Scenario.MARA_ID)
+
+func _army_of(hero_id: int) -> Dictionary:
     for candidate: Dictionary in game.factions[1].armies.values():
-        if candidate.heroes.any(func(hero: Dictionary) -> bool: return hero.id == 1):
+        if candidate.heroes.any(func(hero: Dictionary) -> bool: return hero.id == hero_id):
             return candidate
     return {}
 
-## The other hero's army while it goes its own way.
-func ally() -> Dictionary:
-    for candidate: Dictionary in game.factions[1].armies.values():
-        if candidate.heroes.all(func(hero: Dictionary) -> bool: return hero.id != 1):
-            return candidate
-    return {}
+func _apart(hero_id: int) -> Dictionary:
+    var found := _army_of(hero_id)
+    return {} if found == army() else found
+
+## How many Dragons still guard the Lair.
+func lair_guards() -> int:
+    return game.locations[Scenario.LAIR].get("guardians", {}).get("dragons", 0)
 
 func hero() -> Dictionary:
     for candidate: Dictionary in army().get("heroes", []):
@@ -69,6 +81,14 @@ func reached(id: String) -> bool:
             return not game.locations.has(Scenario.RIDERS)
         "camp":
             return _hired(Scenario.CAMP)
+        "nest":
+            return _hired(Scenario.NEST)
+        "fall":
+            return game.fallen_heroes.has(Scenario.MARA_ID) or lair_guards() == 0
+        "return":
+            return not game.fallen_heroes.has(Scenario.MARA_ID)
+        "merge":
+            return ally().is_empty()
         "lair":
             return _hired(Scenario.LAIR)
         "places":
@@ -103,6 +123,17 @@ func _hired(camp: Vector2i) -> bool:
     var stock: Dictionary = game.locations[camp].production
     return stock.keys().any(func(troop: String) -> bool: return stock[troop].reserve < Game.Production.NEUTRAL_LINES[troop].batch)
 
+## Whether Mara has ever fallen; she remembers it after coming back.
+func mara_fell() -> bool:
+    return game.fallen_heroes.has(Scenario.MARA_ID) or _army_of(Scenario.MARA_ID).get("heroes", []).any(func(member: Dictionary) -> bool:
+        return member.id == Scenario.MARA_ID and member.get("history", []).any(func(entry: Dictionary) -> bool: return entry.event == "Fallen"))
+
+## What the step has achieved. Another army may have taken the Lair, and then nobody fell.
+func _result() -> String:
+    if current().id in Scenario.NOBODY_FELL and not mara_fell():
+        return Scenario.NOBODY_FELL[current().id]
+    return current().result
+
 ## The first place of power that has not improved the hero yet, or NO_TILE.
 func next_place() -> Vector2i:
     var visited: Dictionary = hero().get("visited_improvements", {})
@@ -130,7 +161,7 @@ func advance() -> String:
         finished = true
         return Scenario.STEPS.back()[3] if reached("forge") else "You defeated every rival and won the campaign!"
     while not finished and reached(current().id):
-        achieved = current().result
+        achieved = _result()
         index += 1
         finished = index == Scenario.STEPS.size()
     if not achieved.is_empty() and not finished:

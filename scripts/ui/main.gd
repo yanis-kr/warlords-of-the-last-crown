@@ -344,7 +344,7 @@ var kingdom_detail := false
 var city_from_hero := false
 var merge_here_button: Button
 var meet_here_button: Button
-const PLACE_ACTIONS: Array[String] = ["enter", "watchtower", "recruit_city", "recruit_site", "chest", "excavate", "forge", "burial"]
+const PLACE_ACTIONS: Array[String] = ["enter", "watchtower", "recruit_city", "recruit_site", "chest", "excavate", "forge", "burial", "raise"]
 var encounter_ids: Array[Vector2i] = []
 var encounter_step := TerrainBoard.NO_FOCUS
 var encounter_on_the_way := false  # the zone was only a stop before another battle question
@@ -1302,6 +1302,9 @@ func _open_excavation() -> void:
     var army: Dictionary = state.selected_army(state.player)
     for hero: Dictionary in army.heroes:
         excavator.add_item(hero.name, hero.id)
+    # One hero needs every Crown Relic, so the one with the most of them is proposed.
+    var relics: Array = army.heroes.map(func(hero: Dictionary) -> int: return state.carried_crown_relics(hero).size())
+    excavator.select(relics.find(relics.max()))
     fit_excavation.call()
     board_and_controls.hide()
     excavation_panel.show()
@@ -1356,7 +1359,7 @@ func _open_site() -> void:
     var artifact_id: String = state.available_artifact(state.player)
     var visit: Dictionary = state.improvement_visit(state.player)
     var has_site: bool = not artifact_id.is_empty() or not visit.get("heroes", []).is_empty()
-    var has_marker: bool = not state.resurrection_options(state.player).is_empty()
+    var has_marker: bool = _menu_resurrects()
     if has_marker and has_site:
         _show_reward("Choose an action on this tile")
         _picture_reward(ArtAssets.site("fallen_hero"))
@@ -1373,6 +1376,10 @@ func _open_site() -> void:
     else:
         _open_artifact_site(artifact_id)
 
+## The menu has Resurrect only where the button beside the dial is missing: without a selected hero and in the short tutorial.
+func _menu_resurrects() -> bool:
+    return not state.resurrection_options(state.player).is_empty() and not place_buttons["raise"].visible
+
 func _open_resurrection() -> void:
     var options: Array[Dictionary] = state.resurrection_options(state.player)
     if options.is_empty():
@@ -1385,6 +1392,7 @@ func _open_resurrection() -> void:
         if not available:
             label += "\n%s" % option.restriction
         var button := _add_reward_choice(label, _resurrect_hero.bind(option.id, option.name))
+        button.name = "Resurrect%d" % option.id
         button.disabled = not available
     _add_reward_choice("Back", _close_reward)
 
@@ -5003,7 +5011,7 @@ func _show_capture() -> bool:
             captors.append_array(army.heroes)
     Sounds.play("reward")
     _show_reward(tr("%s is yours") % state.settlement_name(city))
-    _picture_reward(_city_thumbnail(city.tile))
+    _picture_reward(_city_thumbnail(city.tile), 96 if guided == null else 64)
     var frame := PanelContainer.new()
     frame.name = "CaptureFacts"
     frame.add_theme_stylebox_override("panel", RealmUi.box(RealmUi.PLATE_DOWN, RealmUi.EDGE, 1, 14.0))
@@ -6460,10 +6468,11 @@ func _refresh(hint: String = "") -> void:
         if ordinary_move and not tutorial and tapped != TerrainBoard.NO_FOCUS else []
     board.unreachable_tile = preview_destination if ordinary_move and board.preview.is_empty()         and preview_destination != Vector2i(-1, -1) else TerrainBoard.NO_FOCUS
     _sync_carousel_collapse()
+    _sync_place_buttons(army)  # the menu leaves out what they offer
     var visit: Dictionary = state.improvement_visit(state.player)
     var can_collect: bool = not state.available_artifact(state.player).is_empty()
     var can_visit: bool = not visit.get("heroes", []).is_empty()
-    var has_marker: bool = not state.resurrection_options(state.player).is_empty()
+    var has_marker: bool = _menu_resurrects()
     visit_button.text = "Actions" if has_marker and (can_collect or can_visit) else "Resurrect" if has_marker \
         else "Collect" if can_collect else "Visit"
     visit_button.visible = has_marker or can_collect or can_visit
@@ -6472,7 +6481,6 @@ func _refresh(hint: String = "") -> void:
     dial.visible = (board.selected and not dial_user_hidden) or tutorial != null
     dial_toggle.visible = board.selected or tutorial != null
     loot_here.visible = board.selected and not army.is_empty() and state.artifact_bags.has(army.tile)
-    _sync_place_buttons(army)
     merge_here_button.visible = board.selected and not state.companion_army_ids(state.player).is_empty()
     meet_here_button.visible = not _exchange_partners().is_empty()
     _sync_dial_dock()
@@ -7164,6 +7172,8 @@ func _place_actions(army: Dictionary) -> Dictionary:
         found.forge = [tr("Forge Crown"), HUD_CROWN_ICON, _ask_to_forge_xs]
     elif _forging_hero(army) != 0:
         found.forge = [tr("Forge Crown"), HUD_CROWN_ICON, _ask_to_forge]
+    if not state.resurrection_options(actor).is_empty():
+        found["raise"] = [tr("Resurrect"), ArtAssets.site("fallen_hero"), _open_resurrection]
     return found
 
 func _sync_place_buttons(army: Dictionary) -> void:

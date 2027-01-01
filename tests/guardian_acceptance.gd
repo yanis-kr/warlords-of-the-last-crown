@@ -15,6 +15,7 @@ static func run(check: Callable) -> void:
     _terrain(check)
     _terminal(check)
     _ai(check)
+    _lair_survivors(check)
     for scenario in Game.SCENARIOS:
         var g := Game.new(1, 42, scenario)
         if scenario == Game.TUTORIAL:
@@ -256,6 +257,35 @@ static func _terrain(check: Callable) -> void:
             and g.locations.has(ground) == (not land) and g.last_interceptions.size() == (2 if land else 1)
             and g.claim_chest(1, Game.ChestReward.GOLD) == land,
             "flying approach on terrain %d respects engagement and all guardian links" % terrain)
+
+## Guards of a Lair who fell stay dead: the next army meets the survivors only, also after a night and a save (#955).
+static func _lair_survivors(check: Callable) -> void:
+    var g := _field()
+    var lair := STEP + Vector2i.RIGHT
+    g.locations[lair] = Game.Scenario.neutral_recruitment_site("Dragon Lair", {"dragons": 3}, {"dragons": 1}, 10)
+    var second := Game.Scenario.create_warlord_army(7, STEP + Vector2i.LEFT * 2, {"dragons": 3})
+    second.heroes[0].leadership = 300
+    check.call(g.add_scenario_army(1, second), "a second hero waits")
+    g.selected_army(1).troops = {"spearmen": 30, "archers": 20, "cavalry": 10, "heavy_shooters": 2}
+    g.selected_army(1).tile = STEP + Vector2i.LEFT
+    g._update_scouting(1)
+    check.call(g.move_direction(1, Vector2i.RIGHT) and g.last_interceptions.size() == 1 and g.fallen_heroes.has(1),
+        "the first hero falls to the guards of the Lair")
+    var left: int = g.locations[lair].guardians.get("dragons", 0)
+    check.call(left in [1, 2] and g.last_interceptions[0].defender.troops == {"dragons": left} and g.locations[lair].guarded,
+        "one or two Dragons are left and still guard it (%d)" % left)
+    g.end_turn(1)
+    g.end_turn(2)
+    const PATH := "user://lair-survivors.save"
+    var written := Save.write(g, false, PATH)
+    var loaded := Save.read(PATH)
+    DirAccess.remove_absolute(PATH)
+    check.call(written == OK and loaded.error == OK and loaded.state.locations[lair].guardians == {"dragons": left},
+        "neither a night nor a save brings the fallen Dragons back")
+    g = loaded.state
+    check.call(g.selected_army(1).heroes[0].id == 7 and g.move_direction(1, Vector2i.RIGHT) and g.move_direction(1, Vector2i.RIGHT)
+        and g.last_interceptions.size() == 1 and g.last_interceptions[0].initial[1].troops == {"dragons": left}
+        and not g.locations[lair].guarded, "the next hero fights only the survivors and frees the Lair")
 
 static func _terminal(check: Callable) -> void:
     var g := _field()

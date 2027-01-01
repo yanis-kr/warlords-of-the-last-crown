@@ -4009,6 +4009,18 @@ func _test_resurrection_scene() -> void:
     check(not instance.reward_panel.visible and not instance.visit_button.visible
         and army.heroes[1].id == 3 and game.movement_left(1) == 0,
         "choosing an affordable hero restores them and closes the consumed marker action")
+    army.heroes.pop_back()
+    game._record_fallen(1, army.tile, [fallen], [])
+    instance.board.selected = true
+    instance._refresh()
+    var place: Button = instance.place_buttons["raise"]
+    check(place.visible and place.text == "Resurrect" and instance.visit_button.text != "Resurrect" and not instance.visit_button.visible,
+        "with the hero selected Resurrect is a button on the map and not in the menu")
+    game.factions[1].gold = 550
+    place.pressed.emit()
+    check(instance.reward_panel.visible and not instance.reward_choices.get_child(1).disabled, "it opens the same choice")
+    instance.reward_choices.get_child(1).pressed.emit()
+    check(army.heroes.size() == 2 and not place.visible, "and goes when the hero is back")
     instance.queue_free()
     await process_frame
 

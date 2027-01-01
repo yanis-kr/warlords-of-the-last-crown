@@ -63,6 +63,7 @@ static func _crowded(main, check: Callable, tree: SceneTree, screen: Vector2) ->
     friend.heroes[0].name = "Rowan"
     game.factions[1].armies[9] = friend
     game.artifact_bags[gate] = ["iron_helm"]
+    game._record_fallen(1, gate, [GameState.Heroes.create(78, "Ranger", "Lysa")], [])
     for open: bool in [false, true]:
         main._on_dial_toggled(open)
         for offset: Vector2 in [Vector2.ZERO, Vector2(-2, -2), Vector2(-2, 2), Vector2(2, 2), Vector2(0, 3), Vector2(2, 0)]:
@@ -74,7 +75,7 @@ static func _crowded(main, check: Callable, tree: SceneTree, screen: Vector2) ->
             for frame in 3:
                 await tree.process_frame
             var where := "%s, dial %s, hero moved %s" % [screen, "open" if open else "closed", offset]
-            check.call(_shown(main) == ["Enter City", "Recruit", "Meet Hero", "Merge", "Collect Loot"], "%s: all actions are shown %s" % [where, _shown(main)])
+            check.call(_shown(main) == ["Enter City", "Recruit", "Resurrect", "Meet Hero", "Merge", "Collect Loot"], "%s: all actions are shown %s" % [where, _shown(main)])
             var hero: Rect2 = main.board.tile_screen_rect(gate)
             var map: Rect2 = main.map_shell.get_global_rect()
             for control: Control in main.place_box.get_children() + [main.dial, main.dial_toggle, main.whole_map_button]:

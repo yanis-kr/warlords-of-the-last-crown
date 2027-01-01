@@ -12,7 +12,7 @@ static func run(check: Callable) -> void:
     var ids := {}
     for row: Array in Scenario.STEPS:
         ids[row[2]] = true
-        check.call(not lesson.reached(row[2]) or row[2] in ["home", "level"], "the lesson does not begin with %s done" % row[2])
+        check.call(not lesson.reached(row[2]) or row[2] in ["home", "level", "return"], "the lesson does not begin with %s done" % row[2])
         check.call(not row[3].is_empty() and not row[1].is_empty(), "step %s has a name and a result" % row[2])
     check.call(ids.size() == Scenario.STEPS.size() and lesson.current().total == ids.size() and lesson.current().number == 1,
         "every step is there once")
@@ -24,7 +24,7 @@ static func run(check: Callable) -> void:
     var shown := Scenario.PLACES.values()
     for place: String in Game.Scenario.IMPROVEMENT_SITES:
         check.call(shown.has(place), "the lesson shows a %s" % place)
-    for tile: Vector2i in [Scenario.RIDERS, Scenario.CAMP, Scenario.LAIR] + Scenario.PLACES.keys():
+    for tile: Vector2i in [Scenario.RIDERS, Scenario.CAMP, Scenario.LAIR, Scenario.NEST] + Scenario.PLACES.keys():
         check.call(game.locations.has(tile) and not game.is_wall(tile), "%s stands on open ground" % game.locations.get(tile, {}).get("name", tile))
     check.call(game.commit_route(1, Scenario.CHEST).status == "arrived" and lesson.advance().is_empty(), "reaching the chest is not enough")
     check.call(game.claim_chest(1, Game.ChestReward.GOLD) and lesson.advance() == Scenario.STEPS[0][3] and lesson.current().id == "patrol",
@@ -57,6 +57,9 @@ static func run(check: Callable) -> void:
     kept.set_value("guided", "lesson", 2)
     kept.save(Guided.PROGRESS_PATH)
     check.call(not Guided.new().resume(), "progress of the lesson before #897 is ignored")
+    kept.set_value("guided", "lesson", 3)
+    kept.save(Guided.PROGRESS_PATH)
+    check.call(not Guided.new().resume(), "progress of the lesson before #955 is ignored")
     lesson.restart()
     check.call(lesson.index == 0 and lesson.game.snapshot() == opening, "it can start again")
     lesson.store()
@@ -67,9 +70,55 @@ static func run(check: Callable) -> void:
     check.call(not Guided.new().resume(), "progress of the former lesson is ignored")
     DirAccess.remove_absolute(Guided.PROGRESS_PATH)
 
+    _lair(check)
+    _nobody_fell(check)
+    _merge(check)
     _crown(check)
     lesson.game.factions[1].armies.erase(1)
     check.call(lesson.army().is_empty() and lesson.hero().is_empty() and lesson.advance().is_empty(), "without the hero no step is reached")
+
+## Whatever the luck (#955): Mara falls and takes one or two of the three Dragons with her, and the hero of the lesson
+## beats those who are left without losing a Dragon.
+static func _lair(check: Callable) -> void:
+    var game := Guided.new().game
+    check.call(game.locations[Scenario.LAIR].guardians == {"dragons": 3} and game.locations[Scenario.LAIR].guarded, "three Dragons guard the Lair")
+    var lesson := Guided.new()
+    var mara: Dictionary = lesson.vanguard()
+    var mine: Dictionary = lesson.army()
+    var wrong := 0
+    var lost := 0
+    for luck in 2000:
+        var first := Game.Battle.resolve(mara, {"troops": {"dragons": 3}, "heroes": [], "lair": true}, luck)
+        if first.outcome != Game.Battle.Outcome.DEFENDER_WINS or not first.defender.troops.dragons in [1, 2]:
+            wrong += 1
+        var second := Game.Battle.resolve(mine, {"troops": {"dragons": 2}, "heroes": [], "lair": true}, luck)
+        if second.outcome != Game.Battle.Outcome.ATTACKER_WINS or second.attacker.troops != mine.troops:
+            lost += 1
+    check.call(wrong == 0, "Mara always falls and always kills one or two Dragons (%d of 2000 otherwise)" % wrong)
+    check.call(lost == 0, "the first hero always beats the survivors without a loss (%d of 2000 otherwise)" % lost)
+
+## A player who takes the Lair without Mara's fall is told so.
+static func _nobody_fell(check: Callable) -> void:
+    var lesson := Guided.new()
+    while lesson.current().id != "fall":
+        lesson.index += 1
+    var site: Dictionary = lesson.game.locations[Scenario.LAIR]
+    site.erase("guardians")
+    site.guarded = false
+    check.call(lesson.advance() == Scenario.NOBODY_FELL.fall and lesson.current().id == "lair", "beaten guards end the step without a fall")
+    site.production.dragons.reserve = 0
+    check.call(lesson.advance() == Scenario.NOBODY_FELL.return and lesson.current().id == "nest", "then nobody is brought back")
+
+static func _merge(check: Callable) -> void:
+    var lesson := Guided.new()
+    var game := lesson.game
+    lesson.ally().tile = lesson.army().tile
+    var ids: Array = game.factions[1].armies.keys()
+    var mine: int = game.factions[1].armies.find_key(lesson.army())
+    var other: int = game.factions[1].armies.find_key(lesson.ally())
+    check.call(ids.size() == 3 and not lesson.reached("merge"), "three heroes go their own ways at first")
+    check.call(game.merge(1, mine, other, game.preview_merge(1, mine, other)).success and lesson.reached("merge") and lesson.hero().id == 1,
+        "merged into Rowan's army, the hero of the lesson is still found")
 
 ## What it takes to forge the Crown (#897): every obelisk, a night on the spot, every relic on one hero, the Forge.
 static func _crown(check: Callable) -> void:

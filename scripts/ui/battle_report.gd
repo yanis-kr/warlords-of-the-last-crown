@@ -384,7 +384,7 @@ func _fit_scroll() -> void:
     battle_scroll.custom_minimum_size.x = _wide() if sideways else _report_width(UiStyle.room(self).x)
     stage.visible = not sideways or below <= 0.0  # the lesson card needs the room; the pages list the same troops
     var others: float = _title_row.get_parent().get_combined_minimum_size().y - battle_scroll.custom_minimum_size.y
-    battle_scroll.custom_minimum_size.y = clampf(room - others - (32.0 if sideways else SAFE_MARGIN), 110.0 if sideways else clampf(room * 0.32, 110.0, 440.0), 860.0)
+    battle_scroll.custom_minimum_size.y = clampf(room - others - (32.0 if sideways else SAFE_MARGIN), 110.0 if sideways or below > 0.0 else clampf(room * 0.32, 110.0, 440.0), 860.0)
 
 ## The round just fought comes first while the battle runs; afterwards the result does, with the last round below it.
 func _show_round() -> void:
