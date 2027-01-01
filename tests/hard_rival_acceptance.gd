@@ -57,6 +57,8 @@ static func _home_command(check: Callable) -> void:
     var gate: Vector2i = shared.factions[1].capital.tile
     for army: Dictionary in shared.factions[1].armies.values():
         army.tile = gate
+    shared.factions[1].capital.garrison = {"spearmen": 40}
+    shared.factions[1].capital.garrison_origins = Game.TroopRoster.from_counts({"spearmen": 40}, "Human")
     shared._update_scouting(1)
     AI.play_turn(shared)
     var held: Array = shared.factions[1].armies.values().filter(func(army: Dictionary) -> bool: return army.tile == gate)
@@ -121,11 +123,60 @@ static func _home_guard(check: Callable) -> void:
     # City Walls come before a second hero.
     var works := _one_hero(Game.AiDifficulty.HARD, 2, {"spearmen": 20}, {"spearmen": 10})
     works.factions[1].capital.buildings.append("Archery Range")
-    works.factions[1].gold = 800
+    works.factions[1].gold = 1100  # enough for the walls or a hero, and then not for both with the recruits
     works.select_army(1, works.factions[1].armies.keys()[0])
     AI._develop_kingdom(works)
     check.call(works.factions[1].capital.pending_construction.get("building") == "City Walls" and works.active_hero_count(1) == 1,
         "Hard starts City Walls before it hires: %s" % works.factions[1].capital.pending_construction)
+
+    # With gold for both, the hero comes as soon as the walls are begun.
+    var rich := _one_hero(Game.AiDifficulty.HARD, 2, {"spearmen": 20}, {"spearmen": 10})
+    rich.factions[1].capital.buildings.append("Archery Range")
+    rich.factions[1].capital.pending_construction = {"building": "Market", "remaining_days": 2}
+    rich.factions[1].gold = 2000
+    AI._develop_kingdom(rich)
+    check.call(rich.active_hero_count(1) == 1, "no second hero while the walls are not begun")
+    # The garrison keeps its 40; only the rest joins an army.
+    var store := _one_hero(Game.AiDifficulty.HARD, 5, {"spearmen": 10}, {"spearmen": 60})
+    check.call(AI._deployable(store, store.factions[1].capital) == 60 - AI.HOME_GUARD, "only what is beyond the guard may leave")
+    # Too few for the guard and the field: nobody is posted.
+    var few := _one_hero(Game.AiDifficulty.HARD, 5, {"spearmen": 60}, {"spearmen": 5})
+    AI._post_guard(few, few._selected_armies[1])
+    check.call(few.selected_army(1).troops.spearmen == 60, "an army that would keep less than %d posts no guard" % AI.GUARD_FIELD_FORCE)
+    # The commander is the hero with the lower limit, whichever came first.
+    for first_limit: int in [50, 200]:
+        var pair := _two_heroes(Game.AiDifficulty.HARD, 5)
+        for army: Dictionary in pair.factions[1].armies.values():
+            army.tile = gate
+        var ids: Array = pair.factions[1].armies.keys()
+        pair.factions[1].armies[ids[0]].heroes[0].leadership = first_limit
+        pair.factions[1].armies[ids[1]].heroes[0].leadership = 250 - first_limit
+        check.call(AI._commands_home(pair, ids[0]) == (first_limit == 50) and AI._commands_home(pair, ids[1]) == (first_limit == 200),
+            "the hero with the lowest limit holds the gate (%d)" % first_limit)
+    # A strong commander is released once the garrison is the guard, a weak one or one without a guard is not.
+    for case: Array in [[AI.HOME_RELEASE_DAY, 50, 40, false], [AI.HOME_RELEASE_DAY - 1, 50, 40, true],
+            [AI.HOME_RELEASE_DAY, 30, 40, true], [AI.HOME_RELEASE_DAY, 50, 30, true]]:
+        var late := _two_heroes(Game.AiDifficulty.HARD, case[0])
+        var home: Dictionary = late.factions[1].capital
+        home.garrison = {"spearmen": case[2]}
+        home.garrison_origins = Game.TroopRoster.from_counts(home.garrison, "Human")
+        var commander: int = late.army_ids_at(1, gate)[0]
+        late.factions[1].armies[commander].troops = {"spearmen": case[1]}
+        check.call(AI._commands_home(late, commander) == case[3], "day %d, %d troops, garrison %d: the commander %s" % [case[0], case[1], case[2],
+            "stays" if case[3] else "goes out"])
+    # Weak armies go home for troops; relic carriers take no even fight unless a rival forges; hungry heroes learn to fight.
+    var weak := _one_hero(Game.AiDifficulty.HARD, 5, {"spearmen": 10}, {"spearmen": 50})
+    weak.selected_army(1).tile = gate + Vector2i(3, 0)
+    weak._update_scouting(1)
+    check.call(AI._return_for_troops(weak, weak.selected_army(1), {}).get("move") == gate, "a weak army goes home for troops")
+    check.call(AI._level_choices(weak, weak.selected_army(1).heroes[0].id) == AI.FIGHTING_CHOICES, "a hero with few troops learns to fight")
+    check.call(AI._dares(weak), "Hard takes an even fight")
+    weak.selected_army(1).heroes[0].backpack.append(Game.Artifacts.HELM)
+    check.call(not AI._dares(weak), "but not with a Crown Relic")
+    weak._forging[2] = {}
+    check.call(AI._dares(weak), "unless a rival is forging the Crown")
+    weak.selected_army(1).troops = {"spearmen": 180}
+    check.call(AI._level_choices(weak, weak.selected_army(1).heroes[0].id) == AI.LEVEL_CHOICES, "a full army's hero learns to lead")
 
 static func _one_hero(level: int, day: int, troops: Dictionary, garrison: Dictionary) -> Game:
     var game := Game.new(1, 3, Game.EXTRA_SMALL)
