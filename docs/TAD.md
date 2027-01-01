@@ -1,6 +1,6 @@
 # Warlords of the Last Crown: game design (TAD)
 
-This is the only governing design document. It states the rules **as the game plays them today** (version 1.0.1). Mythology belongs to [LORE.md](LORE.md), screens' wording and art to [PRESENTATION.md](PRESENTATION.md), and engineering contracts to the documents listed in chapter 42. Earlier versions are kept as history in [archive](archive/README.md) and govern nothing.
+This is the only governing design document. It states the rules **as the game plays them today** (version 1.0.2). Mythology belongs to [LORE.md](LORE.md), screens' wording and art to [PRESENTATION.md](PRESENTATION.md), and engineering contracts to the documents listed in chapter 42. Earlier versions are kept as history in [archive](archive/README.md) and govern nothing.
 
 - **How to change it.** Change the rule here in the same pull request as the game. An owner decision carries its date and issue number. State the rule itself, not what it replaced.
 - **Numbers.** Where a table repeats a number of the engine, the engine's constant and this table must agree. Balance numbers stay configurable and change only with evidence or an owner decision.
