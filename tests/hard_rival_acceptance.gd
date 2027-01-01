@@ -164,6 +164,44 @@ static func _home_guard(check: Callable) -> void:
         late.factions[1].armies[commander].troops = {"spearmen": case[1]}
         check.call(AI._commands_home(late, commander) == case[3], "day %d, %d troops, garrison %d: the commander %s" % [case[0], case[1], case[2],
             "stays" if case[3] else "goes out"])
+    # A rival in sight keeps the commander only when it is near the capital.
+    for near: bool in [true, false]:
+        var watched := _two_heroes(Game.AiDifficulty.HARD, AI.HOME_RELEASE_DAY)
+        watched.factions[1].capital.garrison = {"spearmen": 40}
+        watched.factions[1].capital.garrison_origins = Game.TroopRoster.from_counts({"spearmen": 40}, "Human")
+        var leader: int = watched.army_ids_at(1, gate)[0]
+        watched.factions[1].armies[leader].troops = {"spearmen": 50}
+        var scout: Dictionary = watched.selected_army(2)
+        scout.tile = gate + (Vector2i(6, 0) if near else Vector2i(14, 0))
+        for army: Dictionary in watched.factions[1].armies.values():
+            if army.tile != gate:
+                army.tile = scout.tile + Vector2i(-2, 0)
+        watched._update_scouting(1)
+        check.call(AI._visible_rivals(watched).has(scout.tile) and AI._commands_home(watched, leader) == near,
+            "a rival %s the capital %s the commander" % ["near" if near else "far from", "keeps" if near else "does not keep"])
+    # While a rival forges, the commander and an army far from a bare capital both go for the bearer.
+    for at_gate: bool in [true, false]:
+        var crisis := _two_heroes(Game.AiDifficulty.HARD, 12) if at_gate else _one_hero(Game.AiDifficulty.HARD, 12, {"spearmen": 50}, {"spearmen": 5})
+        var striker: int = crisis.army_ids_at(1, gate)[0]
+        crisis.factions[1].armies[striker].heroes[0].leadership = 300
+        crisis.factions[1].armies[striker].troops = {"spearmen": 120, "archers": 40}
+        crisis.factions[1].armies[striker].troop_origins = Game.TroopRoster.from_counts({"spearmen": 120, "archers": 40}, "Human")
+        if at_gate:
+            crisis.factions[1].capital.garrison = {"spearmen": 40}
+            crisis.factions[1].capital.garrison_origins = Game.TroopRoster.from_counts({"spearmen": 40}, "Human")
+        else:
+            crisis.factions[1].armies[striker].tile = Vector2i(17, 9)
+        for tile: Vector2i in crisis.terrain:
+            crisis._explored[1][tile] = true
+        var bearer: Dictionary = crisis.selected_army(2)
+        bearer.troops = {"spearmen": 5}
+        bearer.troop_origins = Game.TroopRoster.from_counts(bearer.troops, "Human")
+        bearer.heroes[0].backpack.append_array([Game.Artifacts.HELM, Game.Artifacts.SWORD, Game.Artifacts.RING])
+        bearer.tile = gate + Vector2i(3, 0) if at_gate else Vector2i(17, 10)
+        crisis._forging[2] = {}
+        crisis._update_scouting(1)
+        AI.play_turn(crisis)
+        check.call(crisis.factions[2].armies.is_empty(), "an army %s stops a rival who forges the Crown" % ["at the gate" if at_gate else "away from a bare capital"])
     # Weak armies go home for troops; relic carriers take no even fight unless a rival forges; hungry heroes learn to fight.
     var weak := _one_hero(Game.AiDifficulty.HARD, 5, {"spearmen": 10}, {"spearmen": 50})
     weak.selected_army(1).tile = gate + Vector2i(3, 0)

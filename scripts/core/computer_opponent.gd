@@ -362,13 +362,16 @@ static func _response(game: GameState, army: Dictionary, visited: Dictionary) ->
             best = order
     return best
 
+static func _rival_forges(game: GameState) -> bool:
+    return game.factions.keys().any(func(id: int) -> bool: return id != game.player and game.is_forging(id))
+
 ## Hard takes even fights. On Extra Small an army that carries a Crown Relic does not: the winner of an even fight has
 ## hardly any troops left and loses the relic to the next army (#957). Once a rival forges the Crown, everything is at stake.
 static func _dares(game: GameState) -> bool:
     if game.ai_difficulty(game.player) != AiDifficulty.HARD:
         return false
     return game.scenario_id != GameState.EXTRA_SMALL \
-        or game.factions.keys().any(func(id: int) -> bool: return id != game.player and game.is_forging(id)) \
+        or _rival_forges(game) \
         or not game.selected_army(game.player).get("heroes", []).any(func(hero: Dictionary) -> bool:
             return not game.carried_crown_relics(hero).is_empty())
 
@@ -556,9 +559,15 @@ static func _play_army(game: GameState, army_id: int) -> void:
             return
 
 ## A Hard rival on Extra Small holds its capital before it goes out (#957). The other maps have a guard of their own.
+## While a rival forges the Crown there is one day to stop it, and every army goes.
 static func _holds_capital(game: GameState) -> bool:
     return game.scenario_id == GameState.EXTRA_SMALL and game.ai_difficulty(game.player) == AiDifficulty.HARD \
-        and game.factions[game.player].capital.owner == game.player
+        and game.factions[game.player].capital.owner == game.player and not _rival_forges(game)
+
+## No rival army in sight that could reach the capital soon.
+static func _capital_quiet(game: GameState) -> bool:
+    var rivals := _visible_rivals(game)
+    return rivals.is_empty() or _distance_to_any(game.factions[game.player].capital.tile, rivals) > _warning_range(game)
 
 ## The leadership of troops the capital lacks while this army is away. Other armies at the gate count.
 static func _missing_guard(game: GameState, army_id: int) -> int:
@@ -576,7 +585,7 @@ static func _post_guard(game: GameState, army_id: int) -> void:
     var missing := _missing_guard(game, army_id)
     var p := game.player
     var army := game.selected_army(p)
-    if missing == 0 or army.tile != game.factions[p].capital.tile or not _visible_rivals(game).is_empty() \
+    if missing == 0 or army.tile != game.factions[p].capital.tile or not _capital_quiet(game) \
             or Movement.leadership_used(army.troops) - missing < GUARD_FIELD_FORCE:
         return
     # Archers for half of it: Spearmen alone hold for a while, but do not win.
@@ -598,7 +607,7 @@ static func _commands_home(game: GameState, army_id: int) -> bool:
     var gate: Vector2i = game.factions[game.player].capital.tile
     if armies.size() < 2 or armies[army_id].tile != gate:
         return false
-    if game.day >= HOME_RELEASE_DAY and _missing_guard(game, army_id) == 0 and _visible_rivals(game).is_empty() \
+    if game.day >= HOME_RELEASE_DAY and _missing_guard(game, army_id) == 0 and _capital_quiet(game) \
             and Movement.leadership_used(armies[army_id].troops) >= GUARD_FIELD_FORCE:
         return false
     var rank := func(id: int) -> Array:
