@@ -115,8 +115,6 @@ static func _open_screen(ui, lesson: Tutorial, id: String) -> Dictionary:
         other.close = true
         return other
     if ui.command_frame.visible:
-        if id == "return" and _can_raise(lesson) and ui.visit_button.is_visible_in_tree():
-            return _tap(ui.visit_button, "Resurrect is here while your hero stands where another one fell.")
         return _tap(_named(ui.command_frame, "CloseActions"), "The menu holds settings, the guide and the rarer orders. Resume leads back.")
     return {}
 
@@ -222,7 +220,7 @@ static func _on_map(ui, lesson: Tutorial, id: String, army: Dictionary) -> Dicti
             if not _is_selected(ui, lesson, army):
                 return _select(ui, lesson, army)
             if _can_raise(lesson):
-                return _tap(ui.actions_button, "Your hero stands where Mara fell and can bring her back. Open the menu.")
+                return _tap(ui.place_buttons["raise"], "Your hero stands where Mara fell and can bring her back. Tap Resurrect.")
             if lesson.game.factions[1].gold < Heroes.resurrection_price(lesson.game.fallen_heroes[Scenario.MARA_ID].hero):
                 return _tap(ui.end_turn_button, "That has to wait. End the turn: tomorrow brings new gold.")
             return _say("Mara cannot come back now. Next takes you back to the beginning of this step.")

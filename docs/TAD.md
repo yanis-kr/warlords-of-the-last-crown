@@ -987,6 +987,7 @@ What a hero can do where it stands is offered by buttons beside the dial, on eve
 | Known burial square, when the hero can dig today | Excavate |
 | Ancient Forge with a hero who can forge; Extra Small with all relics | Forge Crown |
 | Anywhere, also without a hero, once every obelisk is visited and until the relic is dug up | Burial Site |
+| Mark of a fallen hero of the own kingdom | Resurrect, also when it is not possible now: the window says why (#955) |
 | Another own hero in contact | Meet Hero |
 | Shared square, or something on the ground | Merge; the button to collect it |
 
