@@ -110,6 +110,12 @@ static func _open_camp(display_name: String, troop: String, cycle_days: int, civ
     camp.guarded = false
     return camp
 
+## What these steps say when the Lair was taken without Mara's fall.
+const NOBODY_FELL := {
+    "fall": "The Dragons are beaten, and nobody had to fall.",
+    "return": "A dragon joined your army. When a hero falls, another one can bring them back for gold where it happened.",
+}
+
 # Chapter, its name, step ID, what the player has achieved when the step is over. How to do it depends on the screen the
 # player is on: scripts/ui/guided_lesson.gd.
 const STEPS := [

@@ -71,6 +71,7 @@ static func run(check: Callable) -> void:
     DirAccess.remove_absolute(Guided.PROGRESS_PATH)
 
     _lair(check)
+    _nobody_fell(check)
     _merge(check)
     _crown(check)
     lesson.game.factions[1].armies.erase(1)
@@ -95,6 +96,18 @@ static func _lair(check: Callable) -> void:
             lost += 1
     check.call(wrong == 0, "Mara always falls and always kills one or two Dragons (%d of 2000 otherwise)" % wrong)
     check.call(lost == 0, "the first hero always beats the survivors without a loss (%d of 2000 otherwise)" % lost)
+
+## A player who takes the Lair without Mara's fall is told so.
+static func _nobody_fell(check: Callable) -> void:
+    var lesson := Guided.new()
+    while lesson.current().id != "fall":
+        lesson.index += 1
+    var site: Dictionary = lesson.game.locations[Scenario.LAIR]
+    site.erase("guardians")
+    site.guarded = false
+    check.call(lesson.advance() == Scenario.NOBODY_FELL.fall and lesson.current().id == "lair", "beaten guards end the step without a fall")
+    site.production.dragons.reserve = 0
+    check.call(lesson.advance() == Scenario.NOBODY_FELL.return and lesson.current().id == "nest", "then nobody is brought back")
 
 static func _merge(check: Callable) -> void:
     var lesson := Guided.new()

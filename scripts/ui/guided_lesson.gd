@@ -8,6 +8,7 @@ extends RefCounted
 const Scenario = preload("res://scripts/core/guided_scenario.gd")
 const Tutorial = preload("res://scripts/core/guided_tutorial.gd")
 const Battle = preload("res://scripts/core/battle.gd")
+const HeroLanes = preload("res://scripts/core/hero_lanes.gd")
 const Heroes = preload("res://scripts/core/heroes.gd")
 const HeroPresentation = preload("res://scripts/ui/hero_presentation.gd")
 const Construction = preload("res://scripts/core/construction.gd")
@@ -61,9 +62,9 @@ static func _open_screen(ui, lesson: Tutorial, id: String) -> Dictionary:
     if ui.battle_report.visible:
         var report = ui.battle_report
         if report.done.is_visible_in_tree() and not report.done.disabled:
-            if id == "fall" and not report.skip_button.disabled:
+            if id == "fall" and lesson.mara_fell() and not report.skip_button.disabled:
                 return _tap(report.skip_button, "Watch how Mara fights the Dragons, or skip to the result.")
-            if id == "fall" and lesson.reached("fall") and lesson.lair_guards() > 0:
+            if id == "fall" and lesson.mara_fell() and lesson.lair_guards() > 0:
                 return _tap(report.done, String(TranslationServer.translate(
                     "Mara has fallen, and her troops with her. But only %d of 3 Dragons are left, and they stay that few.")) % lesson.lair_guards())
             return _tap(report.done, "Here you see who fell and what your hero gained.")
@@ -72,6 +73,8 @@ static func _open_screen(ui, lesson: Tutorial, id: String) -> Dictionary:
         var wanted: Vector2i = {"patrol": Scenario.BAND, "castle": Scenario.RIVAL, "fall": Scenario.LAIR, "lair": Scenario.LAIR}.get(id, NONE)
         if ui.attack_tile == wanted and not ui.attack_confirmation.confirm_button.disabled:
             if id == "fall" and not lesson.vanguard().is_empty():
+                if lesson.game.selected_army(1) != lesson.vanguard():
+                    return _tap(ui.attack_confirmation.cancel_button, "Let Mara go first. Go back to the map.")
                 return _tap(ui.attack_confirmation.confirm_button, "Mara cannot win this. Attack anyway, just this once: see what happens when a hero falls.")
             return _tap(ui.attack_confirmation.confirm_button, "Army Power sums up troops and heroes. Compare both sides, then attack.")
         return _tap(ui.attack_confirmation.cancel_button, "Not this battle yet. Go back to the map.")
@@ -143,14 +146,26 @@ static func _exchange(panel, lesson: Tutorial, id: String) -> Dictionary:
         return _tap(panel.question_buttons()[1], "This is not part of the lesson. Go back.")
     if panel.halves[1].is_garrison():
         return _tap(panel.done_button, "Here troops move between the city and your hero. Go back.")
-    var mine: int = 1 if panel.halves[0].lane.side is int and panel.halves[0].lane.side == Scenario.ROWAN_ID else 0
     if id == "share":
+        var mine: int = 1 if is_same(panel.halves[0].side, Scenario.ROWAN_ID) else 0
+        if not is_same(panel.halves[1 - mine].side, Scenario.ROWAN_ID):
+            return _tap(_tab(panel.halves[1], Scenario.ROWAN_ID), "Choose Rowan here, who needs troops.")
         if panel.chosen.get("troop", "") == "archers":
             return _tap(panel.halves[1 - mine].lane.figure, "Now tap the other hero, or any green place. Dragging works as well.")
         for source: Dictionary in panel.halves[mine].lane.sources:
             if source.item.get("troop", "") == "archers":
                 return _tap(source.control, "Heroes who meet exchange troops and artifacts. Tap your archers.")
+        var lanes := HeroLanes.of(lesson.army())
+        for owner: int in lanes:  # each hero leads their own troops, and a companion may have the archers
+            if lanes[owner].get("archers", 0) > 0 and not is_same(panel.halves[mine].side, owner):
+                return _tap(_tab(panel.halves[mine], owner), "Another hero of your army leads the archers. Choose that hero.")
     return _tap(panel.done_button, "Artifacts change hands in the same way. Go back to the map.")
+
+static func _tab(half, side: int) -> Button:
+    for button: Button in half.tabs.row.get_children():
+        if is_same(button.get_meta("side"), side):
+            return button
+    return null
 
 static func _range() -> Dictionary:
     return Construction.BUILDINGS[Tutorial.RANGE]
@@ -287,6 +302,10 @@ static func _on_map(ui, lesson: Tutorial, id: String, army: Dictionary) -> Dicti
 ## What one army of all of them has: everybody's troops, and of each kind of bonus the best (TAD 9.1).
 static func _merging(lesson: Tutorial, army: Dictionary) -> String:
     var other := lesson.ally()
+    for id: int in lesson.game.companion_army_ids(1):  # with several armies here Merge takes the first that fits
+        if lesson.game.preview_merge(1, lesson.game.factions[1].armies.find_key(army), id).available:
+            other = lesson.game.factions[1].armies[id]
+            break
     var troops: Dictionary = army.troops.duplicate()
     for troop: String in other.troops:
         troops[troop] = troops.get(troop, 0) + other.troops[troop]
@@ -344,6 +363,9 @@ static func _select(ui, lesson: Tutorial, army: Dictionary) -> Dictionary:
             var card := _card(ui, lesson, army)
             return _tap(card if card != null else ui.hero_chip, words)
         return _square(army.tile, words)
+    if ui.board.selected and not lesson.game.selected_army(1).is_empty():  # here too a tap would send the other hero
+        var card := _card(ui, lesson, army)
+        return _tap(card if card != null else ui.hero_chip, "Another hero is selected. Choose your first hero in the list.")
     return _square(army.tile, "This is your hero. Tap the hero to give orders.")
 
 ## Whether the way to an enemy or to a band that may join is known, but neither a step on it nor the attack or the offer is possible before tomorrow.

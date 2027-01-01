@@ -123,6 +123,17 @@ func _hired(camp: Vector2i) -> bool:
     var stock: Dictionary = game.locations[camp].production
     return stock.keys().any(func(troop: String) -> bool: return stock[troop].reserve < Game.Production.NEUTRAL_LINES[troop].batch)
 
+## Whether Mara has ever fallen; she remembers it after coming back.
+func mara_fell() -> bool:
+    return game.fallen_heroes.has(Scenario.MARA_ID) or _army_of(Scenario.MARA_ID).get("heroes", []).any(func(member: Dictionary) -> bool:
+        return member.id == Scenario.MARA_ID and member.get("history", []).any(func(entry: Dictionary) -> bool: return entry.event == "Fallen"))
+
+## What the step has achieved. Another army may have taken the Lair, and then nobody fell.
+func _result() -> String:
+    if current().id in Scenario.NOBODY_FELL and not mara_fell():
+        return Scenario.NOBODY_FELL[current().id]
+    return current().result
+
 ## The first place of power that has not improved the hero yet, or NO_TILE.
 func next_place() -> Vector2i:
     var visited: Dictionary = hero().get("visited_improvements", {})
@@ -150,7 +161,7 @@ func advance() -> String:
         finished = true
         return Scenario.STEPS.back()[3] if reached("forge") else "You defeated every rival and won the campaign!"
     while not finished and reached(current().id):
-        achieved = current().result
+        achieved = _result()
         index += 1
         finished = index == Scenario.STEPS.size()
     if not achieved.is_empty() and not finished:

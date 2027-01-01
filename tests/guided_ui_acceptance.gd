@@ -20,6 +20,8 @@ static func run(check: Callable, tree: SceneTree) -> void:
     await _with_game(tree, Vector2(390, 664), _by_hand.bind(check, tree))
     await _with_game(tree, Vector2(390, 664), _leaving.bind(check, tree))
     await _with_game(tree, Vector2(390, 664), _given_away.bind(check, tree))
+    for way: String in ["merged", "selected", "lair"]:
+        await _with_game(tree, Vector2(390, 664), _own_way.bind(check, tree, way))
     await _with_game(tree, Vector2(390, 664), _question_open.bind(check, tree))
     await _with_game(tree, Vector2(390, 664), _question_after_the_end.bind(check, tree))
     await _with_game(tree, Vector2(390, 664), _looking_around.bind(check, tree))
@@ -97,6 +99,37 @@ static func _given_away(game, check: Callable, tree: SceneTree) -> void:
         return game.guided.finished, 300)
     check.call(finished, "Next still leads to the end (step %s)" % game.guided.current().get("id", "end"))
     check.call(restart[0], "after going back the card offers to start again")
+
+## The player does it another way (#955): Mara joins the hero at once and keeps archers of her own, Mara is selected when
+## the lesson asks for the hero, or the hero takes the Lair before her. Next still leads on.
+static func _own_way(game, check: Callable, tree: SceneTree, way: String) -> void:
+    var armies: Dictionary = game.state.factions[1].armies
+    var mara: int = armies.find_key(game.guided.vanguard())
+    var mine: int = armies.find_key(game.guided.army())
+    if way == "merged":
+        armies[mara].tile = armies[mine].tile
+        check.call(game.state.merge(1, mara, mine, game.state.preview_merge(1, mara, mine)).success, "Mara joins the hero at the start")
+        game.guided._starts[0] = game.state.snapshot()
+    elif way == "selected":
+        game._ribbon_hero_tapped(mara)
+        await _settle(game, tree)
+        game.guided_bar.continue_button.pressed.emit()
+        await _settle(game, tree)
+        check.call(game.state.selected_army(1) == game.guided.army(), "with Mara selected Next chooses the first hero")
+        return
+    else:
+        await _next_until(game, tree, func() -> bool: return game.guided.current().id == "fall" and game.board_and_controls.visible)
+        check.call(game.state.selected_army(1) == game.guided.army(), "the first hero is still selected")
+        for tap in 2:
+            game.board.tile_pressed.emit(Scenario.LAIR)
+        await _settle(game, tree)
+        if game.attack_confirmation.visible:
+            game.attack_confirmation.confirm_button.pressed.emit()
+            await _settle(game, tree)
+        check.call(not game.guided.mara_fell() and not game.guided_next.text.contains("Mara"), "the card does not say that Mara fights: %s" % game.guided_next.text)
+    check.call(await _next_until(game, tree, func() -> bool: return game.guided.finished, 200), "%s: Next leads to the end (step %s)" % [way,
+        game.guided.current().get("id", "end")])
+    check.call(not game.guided_went_back, "%s: without going back" % way)
 
 ## Real clicks on the card work while a question of the hero screen is open.
 static func _question_open(game, check: Callable, tree: SceneTree) -> void:
