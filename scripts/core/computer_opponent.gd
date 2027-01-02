@@ -1307,6 +1307,14 @@ const SEARCH_STRIDE := 24
 const MARCH_DETOUR := 3
 ## Armies this near to each other and to a gate too strong for one of them join, unless a weaker city is in sight.
 const SIEGE_RANGE := 8
+## Against a single kingdom the champion meets other armies this near before it marches (#965).
+const MUSTER_RANGE := 20
+## What a chest, tome or relic is worth to an army ready to march against a single kingdom: not quite half a day of its way.
+const MARCH_FINDS := 50
+## With troops worth this much its champion leaves at once, past villages and recruits: the rival is weakest early (#965).
+const STRIKE_FORCE := 110
+## After this day villages and recruits count again: the early blow has landed or failed.
+const STRIKE_DAYS := 14
 ## Fresh troops, in leadership, that are worth a way to a city.
 const REFILL_LEAST := 12
 ## A marching army goes back for recruits that add at least one part in so many to it.
@@ -1365,7 +1373,10 @@ static func _campaign_order(game: GameState, army_id: int, visited: Dictionary) 
     var goals := _realm_goals(game, army, army_id, leads, ready, cities, plan, near)
     goals.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
         return a.cost < b.cost or (a.cost == b.cost and a.tile < b.tile))
+    var strikes := _strikes(game, army)
     for goal: Dictionary in goals:
+        if strikes and not goal.get("find", false):
+            continue
         if goal.has("siege"):
             var order := _approach(game, plan, goal.siege, false, visited)
             if not order.is_empty():
@@ -1380,6 +1391,10 @@ static func _campaign_order(game: GameState, army_id: int, visited: Dictionary) 
             return {"move": goal.tile}
     if joins:
         return {"join": _champion(game)}
+    if ready and leads and _duels(game) and _within(cities, army.tile, MARCH_RANGE):
+        var muster := _muster_order(game, plan, army_id, visited)
+        if not muster.is_empty():
+            return muster
     if ready:
         return _march(game, plan, army, cities, visited)
     var frontier := {}
@@ -1393,6 +1408,34 @@ static func _campaign_order(game: GameState, army_id: int, visited: Dictionary) 
     if unknown != NO_TARGET and _may_walk(game, plan, unknown, visited):
         return {"move": unknown}
     return _wait_in_city(game, plan, army, cities, visited)
+
+static func _strikes(game: GameState, army: Dictionary) -> bool:
+    return _duels(game) and game.day <= STRIKE_DAYS and Movement.leadership_used(army.troops) >= STRIKE_FORCE \
+        and game.army_id_at(game.player, army.tile) == _champion(game)
+
+## Before it leaves home, the champion's army meets each other one that adds at least a quarter to it and that it has room
+## for: one attack with every hero and troop instead of one after the other (#965). The others come to it in any case.
+static func _muster_order(game: GameState, plan: GameState.MovementPlan, army_id: int, visited: Dictionary) -> Dictionary:
+    var p := game.player
+    var armies: Dictionary = game.factions[p].armies
+    var army: Dictionary = armies[army_id]
+    var used := Movement.leadership_used(army.troops)
+    var partner := 0
+    for id: int in armies:
+        var other: Dictionary = armies[id]
+        var steps := _range(other.tile, army.tile)
+        var troops := Movement.leadership_used(other.troops)
+        if id == army_id or steps > MUSTER_RANGE or troops * 4 < used or troops > game.leadership(army) - used \
+                or other.heroes.size() + army.heroes.size() > GameState.ARMY_HERO_LIMIT:
+            continue
+        if partner == 0 or steps < _range(armies[partner].tile, army.tile):
+            partner = id
+    if partner == 0:
+        return {}
+    if _range(armies[partner].tile, army.tile) <= 1:
+        return {"join": partner} if game.preview_merge(p, army_id, partner).available else {}
+    var order := _approach(game, plan, armies[partner].tile, false, visited)
+    return order if order.has("move") else {}
 
 ## What the army can reach in so many days without a fight, and the cost.
 static func _quiet_ways(plan: GameState.MovementPlan, days: int) -> Dictionary:
@@ -1428,7 +1471,7 @@ static func _march(game: GameState, plan: GameState.MovementPlan, army: Dictiona
         var partner := _siege_partner(game, army)
         if partner != 0:
             return {"join": partner}
-    if barred or not gates.is_empty():
+    if barred or (not gates.is_empty() and not _strikes(game, army)):
         # In sight of the gate and out of it, or the army would turn around every day.
         var depot := _depot(game, army, cities, DEPOT_SHARE if barred else DEPOT_SHARE_ON_THE_ROAD)
         if depot != NO_TARGET:
@@ -1479,11 +1522,14 @@ static func _realm_goals(game: GameState, army: Dictionary, army_id: int, leads:
             others.append(game.factions[p].armies[id].tile)
     var landmarks := game.scouted_landmarks(p)
     var detour := MARCH_DETOUR if ready else 1
+    var duels := _duels(game)
     var guarded := {}
     for tile: Vector2i in landmarks:
-        if not _within(cities, tile, reach):
-            continue
         var marker: Dictionary = landmarks[tile]
+        var find: bool = duels and marker.kind in [GameState.Landmark.CHEST, GameState.Landmark.TOME, GameState.Landmark.ARTIFACT]
+        # On the way to a single rival a find beside the road counts, however far from home (#965).
+        if not _within(cities, tile, reach) and not (find and _range(army.tile, tile) <= DETOUR):
+            continue
         if marker.hostile:
             var seen := game.tile_visibility(p, tile) == Visibility.VISIBLE
             var worth_a_look: bool = leads and used >= RELIC_FORCE and marker.kind == GameState.Landmark.ARTIFACT
@@ -1503,7 +1549,7 @@ static func _realm_goals(game: GameState, army: Dictionary, army_id: int, leads:
         if not (leads and kind in ["tome", "chest"]) \
                 and others.any(func(other: Vector2i) -> bool: return _range(other, tile) < _range(army.tile, tile)):
             continue
-        goals.append({"tile": tile, "cost": near[tile] * detour - WORTH[kind]})
+        goals.append({"tile": tile, "cost": near[tile] * detour - (MARCH_FINDS if ready and find else WORTH[kind]), "find": find})
     for city: Dictionary in game.settlements():
         if game.scouted_settlement_owner(p, city) != 0 or not _within(cities, city.tile, reach):
             continue

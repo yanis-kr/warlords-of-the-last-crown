@@ -1,6 +1,6 @@
 # Warlords of the Last Crown: game design (TAD)
 
-This is the only governing design document. It states the rules **as the game plays them today** (version 1.0.4). Mythology belongs to [LORE.md](LORE.md), screens' wording and art to [PRESENTATION.md](PRESENTATION.md), and engineering contracts to the documents listed in chapter 42. Earlier versions are kept as history in [archive](archive/README.md) and govern nothing.
+This is the only governing design document. It states the rules **as the game plays them today** (version 1.0.5). Mythology belongs to [LORE.md](LORE.md), screens' wording and art to [PRESENTATION.md](PRESENTATION.md), and engineering contracts to the documents listed in chapter 42. Earlier versions are kept as history in [archive](archive/README.md) and govern nothing.
 
 - **How to change it.** Change the rule here in the same pull request as the game. An owner decision carries its date and issue number. State the rule itself, not what it replaced.
 - **Numbers.** Where a table repeats a number of the engine, the engine's constant and this table must agree. Balance numbers stay configurable and change only with evidence or an owner decision.
@@ -154,6 +154,8 @@ All levels use the same scouting, estimates, commands and battle rules as a play
 4. An army marches with troops worth 60 leadership plus 2 for every day, or 90% of its hero's limit; not only the champion's (#959). It then leaves finds, guards and neutral cities alone unless they lie close: a way counts three times as long as before. It goes to the nearest rival city it has seen, or explores toward the far corners to find one. While it knows a rival city it goes back for recruits that add at least a third to it, a quarter once it is out of sight of the gate. Within 8 squares of a city that is too strong, with no weaker one in sight, it joins an army within 8 squares that has at least as many troops and room for its heroes; otherwise it waits for recruits. The others keep gathering or wait in a city.
 
 **One kingdom against one (#961).** On every map but Extra Small, when the campaign has two kingdoms, Hard builds for war: Barracks, Archery Range, Stables, City Walls and Aerie before Market, Town Hall, Siege Workshop and City Hall.
+
+It also attacks with one army (#965). While it is within 10 squares of an own city and ready to march, the champion's army meets each other army within 20 squares that would add at least a quarter to its troops and that it has room for. Until day 14 the champion leaves at once with troops worth 110 leadership: it passes neutral cities, guards and recruits, and goes back for recruits only from a gate that is too strong. An army ready to march still takes a chest, tome or artifact that costs it less than about half a day, also within 8 squares of its way far from home.
 
 New Campaign names the advantage of Hard rivals in numbers under the players, and so does its explanation of the levels.
 
@@ -1242,6 +1244,7 @@ The rule stands in the section; this list says when and where it was decided.
 | 2027-01-01 | #957 | Hard holds its capital on Extra Small | 4.4 |
 | 2027-01-02 | #959 | On larger maps every strong army of Hard marches | 4.4 |
 | 2027-01-02 | #961 | A bigger, visible head start for Hard; against one kingdom it builds for war | 4.4 |
+| 2027-01-02 | #965 | Against one kingdom Hard joins its armies for an early attack and takes chests near its way | 4.4 |
 | 2027-01-02 | #966 | Hero prices rise by 250; Town Hall and City Hall give 100 experience each | 9.2, 14.4 |
 
 **Still open for tuning,** without a decision to change them: scouting tiers and forecast limits, the levels of the computer rivals, the numbers of guards, target lengths, prices of return.
