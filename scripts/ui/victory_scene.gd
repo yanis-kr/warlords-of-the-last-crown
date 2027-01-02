@@ -317,7 +317,7 @@ func _crown_light() -> void:
     var awake := _out(_at(MELD, MELD + 1.0))
     var from := _place(BEAM_FROM)
     var far := size.length()
-    for index in 12:
+    for index in (12 if awake > 0.01 else 0):  # a ray without length cannot be drawn
         var luck := _seeds[index]
         var turn := TAU * (index + 0.4 * luck.x) / 12.0 + (elapsed - MELD) * 0.13
         var half := 0.05 + 0.06 * luck.y
