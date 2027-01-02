@@ -683,9 +683,9 @@ static func _recruit_local(game: GameState) -> void:
         if limit > 0:
             game.recruit_troops(game.player, tile, troop, limit, true)
 
-## On Extra Small troops are scarce: a Hard hero who leads far fewer than the limit allows learns to fight (#957).
+## Troops are scarce: a Hard hero who leads far fewer than the limit allows learns to fight (#957, #959).
 static func _level_choices(game: GameState, hero_id: int) -> Array:
-    if game.scenario_id == GameState.EXTRA_SMALL and game.ai_difficulty(game.player) == AiDifficulty.HARD:
+    if game.ai_difficulty(game.player) == AiDifficulty.HARD:
         for army: Dictionary in game.factions[game.player].armies.values():
             if army.heroes.any(func(hero: Dictionary) -> bool: return hero.id == hero_id) \
                     and Movement.leadership_used(army.troops) * 10 < game.leadership(army) * 7:
@@ -1284,7 +1284,7 @@ const WORTH := {"artifact": 40, "tome": 48, "chest": 40, "gold": 8, "upgrade": 4
 ## Troops, in leadership, before the champion goes to see a village or a guarded relic that is out of sight.
 const VILLAGE_FORCE := 75
 const RELIC_FORCE := 45
-## Troops, in leadership, that make the champion's army ready to march: more with every day, as rivals grow too.
+## Troops, in leadership, that make an army ready to march: more with every day, as rivals grow too.
 const MARCH_FORCE := 60
 const MARCH_FORCE_DAILY := 2
 ## On the way, this far from every own city, two thirds of that keep it marching.
@@ -1295,6 +1295,10 @@ const MARCH_PERCENT := 90
 const SEARCH_DAYS := 6
 const SEARCH_STEP := 6
 const SEARCH_STRIDE := 24
+## A way counts this many times for an army that is ready to march, or it would gather at home while the rival recovers (#959).
+const MARCH_DETOUR := 3
+## Armies this near to each other and to a gate too strong for one of them join, unless a weaker city is in sight.
+const SIEGE_RANGE := 8
 ## Fresh troops, in leadership, that are worth a way to a city.
 const REFILL_LEAST := 12
 ## A marching army goes back for recruits that add at least one part in so many to it.
@@ -1345,7 +1349,8 @@ static func _campaign_order(game: GameState, army_id: int, visited: Dictionary) 
     var leads := _champion(game) == army_id
     var champion: Dictionary = game.factions[p].armies[_champion(game)]
     var used := Movement.leadership_used(army.troops)
-    var ready := leads and _ready_to_march(game, army, cities)
+    # Every strong army marches, not only the champion's: one army alone does not finish a beaten rival (#959).
+    var ready := _ready_to_march(game, army, cities)
     # Troops belong to the champion while there is room for them. Afterwards the others go on gathering.
     var joins: bool = not leads and champion.heroes.size() + army.heroes.size() <= GameState.ARMY_HERO_LIMIT \
         and used >= REFILL_LEAST and game.leadership(champion) - Movement.leadership_used(champion.troops) >= used
@@ -1397,18 +1402,24 @@ static func _march(game: GameState, plan: GameState.MovementPlan, army: Dictiona
     var p := game.player
     var gates: Array[Vector2i] = []
     var barred := false
+    var besieging := false
     for city: Dictionary in game.settlements():
         var owner := game.scouted_settlement_owner(p, city)
         if owner <= 0 or owner == p:
             continue
         if game.tile_visibility(p, city.tile) == Visibility.VISIBLE and not _can_win(game, city.tile):
             barred = true
+            besieging = besieging or _range(army.tile, city.tile) <= SIEGE_RANGE
         else:
             gates.append(city.tile)
     gates.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
         var near := _range(army.tile, a)
         var far := _range(army.tile, b)
         return near < far or (near == far and a < b))
+    if besieging and not gates.any(func(gate: Vector2i) -> bool: return game.tile_visibility(p, gate) == Visibility.VISIBLE):
+        var partner := _siege_partner(game, army)
+        if partner != 0:
+            return {"join": partner}
     if barred or not gates.is_empty():
         # In sight of the gate and out of it, or the army would turn around every day.
         var depot := _depot(game, army, cities, DEPOT_SHARE if barred else DEPOT_SHARE_ON_THE_ROAD)
@@ -1459,6 +1470,7 @@ static func _realm_goals(game: GameState, army: Dictionary, army_id: int, leads:
         if id != army_id:
             others.append(game.factions[p].armies[id].tile)
     var landmarks := game.scouted_landmarks(p)
+    var detour := MARCH_DETOUR if ready else 1
     var guarded := {}
     for tile: Vector2i in landmarks:
         if not _within(cities, tile, reach):
@@ -1472,7 +1484,7 @@ static func _realm_goals(game: GameState, army: Dictionary, army_id: int, leads:
                     guarded = plan.costs(plan.allowance * PLAN_DAYS).danger
                 var side := _cheapest_side(tile, guarded, plan.zones)
                 if side != NO_TARGET:
-                    goals.append({"tile": side, "cost": guarded[side] - WORTH.fight})
+                    goals.append({"tile": side, "cost": guarded[side] * detour - WORTH.fight})
             continue
         if not near.has(tile):
             continue
@@ -1483,7 +1495,7 @@ static func _realm_goals(game: GameState, army: Dictionary, army_id: int, leads:
         if not (leads and kind in ["tome", "chest"]) \
                 and others.any(func(other: Vector2i) -> bool: return _range(other, tile) < _range(army.tile, tile)):
             continue
-        goals.append({"tile": tile, "cost": near[tile] - WORTH[kind]})
+        goals.append({"tile": tile, "cost": near[tile] * detour - WORTH[kind]})
     for city: Dictionary in game.settlements():
         if game.scouted_settlement_owner(p, city) != 0 or not _within(cities, city.tile, reach):
             continue
@@ -1491,7 +1503,7 @@ static func _realm_goals(game: GameState, army: Dictionary, army_id: int, leads:
         if _can_win(game, city.tile) if seen else leads and used >= VILLAGE_FORCE:
             var side := _cheapest_side(city.tile, near)
             if side != NO_TARGET:
-                goals.append({"tile": city.tile, "siege": city.tile, "cost": near[side] - WORTH.village})
+                goals.append({"tile": city.tile, "siege": city.tile, "cost": near[side] * detour - WORTH.village})
     # A small group of recruits is worth the way only while the army is still weak.
     if game.leadership(army) - used >= maxi(REFILL_LEAST, used >> 2):
         var rivals := _visible_rivals(game)
@@ -1529,6 +1541,23 @@ static func _cheapest_side(target: Vector2i, costs: Dictionary, zones := {}) -> 
             best = tile
     return best
 
+## The nearest army with more troops that has room for these heroes, or 0. Of two equal armies the newer one joins.
+static func _siege_partner(game: GameState, army: Dictionary) -> int:
+    var armies: Dictionary = game.factions[game.player].armies
+    var own := game.army_id_at(game.player, army.tile)
+    var used := Movement.leadership_used(army.troops)
+    var partner := 0
+    for id: int in armies:
+        var other: Dictionary = armies[id]
+        var steps := _range(other.tile, army.tile)
+        var troops := Movement.leadership_used(other.troops)
+        if id == own or steps > SIEGE_RANGE or other.heroes.size() + army.heroes.size() > GameState.ARMY_HERO_LIMIT \
+                or troops < used or (troops == used and id > own):
+            continue
+        if partner == 0 or steps < _range(armies[partner].tile, army.tile):
+            partner = id
+    return partner
+
 static func _wait_in_city(game: GameState, plan: GameState.MovementPlan, army: Dictionary, cities: Array[Dictionary],
         visited: Dictionary) -> Dictionary:
     var nearest: Vector2i = cities.front().tile
@@ -1542,7 +1571,13 @@ static func _wait_in_city(game: GameState, plan: GameState.MovementPlan, army: D
 
 ## Whether the army moved on. After a merge it is part of the champion's army.
 static func _join(game: GameState, army_id: int, champion: int) -> bool:
-    var armies: Dictionary = game.factions[game.player].armies
-    if game.actions.status(game, game.player).blocked == "" and game.merge_with_army(game.player, champion):
+    if _merge_into(game, champion):
         return false
-    return _range(armies[army_id].tile, armies[champion].tile) > 1 and _approach_army(game, army_id, armies[champion].tile)
+    var armies: Dictionary = game.factions[game.player].armies
+    if _range(armies[army_id].tile, armies[champion].tile) <= 1 or not _approach_army(game, army_id, armies[champion].tile):
+        return false
+    # At once when it gets there: out of sight of the gate it would turn back to it (#959). The way can also cost the army.
+    return not (armies.has(army_id) and armies.has(champion) and _merge_into(game, champion))
+
+static func _merge_into(game: GameState, army_id: int) -> bool:
+    return game.actions.status(game, game.player).blocked == "" and game.merge_with_army(game.player, army_id)
