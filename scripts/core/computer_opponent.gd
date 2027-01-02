@@ -6,6 +6,9 @@ const Visibility = GameState.Visibility
 const AiDifficulty = GameState.AiDifficulty
 const BUILD_ORDER := ["Barracks", "Archery Range", "Market", "Town Hall", "Stables", "City Hall",
     "Aerie", "Siege Workshop"]
+## Against a single kingdom troops decide, and a Hard rival has more gold than it can spend on them (#961).
+const WAR_BUILD_ORDER := ["Barracks", "Archery Range", "Stables", "City Walls", "Aerie", "Market", "Town Hall",
+    "Siege Workshop", "City Hall"]
 const ARMY_RECRUITS := ["archers", "spearmen", "cavalry", "heavy_shooters", "giant_eagles", "dragons"]
 const CAPITAL_RESERVE := 24
 const FIELD_MINIMUM := 16
@@ -683,9 +686,10 @@ static func _recruit_local(game: GameState) -> void:
         if limit > 0:
             game.recruit_troops(game.player, tile, troop, limit, true)
 
-## Troops are scarce: a Hard hero who leads far fewer than the limit allows learns to fight (#957, #959).
+## On Extra Small troops are scarce: a Hard hero who leads far fewer than the limit allows learns to fight (#957).
+## On larger maps that left heroes unable to lead the troops of a long campaign (#961).
 static func _level_choices(game: GameState, hero_id: int) -> Array:
-    if game.ai_difficulty(game.player) == AiDifficulty.HARD:
+    if game.scenario_id == GameState.EXTRA_SMALL and game.ai_difficulty(game.player) == AiDifficulty.HARD:
         for army: Dictionary in game.factions[game.player].armies.values():
             if army.heroes.any(func(hero: Dictionary) -> bool: return hero.id == hero_id) \
                     and Movement.leadership_used(army.troops) * 10 < game.leadership(army) * 7:
@@ -1078,6 +1082,10 @@ static func _scouted_goals(game: GameState) -> Array[Dictionary]:
 static func _presses(game: GameState) -> bool:
     return game.ai_difficulty(game.player) == AiDifficulty.HARD and game.scenario_id != GameState.EXTRA_SMALL
 
+## One kingdom against one. With more rivals about, income counts for more.
+static func _duels(game: GameState) -> bool:
+    return _presses(game) and game.factions.size() == 2
+
 ## Own cities where the selected army would fill at least a fifth of its leadership.
 static func _refill_goals(game: GameState) -> Array[Dictionary]:
     var goals: Array[Dictionary] = []
@@ -1201,7 +1209,7 @@ static func _develop_kingdom(game: GameState) -> void:
                 and game.construction_restriction(faction_id, tile, "Market").is_empty():
             game.start_construction(faction_id, tile, "Market")
             continue
-        for building: String in BUILD_ORDER:
+        for building: String in (WAR_BUILD_ORDER if _duels(game) else BUILD_ORDER):
             if game.construction_restriction(faction_id, tile, building).is_empty():
                 game.start_construction(faction_id, tile, building)
                 break

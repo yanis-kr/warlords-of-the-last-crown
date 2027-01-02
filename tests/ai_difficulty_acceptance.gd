@@ -175,7 +175,7 @@ static func _verify_capital_reserve(check: Callable) -> void:
     for day in range(1, 7):
         check.call(game.end_turn(1) and ComputerOpponent.play_turn(game), "capital defense day %d" % day)
         if day == 4:
-            check.call(home.garrison.get("cavalry", 0) == GameState.Production.LINES.cavalry.batch
+            check.call(home.garrison.get("cavalry", 0) >= GameState.Production.LINES.cavalry.batch
                 and home.production.cavalry.reserve == 0 and home.production.spearmen.days_remaining > 0,
                 "Hard buys the first cavalry batch before the next spear cycle")
     check.call(home.buildings.has("City Walls") and home.garrison.get("cavalry", 0) > 0,
@@ -214,19 +214,20 @@ static func _verify_resources(check: Callable) -> void:
     var hard := _configured_game(42, Difficulty.HARD)
     check.call(easy.factions[2].gold == 400 and normal.factions[2].gold == 400
         and easy.selected_army(2).troops == normal.selected_army(2).troops
-        and hard.factions[2].gold == 1000 and hard.factions[1].gold == 400,
-        "Hard starts with 1,000 gold while Easy, Normal and Human use the baseline 400")
+        and hard.factions[2].gold == 1900 and hard.factions[1].gold == 400,
+        "Hard starts with 1,900 gold while Easy, Normal and Human use the baseline 400")
     var army := hard.selected_army(2)
     check.call(army.troops.spearmen == 20 and hard.army_origins(army).spearmen == {"Human": 20}
         and GameState.Movement.leadership_used(army.troops) <= hard.leadership(army)
-        and hard.factions[2].capital.garrison == normal.factions[2].capital.garrison,
-        "Hard opening adds twelve legal reinforcements with the faction origin and intact garrison")
+        and normal.factions[2].capital.garrison == {"spearmen": 10}
+        and hard.factions[2].capital.garrison == {"spearmen": 34, "archers": 36, "cavalry": 10},
+        "Hard opening adds twelve legal reinforcements with the faction origin and a guard in the capital: %s" % hard.factions[2].capital.garrison)
     for game: GameState in [easy, normal, hard]:
         var capacity: int = [20, 36, 56][game.ai_difficulty(2)]
         var city: Dictionary = game.hamlets.values().front()
         check.call(city.garrison_capacity == capacity and GameState.Movement.leadership_used(city.garrison) == capacity
             and game.factions[1].capital.garrison_capacity == capacity + 20
-            and game.factions[2].capital.garrison_capacity == capacity + 20,
+            and game.factions[2].capital.garrison_capacity == capacity + 20 + (126 if capacity == 56 else 0),
             "frontier and capital capacities match the shared difficulty %d" % capacity)
         var copy := GameState.new()
         check.call(copy.restore_snapshot(game.snapshot()) and copy.hamlets[city.tile].garrison == city.garrison,

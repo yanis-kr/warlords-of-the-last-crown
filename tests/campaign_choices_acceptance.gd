@@ -33,7 +33,7 @@ static func _campaign(check: Callable, human: int, first: int, difficulty: int) 
 		"the chosen side starts and only the rival is a computer: " + label)
 	check.call(game.factions[human].color == ["Blue", "Orange"][human - 1]
 		and game.selected_army(human).tile == game.factions[human].capital.tile
-		and game.factions[human].gold == 400 and game.factions[rival].gold == (1000 if hard else 400),
+		and game.factions[human].gold == 400 and game.factions[rival].gold == (1900 if hard else 400),
 		"the player keeps their own color, castle and gold: " + label)
 	var opening := game.snapshot()
 	if first == rival:

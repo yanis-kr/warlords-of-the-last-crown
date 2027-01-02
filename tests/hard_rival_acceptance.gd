@@ -40,6 +40,8 @@ static func run(check: Callable, _tree: SceneTree) -> void:
     _campaign_plan(check)
     _two_gates(check)
     _strong_armies_march(check)
+    _head_start(check)
+    _war_build(check)
 
 ## On Extra Small one of two Hard heroes stays at the capital for the whole campaign (#901, #957).
 static func _home_command(check: Callable) -> void:
@@ -326,7 +328,8 @@ static func _campaign_plan(check: Callable) -> void:
         for army: Dictionary in game.factions[2].armies.values():
             strongest = maxi(strongest, Game.Movement.leadership_used(army.troops))
         check.call(cities >= 3, "map %d: a Hard rival holds three cities by day 18: %d" % [map_seed, cities])
-        check.call(near.call() * 2 <= at_first, "map %d: most treasures near its home are gone: %d of %d left" % [map_seed, near.call(), at_first])
+        # With its head start (#961) an army is ready to march sooner, and then leaves what lies out of its way.
+        check.call(near.call() * 4 <= at_first * 3, "map %d: treasures near its home are gathered: %d of %d left" % [map_seed, near.call(), at_first])
         check.call(strongest >= 90, "map %d: one strong army, not several small ones: %d" % [map_seed, strongest])
         if map_seed == 105:
             continue
@@ -473,12 +476,7 @@ static func _strong_armies_march(check: Callable) -> void:
     check.call(not AI._march(game, game._movement_plan(1), helper, cities, {}).has("join"), "before a weak one each attacks")
 
     arm.call(helper, 20)
-    check.call(AI._level_choices(game, helper.heroes[0].id) == AI.FIGHTING_CHOICES, "a hero with few troops learns to fight on larger maps too")
-    arm.call(helper, 180)
-    check.call(AI._level_choices(game, helper.heroes[0].id) == AI.LEVEL_CHOICES, "one with a full army learns to lead")
-    game.ai_difficulties[1] = Game.AiDifficulty.NORMAL
-    arm.call(helper, 20)
-    check.call(AI._level_choices(game, helper.heroes[0].id) == AI.LEVEL_CHOICES, "Normal is unchanged")
+    check.call(AI._level_choices(game, helper.heroes[0].id) == AI.LEVEL_CHOICES, "on larger maps heroes learn to lead (#961)")
     _siege_join(check, arm)
 
 ## A whole turn: from the gate an army walks to its partner and becomes part of it, instead of pacing between the two.
@@ -514,3 +512,53 @@ static func _siege_join(check: Callable, arm: Callable) -> void:
         var armies: Dictionary = game.factions[1].armies
         check.call(placed and fortress.tile == Vector2i(55, 8) and armies.keys() == [lead] and champion.heroes.size() == 2 \
             and champion.troops == {"spearmen": 500}, "map %d: two armies at a strong gate become one in a turn" % map_seed)
+
+## Only Hard rivals get a head start, the capital has room for it, and the menu names the numbers (#961).
+static func _head_start(check: Callable) -> void:
+    for scenario: String in [Game.EXTRA_SMALL, Game.SEEDED_SMALL, Game.CLASSIC]:
+        var made := {}
+        for level: int in [Game.AiDifficulty.NORMAL, Game.AiDifficulty.HARD]:
+            var game := Game.new(1, 5)
+            var seats: Array[Dictionary] = []
+            for color: String in ["Blue", "Orange", "Purple", "Green", "Rose", "Yellow"].slice(0, 6 if scenario == Game.CLASSIC else 2):
+                seats.append({"color": color, "civilization": "Human"})
+            seats[1].ai_difficulty = level
+            check.call(game.reset(1, scenario, seats), "%s: the campaign starts" % scenario)
+            made[level] = game
+        var hard: Dictionary = made[Game.AiDifficulty.HARD].factions[2]
+        var normal: Dictionary = made[Game.AiDifficulty.NORMAL].factions[2]
+        var count := func(faction: Dictionary) -> int:
+            var sum := 0
+            for army: Dictionary in faction.armies.values():
+                sum += army.troops.values().reduce(func(a: int, b: int) -> int: return a + b, 0)
+            return sum + faction.capital.garrison.values().reduce(func(a: int, b: int) -> int: return a + b, 0)
+        check.call(hard.gold - normal.gold == 1500 and count.call(hard) - count.call(normal) == 82 and Game.hard_opening_troops() == 82,
+            "%s: Hard starts with 1,500 more gold and 82 more troops" % scenario)
+        # Hard neutral cities, and with them every city, have more room than Normal ones; the guard comes on top.
+        check.call(Game.Movement.leadership_used(hard.capital.garrison) <= hard.capital.garrison_capacity \
+            and hard.capital.garrison_origins.keys().size() == hard.capital.garrison.size(), "%s: the capital has room for the guard" % scenario)
+        var person: Dictionary = made[Game.AiDifficulty.HARD].factions[1]
+        check.call(person.gold == made[Game.AiDifficulty.NORMAL].factions[1].gold, "%s: a person gets nothing extra" % scenario)
+        var words: String = preload("res://scripts/ui/ai_help.gd").hard_advantage(scenario)
+        check.call(words.contains("1,500") and words.contains("82") and words.contains("25%" if scenario == Game.EXTRA_SMALL else "75%"),
+            "%s: the menu names the advantage: %s" % [scenario, words])
+
+## Against a single kingdom troops come before trade (#961).
+static func _war_build(check: Callable) -> void:
+    var game := Game.new(1, 101)
+    game.reset(1, Game.SEEDED_SMALL, [{"color": "Blue", "civilization": "Human"},
+        {"color": "Orange", "civilization": "Human"}])
+    game.ai_difficulties[1] = Game.AiDifficulty.HARD
+    check.call(AI._duels(game) and not AI._duels(Game.new(1, 3, Game.EXTRA_SMALL)), "this is for larger maps with two kingdoms")
+    game.ai_difficulties[1] = Game.AiDifficulty.NORMAL
+    check.call(not AI._duels(game), "and for Hard only")
+    game.ai_difficulties[1] = Game.AiDifficulty.HARD
+    var capital: Dictionary = game.factions[1].capital
+    capital.buildings = ["Tavern", "Barracks", "Archery Range"]
+    capital.erase("pending_construction")
+    game.factions[1].gold = 5000
+    AI._develop_kingdom(game)
+    check.call(capital.get("pending_construction", {}).get("building") == "Stables", "stables come before a market")
+    var crowd := Game.new(1, 3, Game.STANDARD)
+    crowd.ai_difficulties[1] = Game.AiDifficulty.HARD
+    check.call(not AI._duels(crowd), "with more rivals trade comes first")

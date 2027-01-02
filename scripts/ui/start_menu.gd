@@ -338,6 +338,10 @@ func _build_setup() -> void:
     note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     note.size_flags_vertical = Control.SIZE_SHRINK_CENTER
     about.add_child(note)
+    var hard := _text("", 14)
+    hard.name = "HardNote"
+    hard.add_theme_color_override("font_color", RealmUi.GOLD)
+    sheet.add_child(hard)
     about.add_child(_info_button("ExplainAi", tr("What the AI levels mean"), _open_ai_help))
     if not tight:  # room between the groups, so that each choice stands on its own
         for title: Label in sheet.get_children().filter(func(child: Node) -> bool: return child.has_meta("section")).slice(1):
@@ -388,7 +392,7 @@ func _info_button(id: String, words: String, action: Callable) -> Button:
     return button
 
 func _open_ai_help() -> void:
-    _ai_help.open(_unit)
+    _ai_help.open(_unit, CampaignChoices.MAP_SCENARIOS[choices.map])
 
 func _open_preview() -> void:
     _preview.open(choices, _unit)
@@ -517,6 +521,9 @@ func _describe_players() -> void:
         else "%s %s" % [tr(RIVAL_NOTES[average] if levels.min() == levels.max() else "Rivals of different strength."),
             tr("Score ×%s.") % ScoreText.factor(average)]
     note.add_theme_color_override("font_color", RealmUi.GOLD if people == 0 else RealmUi.QUIET)
+    var hard: Label = _column.find_child("HardNote", true, false)
+    hard.visible = levels.has(CampaignChoices.FactionSetup.AiDifficulty.HARD)
+    hard.text = AiHelp.hard_advantage(CampaignChoices.MAP_SCENARIOS[choices.map])
     (_column.find_child("StartCampaign", true, false) as Button).disabled = people == 0
     presentation_changed.emit()
 

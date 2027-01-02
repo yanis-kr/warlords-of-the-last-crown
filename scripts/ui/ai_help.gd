@@ -4,17 +4,24 @@ extends "res://scripts/ui/info_window.gd"
 
 const CampaignChoices = preload("res://scripts/ui/campaign_choices.gd")
 const ScoreText = preload("res://scripts/ui/score_text.gd")
+const GameState = preload("res://scripts/core/game_state.gd")
 const LEVELS: Array[String] = [
     "Rivals explore and seldom attack, but take undefended cities. They leave treasure chests alone.",
     "Rivals attack when the odds are in their favor. On maps above Extra Small they come looking for you. Neutral cities are better defended.",
-    "Rivals start with more gold and troops, earn more and take even fights. On maps above Extra Small they set out within days. Neutral cities are defended best.",
+    "Rivals take even fights. On maps above Extra Small they set out within days. Neutral cities are defended best.",
 ]
+
+## What only a Hard rival gets, in numbers (#961).
+static func hard_advantage(scenario: String) -> String:
+    var percent := GameState.HARD_SETTLEMENT_INCOME_PERCENT if scenario == GameState.EXTRA_SMALL else GameState.HARD_WIDE_INCOME_PERCENT
+    return TranslationServer.translate("Hard advantage: +%s gold and +%d troops at the start, +%d%% income from cities.") \
+        % [ScoreText.number(GameState.HARD_OPENING_GOLD_BONUS), GameState.hard_opening_troops(), percent]
 
 func _init() -> void:
     super()
     name = "AiHelp"
 
-func open(css_unit: float) -> void:
+func open(css_unit: float, scenario := GameState.SEEDED_SMALL) -> void:
     var column := begin(tr("AI Levels"), css_unit)
     var scroll := ScrollContainer.new()
     scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -25,6 +32,8 @@ func open(css_unit: float) -> void:
     for level in LEVELS.size():
         list.add_child(paragraph(tr("%s · score ×%s") % [tr(CampaignChoices.DIFFICULTIES[level]), ScoreText.factor(level)], 16, RealmUi.GOLD, true))
         list.add_child(paragraph(tr(LEVELS[level]), 15))
+        if level == CampaignChoices.FactionSetup.AiDifficulty.HARD:
+            list.add_child(paragraph(hard_advantage(scenario), 15))
     list.add_child(paragraph(tr("Different levels together"), 16, RealmUi.GOLD, true))
     list.add_child(paragraph(tr("The score uses their average, rounded down. Neutral cities are defended as for the strongest."), 15))
     list.add_child(paragraph(tr("Two or more humans"), 16, RealmUi.GOLD, true))

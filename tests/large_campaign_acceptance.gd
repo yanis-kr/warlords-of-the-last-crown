@@ -81,7 +81,7 @@ static func _verify_setup_and_save(check: Callable) -> void:
         {"color": "Yellow", "civilization": "Human", "ai_difficulty": GameState.AiDifficulty.HARD},
     ]
     check.call(game.reset(5, GameState.LARGE, settings) and game.player == 5 and game.end_turn(5)
-        and game.player == 6 and game.is_computer_turn() and game.factions[6].gold == 1000,
+        and game.player == 6 and game.is_computer_turn() and game.factions[6].gold == 1900,
         "configured Large starts the fifth human seat and advances to the configured Hard AI seat")
     for faction_id in game.factions:
         for tile: Vector2i in game.terrain:

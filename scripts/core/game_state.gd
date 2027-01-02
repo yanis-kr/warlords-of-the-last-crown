@@ -64,8 +64,10 @@ const FRONTIER_REINFORCEMENTS := {
     AiDifficulty.NORMAL: {"spearmen": 8, "archers": 4},
     AiDifficulty.HARD: {"spearmen": 20, "archers": 8},
 }
-const HARD_OPENING_GOLD_BONUS := 600
+## The head start of Hard rivals. New Campaign shows it where the level is chosen (owner, 2027-01-01, #961).
+const HARD_OPENING_GOLD_BONUS := 1500
 const HARD_OPENING_SPEARMEN := 12
+const HARD_OPENING_GUARD := {"spearmen": 24, "archers": 36, "cavalry": 10}  # in the capital, which has room for them
 const HARD_SETTLEMENT_INCOME_PERCENT := 25
 const HARD_WIDE_INCOME_PERCENT := 75  # every map but Extra Small, whose balance was measured with 25 (#730)
 const NO_TILE := Vector2i(-1, -1)
@@ -856,6 +858,10 @@ func _process_settlement_turns(settlements_for_turn: Array[Dictionary]) -> void:
             for troop: String in produced:
                 actions.record_city_event(settlement.tile, "stock:" + troop)
 
+## More troops than another kingdom has at the start.
+static func hard_opening_troops() -> int:
+    return HARD_OPENING_SPEARMEN + HARD_OPENING_GUARD.values().reduce(func(sum: int, count: int) -> int: return sum + count, 0)
+
 func daily_income(acting_player: int) -> int:
     if acting_player != player:
         return 0
@@ -1034,6 +1040,12 @@ func _apply_faction_setup(faction_id: int, settings: Dictionary) -> void:
     var armies: Dictionary = faction.armies
     if ai_difficulty(faction_id) == AiDifficulty.HARD:
         faction.gold += HARD_OPENING_GOLD_BONUS
+        for troop: String in HARD_OPENING_GUARD:
+            capital.garrison[troop] = capital.garrison.get(troop, 0) + HARD_OPENING_GUARD[troop]
+        capital.garrison_origins = TroopRoster.from_counts(capital.garrison, civilization)
+        var guard_room := Movement.leadership_used(HARD_OPENING_GUARD)
+        capital.capacity_bonus = capital.get("capacity_bonus", 0) + guard_room
+        capital.garrison_capacity += guard_room
         if not armies.is_empty():
             var opening_army: Dictionary = armies.values().front()
             opening_army.troops.spearmen = opening_army.troops.get("spearmen", 0) + HARD_OPENING_SPEARMEN
