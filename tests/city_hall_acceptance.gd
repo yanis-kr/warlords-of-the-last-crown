@@ -329,12 +329,12 @@ static func _screen(check: Callable, tree: SceneTree) -> void:
     Gains.Notice.dismiss(instance.map_shell)
     Gains.capture(instance, ["City Hall"])
     check.call(instance.reward_panel.visible and Gains.gain(instance) == null, "City Hall: the capture card comes first")
-    game._site_gains.append({"faction": 1, "name": "Westford", "description": "City Hall: +75 XP", "picture": "city_hall", "heroes": [game.selected_army(1).heroes[0].id]})
+    game._site_gains.append({"faction": 1, "name": "Westford", "description": "City Hall: +100 XP", "picture": "city_hall", "heroes": [game.selected_army(1).heroes[0].id]})
     check.call(Gains.press(instance, "Continue"), "City Hall: Continue closes the capture card")
     await tree.process_frame
     await tree.process_frame
     words = "" if Gains.gain(instance) == null else Gains.texts(Gains.gain(instance))
-    check.call("Eastford · City Hall: +200 XP" in words and "Westford · City Hall: +75 XP" in words, "City Hall: then one card tells of every city: %s" % words)
+    check.call("Eastford · City Hall: +200 XP" in words and "Westford · City Hall: +100 XP" in words, "City Hall: then one card tells of every city: %s" % words)
     var facts := "\n".join(Sheet.effects(city, "City Hall"))
     check.call("+100 XP" in facts and "+100 XP" in "\n".join(Sheet.effects(city, "Town Hall")) and not "XP" in "\n".join(Sheet.effects(city, "Market")), "City Hall: its sheet in the Build tab names the bonus")
     var guide := str(Guide.topics())

@@ -4881,7 +4881,7 @@ func _use_improvement(faction_id: int, army: Dictionary) -> void:
     _note_gain(faction_id, site.name, site.improvement.description,
         str(site.improvement.get("picture", site.improvement.attribute)), improved)
 
-## A City Hall teaches each hero of its kingdom who comes to the gate, once in a lifetime for each city (#933). It is
+## A Town Hall or City Hall teaches each hero of its kingdom who comes to the gate, once in a lifetime for each city (#933). It is
 ## remembered with the places that improve a hero; no such place stands on a gate. Whoever is hired there has not arrived.
 ## A City Hall holds the Town Hall's lesson too. A hero who has had only that one is marked "Town Hall" here,
 ## one who has had both is marked true, as in saves from before the Town Hall taught anything (#966).
