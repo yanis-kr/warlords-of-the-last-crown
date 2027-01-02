@@ -543,7 +543,7 @@ static func _head_start(check: Callable) -> void:
         check.call(words.contains("1,500") and words.contains("82") and words.contains("25%" if scenario == Game.EXTRA_SMALL else "75%"),
             "%s: the menu names the advantage: %s" % [scenario, words])
 
-## Against a single kingdom an army near a stronger one goes to a city and stays there, and troops come before trade (#961).
+## Against a single kingdom troops come before trade (#961).
 static func _war_build(check: Callable) -> void:
     var game := Game.new(1, 101)
     game.reset(1, Game.SEEDED_SMALL, [{"color": "Blue", "civilization": "Human"},
