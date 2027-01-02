@@ -180,6 +180,8 @@ static func _setup(check: Callable, tree: SceneTree) -> void:
             "one tap seats %d and keeps the rivals Hard" % count)
     check.call(menu.find_child("FewerHumans", true, false).disabled and menu.find_child("HumanCount", true, false).text == "1", "the last person cannot be taken away here")
     note = menu.find_child("PlayersNote", true, false)  # the page was built again for the other map
+    var hard: Label = menu.find_child("HardNote", true, false)
+    check.call(hard.visible and hard.text.contains("1,500"), "the head start of Hard rivals is on the screen: %s" % hard.text)
     check.call(note.text.ends_with("Score ×2.5."), "the line below names the score of Hard rivals: %s" % note.text)
     _press(instance, "KingdomOrange")
     _press(instance, "KingdomOrange")  # Easy beside two Hard ones

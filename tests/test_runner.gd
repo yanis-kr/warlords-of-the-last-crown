@@ -4952,7 +4952,7 @@ func _test_standard_start_scene() -> void:
         setup._start()
         check(instance.state.campaign_outcome == GameState.CampaignOutcome.ONGOING
             and instance.state.player == 3 and instance.state.ai_difficulty(4) == GameState.AiDifficulty.HARD
-            and instance.state.factions[4].gold == 1000 and FileAccess.get_file_as_bytes(save_path) == saved_bytes,
+            and instance.state.factions[4].gold == 1900 and FileAccess.get_file_as_bytes(save_path) == saved_bytes,
             "the configured rematch applies the new starter and Hard opening resources while preserving the save slot")
     instance.free()
     DirAccess.remove_absolute(save_path)
