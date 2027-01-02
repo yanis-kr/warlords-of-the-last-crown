@@ -155,7 +155,7 @@ All levels use the same scouting, estimates, commands and battle rules as a play
 
 **One kingdom against one (#961).** On every map but Extra Small, when the campaign has two kingdoms, Hard builds for war: Barracks, Archery Range, Stables, City Walls and Aerie before Market, Town Hall, Siege Workshop and City Hall.
 
-It also attacks with one army (#965). While it is within 10 squares of an own city and ready to march, the champion's army meets each other army within 20 squares that would add at least a quarter to its troops and that it has room for. Until day 14 the champion leaves at once with troops worth 110 leadership: it passes neutral cities, guards and recruits, and goes back for recruits only from a gate that is too strong. An army ready to march still takes a chest, tome or artifact that costs it less than about half a day, also within 8 squares of its way far from home.
+It also attacks with one army (#965). While it is within 10 squares of an own city and ready to march, the champion's army meets each other army within 20 squares that would add at least a quarter to its troops and that it has room for, unless a rival city it knows is nearer. Until day 14 the champion leaves at once with troops worth 110 leadership: it passes neutral cities, guards and recruits, and goes back for recruits only from a gate that is too strong. Chests, tomes and artifacts within 8 squares of an army count far from home too, and an army ready to march still takes those that cost it less than about half a day.
 
 New Campaign names the advantage of Hard rivals in numbers under the players, and so does its explanation of the levels.
 

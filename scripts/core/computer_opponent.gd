@@ -1432,6 +1432,11 @@ static func _muster_order(game: GameState, plan: GameState.MovementPlan, army_id
             partner = id
     if partner == 0:
         return {}
+    # It does not turn back from a rival city that is nearer.
+    var steps := _range(armies[partner].tile, army.tile)
+    if game.settlements().any(func(city: Dictionary) -> bool:
+            return _range(city.tile, army.tile) < steps and game.scouted_settlement_owner(p, city) not in [0, -1, p]):
+        return {}
     if _range(armies[partner].tile, army.tile) <= 1:
         return {"join": partner} if game.preview_merge(p, army_id, partner).available else {}
     var order := _approach(game, plan, armies[partner].tile, false, visited)

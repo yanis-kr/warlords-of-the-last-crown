@@ -617,6 +617,59 @@ static func _one_army(check: Callable) -> void:
     check.call(not AI._strikes(game, champion), "but only early in the campaign")
     game.day = 6
 
+    # The same through the campaign plan: 74 is ready on day 6, but goes to meet the other army first.
+    champion.tile = field[0]
+    arm.call(champion, 74)
+    game.factions[1].scouted_landmarks = {}
+    var been := {Vector2i(0, 2): true}  # an artifact there comes first
+    game.factions[1].capital.garrison = {}  # nothing to fetch there
+    game.factions[1].capital.garrison_origins = {}
+    var plan_order := func() -> Dictionary: return AI._campaign_order(game, lead, been)
+    order = plan_order.call()
+    check.call(AI._ready_to_march(game, champion, game.owned_settlements(1)) and order == meet.call() and order.has("move"),
+        "the plan meets the other army before the march: %s" % order)
+    var target: Vector2i = game.factions[2].capital.tile
+    var owners: Dictionary = game.factions[1].get_or_add("scouted_owners", {})
+    var village: Dictionary = game.hamlets.values()[0]
+    var village_tile: Vector2i = village.tile
+    var beside: Array = game.terrain.keys().filter(func(tile: Vector2i) -> bool:
+        return AI._range(tile, village_tile) == 3 and Game.Movement.is_ground_passable(game.terrain, tile) \
+            and not game.is_wall(tile) and not game.locations.has(tile))
+    beside.sort()
+    champion.tile = beside.front()
+    helper.tile = beside.filter(func(tile: Vector2i) -> bool: return AI._range(tile, champion.tile) > 3).front()
+    check.call(meet.call().has("move"), "it meets an army away from home too: %s" % meet.call())
+    owners[village.tile] = 2
+    check.call(meet.call().is_empty(), "it does not turn back from a rival city that is nearer")
+    owners.erase(village.tile)
+
+    # A strong early army leaves villages and recruits alone; later they count again.
+    helper.tile = spot
+    arm.call(helper, 5)
+    arm.call(champion, 110)
+    village.garrison = {"spearmen": 1}
+    village.garrison_origins = Game.TroopRoster.from_counts(village.garrison, "Human")
+    owners[target] = 2
+    game._update_scouting(1)
+    var toward := func(at: Vector2i) -> bool:
+        var move: Vector2i = plan_order.call().get("move", champion.tile)
+        return AI._range(move, at) < AI._range(champion.tile, at)
+    game.day = 15
+    order = plan_order.call()
+    check.call(AI._range(order.get("move", champion.tile), village.tile) <= 1, "after two weeks a weak village beside it is taken: %s" % order)
+    game.day = 6
+    order = plan_order.call()
+    check.call(order.has("move") and AI._range(order.move, village.tile) > 1 and toward.call(target), "an early blow passes it: %s" % order)
+    champion.tile = field[0]
+    game.factions[1].capital.garrison = {"spearmen": 250}
+    game.factions[1].capital.garrison_origins = Game.TroopRoster.from_counts(game.factions[1].capital.garrison, "Human")
+    game._update_scouting(1)
+    var march := func() -> Dictionary: return AI._march(game, game._movement_plan(1), champion, game.owned_settlements(1), {})
+    game.day = 15
+    check.call(march.call().get("move") == home, "after two weeks it fetches the recruits first: %s" % march.call())
+    game.day = 6
+    check.call(march.call().has("move") and march.call().move != home, "an early blow does not wait for them: %s" % march.call())
+
     # A find beside the army counts far from home; gold there does not.
     var cities := game.owned_settlements(1)
     var far: Array[Vector2i] = []
