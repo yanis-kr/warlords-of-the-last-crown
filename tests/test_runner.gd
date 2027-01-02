@@ -6265,7 +6265,7 @@ func _test_tavern_recruitment() -> void:
     annex.owner = 1
     var shared: Dictionary = game.tavern_status(1, annex.tile)
     check(shared.candidates == game.tavern_status(1, tile).candidates and shared.candidates.size() == 1
-        and shared.price == 1000 and not game.recruit_hero(1, annex.tile, shared.candidates[0].id),
+        and shared.price == 750 and not game.recruit_hero(1, annex.tile, shared.candidates[0].id),
         "Taverns share the candidate pool, pending heroes affect price, and a faction hires only once per day")
     var ranger_army_id: int = game.army_id_at(1, tile)
     game.select_army(1, ranger_army_id)
@@ -6282,18 +6282,19 @@ func _test_tavern_recruitment() -> void:
     check(refreshed.candidates.size() == 2 and refreshed.candidates[0].id > first.candidates.back().id,
         "the shared pool refreshes on its third faction-turn interval")
 
+    check(range(6).map(GameState.Tavern.price) == [500, 500, 750, 1000, 1250, 1500], "each hero after the first hire costs 250 more")
     game = GameState.new()
     home = game.factions[1].capital
     check(game.add_scenario_army(1, Scenario.create_warlord_army(3, Vector2i(5, 4), {})),
         "hero cap setup adds a second active army")
-    game.factions[1].gold = 1100
+    game.factions[1].gold = 850
     var candidate_id: int = game.tavern_status(1, home.tile).candidates[0].id
     var visitor := game.selected_army(1)
     visitor.movement_spent = Vector2i(1, 2)
     check(game.recruit_hero(1, home.tile, candidate_id) and game.factions[1].gold == 100
         and visitor.heroes.size() == 2 and visitor.movement_spent == Vector2i(1, 2)
         and not game.add_scenario_army(1, Scenario.create_warlord_army(9, Vector2i(6, 4), {})),
-        "the third hero costs 1000 gold, joins the visitor and preserves shared movement spent")
+        "the third hero costs 750 gold, joins the visitor and preserves shared movement spent")
     check(visitor.combined_number == 1, "recruitment into a visiting army assigns its combined number")
     _advance_to_day(game, 2)
     check(game.active_hero_count(1) == 3 and game.hero_recruitment_restriction(1, home.tile) == "Faction hero limit reached.",

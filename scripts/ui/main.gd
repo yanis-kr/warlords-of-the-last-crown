@@ -1560,7 +1560,7 @@ func _show_gold_found() -> void:
         _show_gain(ArtAssets.site("gold_pile"), tr("+%d gold") % gold, [tr("Treasury %d") % state.factions[state.player].gold])
     var cards := []
     for gain: Dictionary in state.take_site_gains(state.player):
-        # A new City Hall also teaches heroes of armies that are not selected (#933).
+        # A new hall also teaches heroes of armies that are not selected (#933).
         var heroes := []
         for army: Dictionary in state.factions[state.player].armies.values():
             var gained: Array = army.heroes.filter(func(hero: Dictionary) -> bool: return gain.heroes.has(hero.id))
@@ -1569,7 +1569,7 @@ func _show_gold_found() -> void:
             heroes.append_array(gained)
         var lines := [tr(gain.description), ", ".join(heroes.map(func(hero: Dictionary) -> String: return hero.name))]
         lines.append_array(heroes.map(_level_up_line))
-        var picture: Texture2D = CityUi.building_art("City Hall", "") if gain.picture == "city_hall" \
+        var picture: Texture2D = CityUi.building_art(gain.picture, "") if gain.picture in ["town_hall", "city_hall"] \
             else ArtAssets.site(TerrainBoard.IMPROVEMENT_SITE_KEYS.get(gain.picture, ""))
         cards.append([picture, tr(gain.name), lines])
     if cards.size() == 1:

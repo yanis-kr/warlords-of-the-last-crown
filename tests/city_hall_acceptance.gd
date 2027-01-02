@@ -1,6 +1,6 @@
 extends RefCounted
 
-## A City Hall teaches each hero who comes to the gate, once in a lifetime for each city (#933).
+## A Town Hall teaches each hero who comes to the gate, once in a lifetime for each city, and a City Hall again (#933, #966).
 const Game = preload("res://scripts/core/game_state.gd")
 const Heroes = preload("res://scripts/core/heroes.gd")
 const Construction = preload("res://scripts/core/construction.gd")
@@ -9,10 +9,12 @@ const Opponent = preload("res://scripts/core/computer_opponent.gd")
 const Gains = preload("res://tests/gains_acceptance.gd")
 const Sheet = preload("res://scripts/ui/city_building_sheet.gd")
 const Guide = preload("res://scripts/ui/game_guide.gd")
-const XP := 75
+const HALL := 100  # one hall
+const XP := 200  # a City Hall without an earlier visit to its Town Hall
 
 static func run(check: Callable, tree: SceneTree) -> void:
     _visits(check)
+    _town_hall(check)
     _merge(check)
     _completion(check)
     _capture(check)
@@ -64,8 +66,8 @@ static func _visits(check: Callable) -> void:
     var entered := _enter(game, army, gate)
     var told := game.take_site_gains(1)
     check.call(entered and army.heroes.all(func(hero: Dictionary) -> bool: return hero.experience == XP),
-        "City Hall: both heroes of an army get the full 75 XP at the gate")
-    check.call(told.size() == 1 and told[0].name == game.settlement_name(made[2]) and "75 XP" in told[0].description
+        "City Hall: both heroes of an army get the full 200 XP at the gate")
+    check.call(told.size() == 1 and told[0].name == game.settlement_name(made[2]) and "+200 XP" in told[0].description
         and "City Hall" in told[0].description and told[0].heroes.size() == 2, "City Hall: the news names the city, the bonus and both heroes")
     check.call(army.heroes[0].level_options.size() == 3, "City Hall: it is enough for level 2, offered as usual")
     army.movement_spent = Vector2i(0, 1)
@@ -75,6 +77,50 @@ static func _visits(check: Callable) -> void:
     made = _outside(false)
     _enter(made[0], made[1], made[2].tile)
     check.call(made[1].heroes[0].experience == 0, "City Hall: a city without one gives nothing")
+
+## Each hall teaches once: 100 in the Town Hall, 100 more when it has become a City Hall (#966).
+static func _town_hall(check: Callable) -> void:
+    var made := _outside(false)
+    var game: Game = made[0]
+    var army: Dictionary = made[1]
+    var city: Dictionary = made[2]
+    var outside: Vector2i = army.tile
+    city.buildings.append("Town Hall")
+    _enter(game, army, city.tile)
+    var told := game.take_site_gains(1)
+    check.call(army.heroes[0].experience == HALL and told.size() == 1 and told[0].description == "Town Hall: +100 XP"
+        and told[0].picture == "town_hall", "Town Hall: a hero gets 100 XP at the gate")
+    army.movement_spent = Vector2i(0, 1)
+    game.move_direction(1, outside - city.tile)
+    _enter(game, army, city.tile)
+    check.call(army.heroes[0].experience == HALL and game.take_site_gains(1).is_empty(), "Town Hall: a second visit gives nothing")
+    # Saved and loaded between the two halls, then a hero who knows the Town Hall and one who does not meet the City Hall.
+    var copy := Game.new()
+    var loaded := copy.restore_snapshot(game.snapshot())
+    city = copy.factions[1].capital
+    city.buildings.erase("Town Hall")
+    city.buildings.append("City Hall")
+    var heroes := [copy.selected_army(1).heroes[0], _hero(50)]
+    copy._visit_hall(1, city.tile, heroes)
+    told = copy.take_site_gains(1)
+    check.call(loaded and heroes[0].experience == 2 * HALL and heroes[1].experience == 2 * HALL, "City Hall: another 100 XP, and both lessons for a newcomer")
+    check.call(told.map(func(gain: Dictionary) -> String: return gain.description) == ["City Hall: +100 XP", "City Hall: +200 XP"]
+        and told[0].heroes == [heroes[0].id] and told[1].heroes == [50], "City Hall: the news tells each hero's own amount")
+    copy._visit_hall(1, city.tile, heroes)
+    check.call(heroes[0].experience == 2 * HALL and heroes[1].experience == 2 * HALL, "City Hall: then nothing more")
+    # Before #966 only the City Hall taught, and the mark was true.
+    var veteran := _hero(51)
+    veteran.visited_improvements[city.tile] = true
+    copy._visit_hall(1, city.tile, [veteran])
+    check.call(veteran.experience == 0, "City Hall: one visited in an older save pays nothing more")
+    # Finished while a hero stands at the gate.
+    made = _outside(false)
+    game = made[0]
+    made[1].tile = made[2].tile
+    made[2].pending_construction = {"building": "Town Hall", "completes_day": game.day + 1}
+    game.end_turn(1)
+    game.end_turn(2)
+    check.call(game.selected_army(1).heroes[0].experience == HALL, "Town Hall: a hero inside gets it when it is finished")
 
 static func _merge(check: Callable) -> void:
     var made := _outside()
@@ -136,10 +182,10 @@ static func _capture(check: Callable) -> void:
     result = game.attack_settlement(1, tile)
     check.call(result.get("captured", false) and army.heroes[0].experience == first + Game.RECAPTURE_XP, "City Hall: a recaptured city does not pay the same hero again")
     var other := _hero(70)
-    game._visit_city_hall(2, tile, [other])
+    game._visit_hall(2, tile, [other])
     check.call(other.experience == 0, "City Hall: it teaches only heroes of its own kingdom")
     game.hamlets[tile].owner = 2
-    game._visit_city_hall(2, tile, [other])
+    game._visit_hall(2, tile, [other])
     check.call(other.experience == XP, "City Hall: after a capture it counts for the new owner")
 
 static func _hiring(check: Callable) -> void:
@@ -176,7 +222,7 @@ static func _resurrection(check: Callable) -> void:
     game.factions[1].gold = 5000
     var raised := game.resurrect_hero(1, 50)
     var back: Dictionary = army.heroes.back()
-    game._visit_city_hall(1, gate, army.heroes)
+    game._visit_hall(1, gate, army.heroes)
     check.call(raised and back.id == 50 and learned == XP and back.experience == XP, "City Hall: death and resurrection do not reset it")
 
 static func _saves(check: Callable) -> void:
@@ -184,7 +230,7 @@ static func _saves(check: Callable) -> void:
     _enter(made[0], made[1], made[2].tile)
     var copy := Game.new()
     var loaded := copy.restore_snapshot(made[0].snapshot())
-    copy._visit_city_hall(1, made[2].tile, copy.selected_army(1).heroes)
+    copy._visit_hall(1, made[2].tile, copy.selected_army(1).heroes)
     check.call(loaded and copy.selected_army(1).heroes[0].experience == XP, "City Hall: a saved campaign remembers who has had it")
     # A save from before the rule: the hero stands there without a visit, and loading pays nothing.
     var older := _outside()
@@ -242,7 +288,7 @@ static func _question(check: Callable, tree: SceneTree) -> void:
     for frame in 6:
         await tree.process_frame
     var question := Gains.texts(instance.reward_panel)
-    check.call(instance.reward_panel.visible and hero.name in question and "City Hall: +75 XP" in question,
+    check.call(instance.reward_panel.visible and hero.name in question and "City Hall: +200 XP" in question,
         "City Hall: the question for a level says what the hero gained: %s" % question)
     instance.free()
     await tree.process_frame
@@ -277,21 +323,21 @@ static func _screen(check: Callable, tree: SceneTree) -> void:
     var names: Array = []
     for army: Dictionary in game.factions[1].armies.values():
         names.append(army.heroes[0].name)
-    check.call(game.settlement_name(city) in words and "City Hall: +75 XP" in words and "can level up" in words
+    check.call(game.settlement_name(city) in words and "City Hall: +200 XP" in words and "can level up" in words
         and names.size() == 2 and names.all(func(hero: String) -> bool: return hero in words), "City Hall: a card names the city, the bonus and every hero: %s" % words)
     # Capturing a city with a City Hall tells of it after the capture card.
     Gains.Notice.dismiss(instance.map_shell)
     Gains.capture(instance, ["City Hall"])
     check.call(instance.reward_panel.visible and Gains.gain(instance) == null, "City Hall: the capture card comes first")
-    game._site_gains.append({"faction": 1, "name": "Westford", "description": "City Hall: +75 XP", "picture": "city_hall", "heroes": [game.selected_army(1).heroes[0].id]})
+    game._site_gains.append({"faction": 1, "name": "Westford", "description": "City Hall: +100 XP", "picture": "city_hall", "heroes": [game.selected_army(1).heroes[0].id]})
     check.call(Gains.press(instance, "Continue"), "City Hall: Continue closes the capture card")
     await tree.process_frame
     await tree.process_frame
     words = "" if Gains.gain(instance) == null else Gains.texts(Gains.gain(instance))
-    check.call("Eastford · City Hall: +75 XP" in words and "Westford · City Hall: +75 XP" in words, "City Hall: then one card tells of every city: %s" % words)
+    check.call("Eastford · City Hall: +200 XP" in words and "Westford · City Hall: +100 XP" in words, "City Hall: then one card tells of every city: %s" % words)
     var facts := "\n".join(Sheet.effects(city, "City Hall"))
-    check.call("+75 XP" in facts and not "XP" in "\n".join(Sheet.effects(city, "Market")), "City Hall: its sheet in the Build tab names the bonus")
+    check.call("+100 XP" in facts and "+100 XP" in "\n".join(Sheet.effects(city, "Town Hall")) and not "XP" in "\n".join(Sheet.effects(city, "Market")), "City Hall: its sheet in the Build tab names the bonus")
     var guide := str(Guide.topics())
-    check.call("City Hall gains %d experience" % Construction.CITY_HALL_XP in guide, "City Hall: the Game Guide explains it")
+    check.call("Town Hall gains %d experience" % Construction.HALL_XP in guide and "City Hall gives another %d" % Construction.HALL_XP in guide, "City Hall: the Game Guide explains both halls")
     instance.free()
     await tree.process_frame

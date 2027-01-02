@@ -16,8 +16,8 @@ const BUILDINGS := {
     "City Walls": {"cost": 450, "days": 2, "requires": []},
 }
 
-## What each hero learns on the first visit to a City Hall of their own kingdom (owner, 2026-12-30, #933).
-const CITY_HALL_XP := 75
+## What each hero learns on the first visit to a Town Hall of their own kingdom, and again to a City Hall (#933, #966).
+const HALL_XP := 100
 
 static func restriction(capital: Dictionary, building: String, gold: int) -> String:
     if not BUILDINGS.has(building):
