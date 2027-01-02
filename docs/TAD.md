@@ -319,7 +319,7 @@ A new hero fights about as well as ten Spearmen. Personal attack, defense and he
 Heroes are hired in a city with a Tavern that is not occupied.
 
 - All Taverns of a kingdom offer the same two candidates. They change every three days. A hired hero leaves the offer, and the other stays until the next change; neither hiring nor loading rerolls them. Heroes the kingdom already has, active or fallen, are never offered. The first offers show the two classes the starting hero does not have; later ones may repeat.
-- One hire a day for each kingdom. The price is 500 gold for each active hero, at least 500: 500, 500, 1,000, 1,500, 2,000 and so on.
+- One hire a day for each kingdom. The first hero hired beside the starting one costs 500 gold, and each further one 250 more: 500, 750, 1,000, 1,250 and so on (#966). Only active heroes count, so the price falls again when one is lost. A kingdom without a hero pays 500.
 - The hero stands in the city at once, at level 1, without troops or artifacts, with full movement, or as tired as the army they join. There must be room at the gate and a free place under the limit of chapter 4.
 
 Every kingdom starts with one Warlord, free of charge.
@@ -509,13 +509,13 @@ Stronger rivals add to them (section 4.4). The hero with 20 Spearmen and 8 Arche
 | Siege Workshop | 900 | 4 | Stables, Town Hall | Ballista Squads |
 | Tavern | 400 | 2 | – | Heroes, +10 garrison room |
 | Market | 250 | 2 | – | +50 gold a day |
-| Town Hall | 450 | 3 | – | +75 gold a day, +10 garrison room |
-| City Hall | 600 | 3 | Town Hall | Another +75 gold a day and +20 room; +75 experience for each hero once |
+| Town Hall | 450 | 3 | – | +75 gold a day, +10 garrison room; +100 experience for each hero once |
+| City Hall | 600 | 3 | Town Hall | Another +75 gold a day and +20 room; another +100 experience for each hero once |
 | City Walls | 450 | 2 | – | +20 garrison room; in defense +5 defense for everyone, +30% troop attack and +30% troop defense (chapter 18) |
 
 City Hall takes the place of the Town Hall.
 
-**City Hall experience (2026-12-30, #933).** A finished City Hall gives each hero of the city's own kingdom 75 experience on arriving at the gate, once per city for life, also after death and return. Every hero of the army who has not had it there gets the full amount, without a question, and a card names the city, the bonus and the heroes. Heroes standing at the gate when the City Hall is finished get it then. A captured City Hall pays its new owner at once, besides the experience for the capture, but no hero twice for the same city. A hero hired in the city gets nothing at hiring, only on a later arrival. The same holds for computer rivals. City Halls in older saves pay on the next arrival.
+**Experience from halls (2026-12-30, #933; 2027-01-02, #966).** A finished Town Hall gives each hero of the city's own kingdom 100 experience on arriving at the gate, once per city for life, also after death and return. A City Hall gives another 100 in the same way. It includes the Town Hall, so a hero who has had neither there gets 200 at once. Every hero of the army who has not had it there gets the full amount, without a question, and a card names the city, the bonus and the heroes. Heroes standing at the gate when the hall is finished get it then. A captured hall pays its new owner at once, besides the experience for the capture, but no hero twice for the same city. A hero hired in the city gets nothing at hiring, only on a later arrival. The same holds for computer rivals. Halls in older saves pay on the next arrival, but a hero who has already had the experience of a City Hall there gets nothing more.
 
 ## 14.5 Building
 
@@ -777,7 +777,8 @@ Other maps have only medium chests. A chest that others guard, which only older 
 | Each later capture by the same kingdom, also of an empty city (#827) | 25 |
 | Library / Raven Shrine | 200 / 100 |
 | Ancient Tome, each hero of the army | 200 |
-| City Hall of the own kingdom, each hero once per city | 75 |
+| Town Hall of the own kingdom, each hero once per city | 100 |
+| City Hall of the own kingdom, each hero once per city | another 100 |
 
 An army shares an experience reward equally, unless it is given to each hero. No reward for a kingdom's first time can be earned twice.
 
@@ -1241,6 +1242,7 @@ The rule stands in the section; this list says when and where it was decided.
 | 2027-01-01 | #957 | Hard holds its capital on Extra Small | 4.4 |
 | 2027-01-02 | #959 | On larger maps every strong army of Hard marches | 4.4 |
 | 2027-01-02 | #961 | A bigger, visible head start for Hard; against one kingdom it builds for war | 4.4 |
+| 2027-01-02 | #966 | Hero prices rise by 250; Town Hall and City Hall give 100 experience each | 9.2, 14.4 |
 
 **Still open for tuning,** without a decision to change them: scouting tiers and forecast limits, the levels of the computer rivals, the numbers of guards, target lengths, prices of return.
 

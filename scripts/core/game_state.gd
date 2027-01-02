@@ -837,11 +837,11 @@ func _process_settlement_turns(settlements_for_turn: Array[Dictionary]) -> void:
             settlement.turn_updates.building = project.building
             actions.record_city_event(settlement.tile, "construction")
             actions.record_city_event(settlement.tile, "recruitment")
-            if project.building == "City Hall":
+            if project.building in ["Town Hall", "City Hall"]:
                 var present := []
                 for army_id: int in army_ids_at(player, settlement.tile):
                     present.append_array(factions[player].armies[army_id].heroes)
-                _visit_city_hall(player, settlement.tile, present)
+                _visit_hall(player, settlement.tile, present)
     for settlement in settlements_for_turn:
         var recruit := _complete_hero_recruitment(settlement)
         if not recruit.is_empty():
@@ -1102,7 +1102,7 @@ func tavern_status(acting_player: int, tile: Vector2i) -> Dictionary:
         return not reserved.has(candidate.name))
     return {
         "candidates": candidates.duplicate(true),
-        "price": Tavern.BASE_PRICE * maxi(1, count),
+        "price": Tavern.price(count),
         "refresh_day": faction.tavern.refresh_day,
         "pending": capital.get("pending_recruits", []).duplicate(true),
         "occupied": Economy.is_occupied(capital),
@@ -2146,7 +2146,7 @@ func _arrival(tile: Vector2i, previous := Vector2i(-100, -100), stepped := false
     if last_interceptions.is_empty():
         if not is_wall(tile):
             _explore_arrival(player, moving)
-            _visit_city_hall(player, tile, moving.heroes, residents)
+            _visit_hall(player, tile, moving.heroes, residents)
         return false
     # Preserve participation per battle without letting XP or loot influence the
     # next mandatory fight. Later casualties retain rewards from prior victories.
@@ -2165,7 +2165,7 @@ func _arrival(tile: Vector2i, previous := Vector2i(-100, -100), stepped := false
     if not is_wall(tile) and not last_interceptions.back().attacker.heroes.is_empty() \
             and campaign_outcome == CampaignOutcome.ONGOING:
         _explore_arrival(player, moving)
-        _visit_city_hall(player, tile, moving.heroes, residents)
+        _visit_hall(player, tile, moving.heroes, residents)
     _collect_left_artifacts(last_interceptions.back())
     for index in last_interceptions.size():
         var report := last_interceptions[index]
@@ -4881,20 +4881,29 @@ func _use_improvement(faction_id: int, army: Dictionary) -> void:
     _note_gain(faction_id, site.name, site.improvement.description,
         str(site.improvement.get("picture", site.improvement.attribute)), improved)
 
-## A City Hall teaches each hero of its kingdom who comes to the gate, once in a lifetime for each city (#933). It is
+## A Town Hall or City Hall teaches each hero of its kingdom who comes to the gate, once in a lifetime for each city (#933). It is
 ## remembered with the places that improve a hero; no such place stands on a gate. Whoever is hired there has not arrived.
-func _visit_city_hall(faction_id: int, tile: Vector2i, heroes: Array, residents := []) -> void:
+## A City Hall holds the Town Hall's lesson too. A hero who has had only that one is marked "Town Hall" here,
+## one who has had both is marked true, as in saves from before the Town Hall taught anything (#966).
+func _visit_hall(faction_id: int, tile: Vector2i, heroes: Array, residents := []) -> void:
     var city := settlement_at(tile)
-    if city.is_empty() or city.owner != faction_id or not city.buildings.has("City Hall"):
+    if city.is_empty() or city.owner != faction_id:
         return
-    var taught := heroes.filter(func(hero: Dictionary) -> bool:
-        return hero.id not in residents and not hero.get("visited_improvements", {}).has(tile))
-    if taught.is_empty():
+    var hall := "City Hall" if city.buildings.has("City Hall") else "Town Hall"
+    if not city.buildings.has(hall):
         return
-    for hero: Dictionary in taught:
-        hero.get_or_add("visited_improvements", {})[tile] = true
-        Heroes.add_experience(hero, Construction.CITY_HALL_XP, match_seed)
-    _note_gain(faction_id, settlement_name(city), "City Hall: +%d XP" % Construction.CITY_HALL_XP, "city_hall", taught)
+    var taught := {}
+    for hero: Dictionary in heroes:
+        var visited: Dictionary = hero.get_or_add("visited_improvements", {})
+        var lessons := (2 if hall == "City Hall" else 1) - (0 if not visited.has(tile) else 1 if visited[tile] is String else 2)
+        if hero.id in residents or lessons <= 0:
+            continue
+        visited[tile] = true if hall == "City Hall" else hall
+        Heroes.add_experience(hero, lessons * Construction.HALL_XP, match_seed)
+        taught.get_or_add(lessons, []).append(hero)
+    for lessons: int in taught:
+        _note_gain(faction_id, settlement_name(city), "%s: +%d XP" % [hall, lessons * Construction.HALL_XP],
+            hall.to_snake_case(), taught[lessons])
 
 func _improve_hero(hero: Dictionary, tile: Vector2i) -> void:
     var improvement: Dictionary = locations[tile].improvement

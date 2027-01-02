@@ -3,6 +3,12 @@ extends RefCounted
 const Heroes = preload("res://scripts/core/heroes.gd")
 const REFRESH_DAYS := 3
 const BASE_PRICE := 500
+const PRICE_STEP := 250
+
+## The first hire beside the starting hero costs the base price and each further hero a step more (#966).
+static func price(heroes: int) -> int:
+    return BASE_PRICE + PRICE_STEP * maxi(0, heroes - 1)
+
 # Insertion order is part of seeded generation. These are authored characters,
 # including ambiguous names, never linguistic guesses about player input.
 const NAMES := {
