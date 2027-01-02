@@ -5,6 +5,7 @@ extends RefCounted
 const Game = preload("res://scripts/core/game_state.gd")
 const Opening = preload("res://scripts/core/extra_small_scenario.gd")
 const Guide = preload("res://scripts/ui/game_guide.gd")
+const CampaignChoices = preload("res://scripts/ui/campaign_choices.gd")
 
 static func run(check: Callable, _tree: SceneTree) -> void:
     var text := {}
@@ -33,6 +34,8 @@ static func run(check: Callable, _tree: SceneTree) -> void:
         var said := RegEx.create_from_string(kind + " ([\\d.]+\\d|\\d)").search(text.Terrain)
         check.call(said != null and is_equal_approx(said.get_string(1).to_float(), cost), "the guide's cost of %s is the engine's: %s" % [kind, text.Terrain])
     check.call(_numbers(text["Hiring heroes"]) == [str(Game.Tavern.price(1)), str(Game.Tavern.price(2) - Game.Tavern.price(1))], "the guide's hero prices are the engine's")
+    var limits := CampaignChoices.MAP_SCENARIOS.map(func(id: String) -> String: return str(Game.new(1, 42, id).faction_hero_limit()))
+    check.call(_numbers(text["Most heroes at once"]) == limits and limits == ["3", "4", "6", "8", "8"], "the guide knows the hero limit of every map: %s" % text["Most heroes at once"])
     check.call(_numbers(text.Merge) == [str(Game.ARMY_HERO_LIMIT)], "the guide knows how many heroes an army holds")
     for hero_class: String in Game.Heroes.MILESTONES:
         var ranks: Dictionary = Game.Heroes.MILESTONES[hero_class]

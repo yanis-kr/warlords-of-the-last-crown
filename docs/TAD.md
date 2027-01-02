@@ -1026,7 +1026,7 @@ One screen for every own city (#595, #685). It covers the whole panel. It never 
 
 Nothing needed for a decision or a purchase falls below the fold at 390 × 664.
 
-**City.** A painted city that grows with its buildings, one plot for each. A tap on a military building opens Recruit, on the Tavern its page, on any other its details.
+**City.** A painted city that grows with its buildings, one plot for each. A tap on a military building opens Recruit, on the Tavern its page, on any other its details. Hiring a hero closes the Tavern page and shows the City tab with the new hero; the other candidate is not offered there again that day (#968).
 
 **Build.** One card for each building: built, available, in progress, locked or short of gold, each told by words, icon and frame. A tap opens the details with benefit, requirements, cost, days and production. Only the Build button there spends gold.
 

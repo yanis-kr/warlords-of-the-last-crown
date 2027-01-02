@@ -214,6 +214,8 @@ func _ready() -> void:
     tavern_view.done.hide()
     tavern_view.get_child(0).custom_minimum_size.x = 288  # wide enough for the candidate rows; fits a 320 px phone
     tavern_view.summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    # A hire closes the Tavern: the City tab shows the new hero, and nobody else can be hired that day (#968).
+    tavern_view.hired.connect(func() -> void: tabs.current_tab = TAB_CITY)
     tavern_view.recruit_button.pressed.connect(_refresh)
     tavern_view.hide()
     sub_card = PanelContainer.new()
@@ -530,7 +532,7 @@ func _show_hire_offer(on_city: bool) -> void:
     if not on_city:
         return
     var status: Dictionary = state.tavern_status(state.player, gate)
-    if status.get("candidates", []).is_empty():
+    if status.get("candidates", []).is_empty() or state.factions[state.player].tavern.last_recruit_day == state.day:
         return
     var reason: String = state.hero_recruitment_restriction(state.player, gate)
     var missing: int = status.price - state.factions[state.player].gold

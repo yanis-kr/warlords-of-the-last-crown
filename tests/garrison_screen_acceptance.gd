@@ -303,10 +303,8 @@ static func _ranger_hire(check: Callable, tree: SceneTree, instance: Node, game,
             option.select(index)
     city.tavern_view.recruit_button.pressed.emit()
     var hired: int = game.visiting_army_id(map.CAPITAL)
-    check.call(hired != 0 and game.factions[1].armies[hired].heroes[0].class == "Ranger" and hint.text.begins_with("Open the City tab"),
-        "after the hire the hint moves on in the same city: %s" % hint.text)
-    city.tabs.current_tab = city.TAB_CITY
-    check.call(hint.text == "Tap the Dragons in the garrison.", "and follows to the City tab: %s" % hint.text)
+    check.call(hired != 0 and game.factions[1].armies[hired].heroes[0].class == "Ranger" and city.tabs.current_tab == city.TAB_CITY
+        and hint.text == "Tap the Dragons in the garrison.", "the hire opens the City tab, and the hint moves on there: %s" % hint.text)
     city.back_button.pressed.emit()
     game.factions[1].armies.erase(hired)
     warlord.tile = start
