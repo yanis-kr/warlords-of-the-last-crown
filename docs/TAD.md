@@ -143,7 +143,7 @@ All levels use the same scouting, estimates, commands and battle rules as a play
 - On every map but Extra Small, Hard builds Stables, then City Walls, in an unattended capital and keeps troops worth 24 leadership there after day one (#809). It sends distant expeditions from day 3, returns to an own city that would fill at least a fifth of an army's leadership, and hires no further hero at an unattended, quiet capital until troops worth 16 leadership stand there beyond the 24.
 - On Extra Small Hard holds its capital first (#957). Once the Archery Range stands it pays for troops and City Walls before it hires a second hero. From day 4 it wants troops worth 40 leadership at the capital: an army returns while they are missing, and while no rival is in sight within 10 squares of it one that is large enough leaves them there and goes out with at least 45.
 - Of several armies at that capital the one with the lowest leadership limit, then the fewest troops, stays (#901). It recruits there, takes what the garrison has beyond the 40, and attacks only a clearly weaker army beside the gate when it can step back the same day. From day 11 it goes out too, if it has troops worth 45, the guard is complete without it and no rival is in sight within 10 squares. While a rival forges the Crown none of this holds and every army is free to stop it.
-- From day 4 an army of Hard on Extra Small with troops worth less than 24 goes to a city for more. One that carries a Crown Relic takes no even fight, unless a rival is forging the Crown. A hero who leads less than 70% of the limit takes troop attack or defense before leadership at a new level.
+- From day 4 an army of Hard on Extra Small with troops worth less than 24 goes to a city for more. One that carries a Crown Relic takes no even fight, unless a rival is forging the Crown. On every map a hero of Hard who leads less than 70% of the limit takes troop attack or defense before leadership at a new level (#957, #959).
 - Watchtowers are in chapter 25.
 
 **The Hard campaign plan (2026-12-29, #908).** On every map but Extra Small, Hard gathers strength before it marches. Threats and clear chances come first; then:
@@ -151,7 +151,7 @@ All levels use the same scouting, estimates, commands and battle rules as a play
 1. Armies collect the unguarded artifacts, tomes, chests, gold, obelisks and places they know within 18 squares of an own city (24 for helpers), cheapest first, beat guards where the estimate is Favorable, and explore the land around their cities.
 2. The hero with the highest leadership limit is the champion. Tomes are left to it, it takes experience from chests up to level 8 while at least half its limit is filled, and other heroes join its army while it has room for their troops.
 3. Neutral cities near home are taken as soon as the estimate allows. Every city builds and recruits, and armies return for recruits.
-4. The champion marches with troops worth 60 leadership plus 2 for every day, or 90% of its limit. It goes to the nearest rival city it has seen, or explores toward the far corners to find one. While it knows a rival city it goes back for recruits that add at least a third to it, a quarter once it is out of sight of the gate. Before a city that is too strong it waits for them. The others keep gathering or wait in a city.
+4. An army marches with troops worth 60 leadership plus 2 for every day, or 90% of its hero's limit; not only the champion's (#959). It then leaves finds, guards and neutral cities alone unless they lie close: a way counts three times as long as before. It goes to the nearest rival city it has seen, or explores toward the far corners to find one. While it knows a rival city it goes back for recruits that add at least a third to it, a quarter once it is out of sight of the gate. Before a city that is too strong it joins a larger army within 8 squares if that has room for its heroes, or waits for recruits. The others keep gathering or wait in a city.
 
 `tests/hard_rival_benchmark.gd` measures the plan. Hard should be very difficult for a person; automated simulations tune it.
 
@@ -1235,6 +1235,7 @@ The rule stands in the section; this list says when and where it was decided.
 | 2026-12-30 | #934 | One design document | – |
 | 2026-12-30 | #936 | Recruit in a full city | 31.5 |
 | 2027-01-01 | #957 | Hard holds its capital on Extra Small | 4.4 |
+| 2027-01-02 | #959 | On larger maps every strong army of Hard marches | 4.4 |
 
 **Still open for tuning,** without a decision to change them: scouting tiers and forecast limits, the levels of the computer rivals, the numbers of guards, target lengths, prices of return.
 

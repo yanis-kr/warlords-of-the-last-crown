@@ -39,6 +39,7 @@ static func run(check: Callable, _tree: SceneTree) -> void:
     _home_guard(check)
     _campaign_plan(check)
     _two_gates(check)
+    _strong_armies_march(check)
 
 ## On Extra Small one of two Hard heroes stays at the capital for the whole campaign (#901, #957).
 static func _home_command(check: Callable) -> void:
@@ -348,3 +349,118 @@ static func _campaign_plan(check: Callable) -> void:
         check.call(turned <= 2, "map %d: before a city too strong the champion does not pace: %d times back" % [map_seed, turned])
     var calm := Game.new(1, 101, Game.SEEDED_SMALL)
     check.call(not AI._presses(calm), "Normal does not follow the plan")
+
+## Every strong army goes to war, past small finds, and two join before a gate too strong for one (#959).
+static func _strong_armies_march(check: Callable) -> void:
+    var game := Game.new(1, 3, Game.STANDARD)
+    game.ai_difficulties[1] = Game.AiDifficulty.HARD
+    game.day = 12
+    var home: Vector2i = game.factions[1].capital.tile
+    for tile: Vector2i in game.terrain:
+        game._explored[1][tile] = true
+    var open: Array[Vector2i] = []
+    for tile: Vector2i in game.terrain:
+        if AI._range(tile, home) in [4, 5] and Game.Movement.is_ground_passable(game.terrain, tile) \
+                and not game.is_wall(tile) and not game.locations.has(tile):
+            open.append(tile)
+    open.sort()
+    var lead: int = game._selected_armies[1]
+    var champion: Dictionary = game.selected_army(1)
+    champion.tile = open[0]
+    champion.heroes[0].leadership = 400
+    check.call(game.add_scenario_army(1, Game.Scenario.create_warlord_army(7, open[1], {"archers": 2})), "a second army stands in the field")
+    var second: int = game.army_id_at(1, open[1])
+    var helper: Dictionary = game.factions[1].armies[second]
+    helper.heroes[0].leadership = 200
+    var arm := func(army: Dictionary, count: int) -> void:
+        army.troops = {"spearmen": count}
+        army.troop_origins = Game.TroopRoster.from_counts(army.troops, "Human")
+    # The champion has no room for these troops, so the second army does not join it.
+    arm.call(champion, 380)
+    arm.call(helper, 120)
+    game._update_scouting(1)
+    game.select_army(1, second)
+    var cities := game.owned_settlements(1)
+    check.call(AI._champion(game) == lead and AI._ready_to_march(game, helper, cities), "a strong second army is ready to march")
+    # Nothing to fetch at home.
+    game.factions[1].gold = 0
+    game.factions[1].capital.garrison = {}
+    game.factions[1].capital.garrison_origins = {}
+    var target: Vector2i = game.factions[2].capital.tile
+    game.factions[1].get_or_add("scouted_owners", {})[target] = 2
+    game.factions[1].scouted_landmarks = {}
+    var steps := func(order: Dictionary) -> int: return AI._range(order.get("move", helper.tile), target)
+    # A find right beside it still comes first, so here it has been there already.
+    var been := {}
+    for goal: Dictionary in AI._realm_goals(game, helper, second, false, true, cities, game._movement_plan(1), AI._quiet_ways(game._movement_plan(1), AI.PLAN_DAYS)):
+        if goal.cost <= 0:
+            been[goal.tile] = true
+    var order := AI._campaign_order(game, second, been)
+    check.call(steps.call(order) <= 1, "and goes for the rival city it knows, like the champion: %s" % order)
+    arm.call(helper, 20)
+    order = AI._campaign_order(game, second, been)
+    check.call(steps.call(order) > 1, "a weak one does not: %s" % order)
+
+    # A way counts more for an army that is ready.
+    arm.call(helper, 120)
+    var plan := game._movement_plan(1)
+    var near := AI._quiet_ways(plan, AI.PLAN_DAYS)
+    var costs := func(ready: bool) -> Dictionary:
+        var found := {}
+        for goal: Dictionary in AI._realm_goals(game, helper, second, false, ready, cities, plan, near):
+            found[goal.tile] = goal.cost
+        return found
+    var find: Vector2i = AI.NO_TARGET
+    for tile: Vector2i in near:
+        if near[tile] > AI.WORTH.fragment and near[tile] < AI.WORTH.artifact and near[tile] * 3 > AI.WORTH.artifact \
+                and AI._range(tile, open[1]) < AI._range(tile, open[0]) and (find == AI.NO_TARGET or tile < find):
+            find = tile
+    game.factions[1].scouted_landmarks = {find: {"kind": Game.Landmark.ARTIFACT, "hostile": false, "guarded": false}}
+    game._visible[1].erase(find)
+    var idle: int = costs.call(false).get(find, 9999)
+    var ready_cost: int = costs.call(true).get(find, -9999)
+    check.call(find != AI.NO_TARGET and idle <= 0, "a gathering army fetches a find: %d" % idle)
+    check.call(ready_cost > 0, "one that is ready to march leaves it: %d" % ready_cost)
+
+    # Before a gate too strong for one.
+    check.call(AI._siege_partner(game, helper) == lead, "the smaller army joins the larger")
+    check.call(AI._siege_partner(game, champion) == 0, "not the other way round")
+    arm.call(champion, 120)
+    var older := mini(lead, second)
+    var newer := maxi(lead, second)
+    var armies: Dictionary = game.factions[1].armies
+    check.call(AI._siege_partner(game, armies[newer]) == older and AI._siege_partner(game, armies[older]) == 0, "of two equal ones only the newer")
+    arm.call(champion, 380)
+    helper.tile = champion.tile + Vector2i(AI.SIEGE_RANGE + 1, 0)
+    check.call(AI._siege_partner(game, helper) == 0, "a distant army is no partner")
+    helper.tile = open[1]
+    var crowd: Array = champion.heroes.duplicate()
+    while champion.heroes.size() < Game.ARMY_HERO_LIMIT:
+        champion.heroes.append(crowd[0])
+    check.call(AI._siege_partner(game, helper) == 0, "nor is one without room for its hero")
+    champion.heroes.assign(crowd)
+    var fortress: Dictionary = game.factions[2].capital
+    fortress.garrison = {"spearmen": 900}
+    fortress.garrison_origins = Game.TroopRoster.from_counts(fortress.garrison, "Human")
+    var beside: Array[Vector2i] = []
+    for tile: Vector2i in game.terrain:
+        if AI._range(tile, target) in [2, 3] and Game.Movement.is_ground_passable(game.terrain, tile) \
+                and not game.is_wall(tile) and not game.locations.has(tile):
+            beside.append(tile)
+    beside.sort()
+    champion.tile = beside[0]
+    helper.tile = beside[1]
+    game._update_scouting(1)
+    game.select_army(1, second)
+    check.call(AI._march(game, game._movement_plan(1), helper, cities, {}) == {"join": lead}, "two armies before such a gate join")
+    fortress.garrison = {}
+    fortress.garrison_origins = {}
+    check.call(not AI._march(game, game._movement_plan(1), helper, cities, {}).has("join"), "before a weak one each attacks")
+
+    arm.call(helper, 20)
+    check.call(AI._level_choices(game, helper.heroes[0].id) == AI.FIGHTING_CHOICES, "a hero with few troops learns to fight on larger maps too")
+    arm.call(helper, 180)
+    check.call(AI._level_choices(game, helper.heroes[0].id) == AI.LEVEL_CHOICES, "one with a full army learns to lead")
+    game.ai_difficulties[1] = Game.AiDifficulty.NORMAL
+    arm.call(helper, 20)
+    check.call(AI._level_choices(game, helper.heroes[0].id) == AI.LEVEL_CHOICES, "Normal is unchanged")
