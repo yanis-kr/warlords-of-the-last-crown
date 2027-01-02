@@ -42,6 +42,7 @@ static func run(check: Callable, _tree: SceneTree) -> void:
     _strong_armies_march(check)
     _head_start(check)
     _war_build(check)
+    _one_army(check)
 
 ## On Extra Small one of two Hard heroes stays at the capital for the whole campaign (#901, #957).
 static func _home_command(check: Callable) -> void:
@@ -305,6 +306,7 @@ static func _two_gates(check: Callable) -> void:
 
 ## The owner's plan for Hard on larger maps: gather near home, one champion, villages, then the march (#908).
 static func _campaign_plan(check: Callable) -> void:
+    var held := 0
     for map_seed in [101, 105, 107]:
         var game := Game.new(1, map_seed)
         game.reset(1, Game.SEEDED_SMALL, [{"color": "Blue", "civilization": "Human"},
@@ -327,7 +329,9 @@ static func _campaign_plan(check: Callable) -> void:
         var strongest := 0
         for army: Dictionary in game.factions[2].armies.values():
             strongest = maxi(strongest, Game.Movement.leadership_used(army.troops))
-        check.call(cities >= 3, "map %d: a Hard rival holds three cities by day 18: %d" % [map_seed, cities])
+        # An early blow passes villages (#965), so one map alone can have fewer.
+        held += cities
+        check.call(cities >= 2, "map %d: a Hard rival holds a second city by day 18: %d" % [map_seed, cities])
         # With its head start (#961) an army is ready to march sooner, and then leaves what lies out of its way.
         check.call(near.call() * 4 <= at_first * 3, "map %d: treasures near its home are gathered: %d of %d left" % [map_seed, near.call(), at_first])
         check.call(strongest >= 90, "map %d: one strong army, not several small ones: %d" % [map_seed, strongest])
@@ -350,6 +354,7 @@ static func _campaign_plan(check: Callable) -> void:
                 turned += 1
             trail.append(tile)
         check.call(turned <= 2, "map %d: before a city too strong the champion does not pace: %d times back" % [map_seed, turned])
+    check.call(held >= 8, "most of these rivals hold three cities: %d on three maps" % held)
     var calm := Game.new(1, 101, Game.SEEDED_SMALL)
     check.call(not AI._presses(calm), "Normal does not follow the plan")
 
@@ -562,3 +567,130 @@ static func _war_build(check: Callable) -> void:
     var crowd := Game.new(1, 3, Game.STANDARD)
     crowd.ai_difficulties[1] = Game.AiDifficulty.HARD
     check.call(not AI._duels(crowd), "with more rivals trade comes first")
+
+## Against a single kingdom the armies join before they march, and a strong one does not stop for villages (#965).
+static func _one_army(check: Callable) -> void:
+    var game := Game.new(1, 101)
+    game.reset(1, Game.SEEDED_SMALL, [{"color": "Blue", "civilization": "Human"},
+        {"color": "Orange", "civilization": "Human"}])
+    game.ai_difficulties[1] = Game.AiDifficulty.HARD
+    game.day = 6
+    game.factions[1].gold = 0
+    for tile: Vector2i in game.terrain:
+        game._explored[1][tile] = true
+    var home: Vector2i = game.factions[1].capital.tile
+    var lead: int = game._selected_armies[1]
+    var champion: Dictionary = game.selected_army(1)
+    champion.heroes[0].leadership = 400
+    var field: Array[Vector2i] = []
+    for tile: Vector2i in AI._quiet_ways(game._movement_plan(1), 2):
+        if AI._range(tile, home) in range(2, 8) and not game.is_wall(tile) and not game.locations.has(tile) \
+                and game.settlement_at(tile).is_empty():
+            field.append(tile)
+    field.sort()
+    champion.tile = field[0]
+    var spot: Vector2i = field.filter(func(tile: Vector2i) -> bool: return AI._range(tile, field[0]) in range(4, 9)).front()
+    check.call(game.add_scenario_army(1, Game.Scenario.create_warlord_army(7, spot, {"archers": 2})), "a second army stands apart")
+    var helper: Dictionary = game.factions[1].armies[game.army_id_at(1, spot)]
+    var arm := func(army: Dictionary, count: int) -> void:
+        army.troops = {"spearmen": count}
+        army.troop_origins = Game.TroopRoster.from_counts(army.troops, "Human")
+    arm.call(champion, 90)
+    arm.call(helper, 40)
+    game._update_scouting(1)
+    game.select_army(1, lead)
+    var meet := func() -> Dictionary: return AI._muster_order(game, game._movement_plan(1), lead, {})
+    var order: Dictionary = meet.call()
+    check.call(order.has("move") and AI._range(order.move, spot) < AI._range(champion.tile, spot), "the champion goes to meet it: %s" % order)
+    arm.call(helper, 20)
+    check.call(meet.call().is_empty(), "not for less than a quarter of its own troops")
+    arm.call(helper, 40)
+    champion.heroes[0].leadership = 100
+    check.call(meet.call().is_empty(), "nor when it has no room for them")
+    champion.heroes[0].leadership = 400
+    champion.tile = field.filter(func(tile: Vector2i) -> bool: return AI._range(tile, spot) == 1).front()
+    check.call(meet.call() == {"join": game.army_id_at(1, spot)}, "side by side they join")
+    check.call(not AI._strikes(game, champion), "90 is not enough to leave at once")
+    arm.call(champion, 110)
+    check.call(AI._strikes(game, champion) and not AI._strikes(game, helper), "110 is, for the champion")
+    game.day = 15
+    check.call(not AI._strikes(game, champion), "but only early in the campaign")
+    game.day = 6
+
+    # The same through the campaign plan: 74 is ready on day 6, but goes to meet the other army first.
+    champion.tile = field[0]
+    arm.call(champion, 74)
+    game.factions[1].scouted_landmarks = {}
+    var been := {Vector2i(0, 2): true}  # an artifact there comes first
+    game.factions[1].capital.garrison = {}  # nothing to fetch there
+    game.factions[1].capital.garrison_origins = {}
+    var plan_order := func() -> Dictionary: return AI._campaign_order(game, lead, been)
+    order = plan_order.call()
+    check.call(AI._ready_to_march(game, champion, game.owned_settlements(1)) and order == meet.call() and order.has("move"),
+        "the plan meets the other army before the march: %s" % order)
+    var target: Vector2i = game.factions[2].capital.tile
+    var owners: Dictionary = game.factions[1].get_or_add("scouted_owners", {})
+    var village: Dictionary = game.hamlets.values()[0]
+    var village_tile: Vector2i = village.tile
+    var beside: Array = game.terrain.keys().filter(func(tile: Vector2i) -> bool:
+        return AI._range(tile, village_tile) == 3 and Game.Movement.is_ground_passable(game.terrain, tile) \
+            and not game.is_wall(tile) and not game.locations.has(tile))
+    beside.sort()
+    champion.tile = beside.front()
+    helper.tile = beside.filter(func(tile: Vector2i) -> bool: return AI._range(tile, champion.tile) > 3).front()
+    check.call(meet.call().has("move"), "it meets an army away from home too: %s" % meet.call())
+    owners[village.tile] = 2
+    check.call(meet.call().is_empty(), "it does not turn back from a rival city that is nearer")
+    owners.erase(village.tile)
+
+    # A strong early army leaves villages and recruits alone; later they count again.
+    helper.tile = spot
+    arm.call(helper, 5)
+    arm.call(champion, 110)
+    village.garrison = {"spearmen": 1}
+    village.garrison_origins = Game.TroopRoster.from_counts(village.garrison, "Human")
+    owners[target] = 2
+    game._update_scouting(1)
+    var toward := func(at: Vector2i) -> bool:
+        var move: Vector2i = plan_order.call().get("move", champion.tile)
+        return AI._range(move, at) < AI._range(champion.tile, at)
+    game.day = 15
+    order = plan_order.call()
+    check.call(AI._range(order.get("move", champion.tile), village.tile) <= 1, "after two weeks a weak village beside it is taken: %s" % order)
+    game.day = 6
+    order = plan_order.call()
+    check.call(order.has("move") and AI._range(order.move, village.tile) > 1 and toward.call(target), "an early blow passes it: %s" % order)
+    champion.tile = field[0]
+    game.factions[1].capital.garrison = {"spearmen": 250}
+    game.factions[1].capital.garrison_origins = Game.TroopRoster.from_counts(game.factions[1].capital.garrison, "Human")
+    game._update_scouting(1)
+    var march := func() -> Dictionary: return AI._march(game, game._movement_plan(1), champion, game.owned_settlements(1), {})
+    game.day = 15
+    check.call(march.call().get("move") == home, "after two weeks it fetches the recruits first: %s" % march.call())
+    game.day = 6
+    check.call(march.call().has("move") and march.call().move != home, "an early blow does not wait for them: %s" % march.call())
+
+    # A find beside the army counts far from home; gold there does not.
+    var cities := game.owned_settlements(1)
+    var far: Array[Vector2i] = []
+    for tile: Vector2i in game.terrain:
+        if not AI._within(cities, tile, AI.REALM_RANGE + AI.HELPER_RANGE + 4) and Game.Movement.is_ground_passable(game.terrain, tile) \
+                and not game.is_wall(tile) and not game.locations.has(tile) and game.settlement_at(tile).is_empty():
+            far.append(tile)
+    far.sort()
+    var chest := Vector2i.ZERO
+    for tile in far:
+        champion.tile = tile
+        for side: Vector2i in Game.Movement.DIRECTIONS:
+            if far.has(tile + side) and AI._quiet_ways(game._movement_plan(1), 1).has(tile + side):
+                chest = tile + side
+        if chest != Vector2i.ZERO:
+            break
+    var finds := func(kind: int) -> Array:
+        game.factions[1].scouted_landmarks = {chest: {"kind": kind, "hostile": false, "guarded": false, "ultimate": false}}
+        var plan := game._movement_plan(1)
+        return AI._realm_goals(game, champion, lead, true, true, cities, plan, AI._quiet_ways(plan, AI.PLAN_DAYS)) \
+            .filter(func(goal: Dictionary) -> bool: return goal.tile == chest)
+    var found: Array = finds.call(Game.Landmark.CHEST)
+    check.call(found.size() == 1 and found[0].cost < 0 and found[0].find, "a chest beside a marching army is worth the step: %s" % [found])
+    check.call(finds.call(Game.Landmark.GOLD).is_empty(), "a little gold is not")
