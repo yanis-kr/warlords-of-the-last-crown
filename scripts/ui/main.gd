@@ -39,6 +39,7 @@ const WatchtowerPanel = preload("res://scripts/ui/watchtower_panel.gd")
 const SettlementManagement = preload("res://scripts/ui/settlement_management.gd")
 const CampaignSetup = preload("res://scripts/ui/campaign_setup.gd")
 const CampaignIntroduction = preload("res://scripts/ui/campaign_introduction.gd")
+const VictoryScene = preload("res://scripts/ui/victory_scene.gd")
 const StartMenu = preload("res://scripts/ui/start_menu.gd")
 const ConfirmDialog = preload("res://scripts/ui/confirm_dialog.gd")
 const MenuBackdrop = preload("res://scripts/ui/menu_backdrop.gd")
@@ -270,6 +271,7 @@ var reward_picture: TextureRect
 var campaign_setup: CampaignSetup
 var campaign_setup_scenario := GameState.STANDARD
 var campaign_introduction: CampaignIntroduction
+var victory_scene: VictoryScene
 var start_menu: StartMenu
 var confirm_dialog: ConfirmDialog
 var write_revision := 0  # browser confirmations can arrive after a new campaign starts
@@ -1089,6 +1091,9 @@ func _ready() -> void:
     start_menu.presentation_changed.connect(_start_menu_changed)
     add_child(campaign_introduction)
     add_child(start_menu)
+    victory_scene = VictoryScene.new()
+    victory_scene.name = "VictoryScene"
+    add_child(victory_scene)
     confirm_dialog = ConfirmDialog.new()
     confirm_dialog.name = "ConfirmDialog"
     confirm_dialog.z_index = BlockingWindow.Z + 1  # over the movement dial and the place buttons
@@ -1250,6 +1255,10 @@ func _ready() -> void:
     board_and_controls.visibility_changed.connect(_show_gold_found, CONNECT_DEFERRED)
     reward_panel.visibility_changed.connect(_show_gold_found, CONNECT_DEFERRED)
     campaign_introduction.visibility_changed.connect(_defer_web_semantics_sync)
+    victory_scene.visibility_changed.connect(_defer_web_semantics_sync)
+    reward_panel.visibility_changed.connect(func() -> void:
+        if not reward_panel.visible:
+            victory_scene.close())
     layout.move_child(guided_bar, -1)  # the lesson card stays below every screen
     add_child(confirm_dialog)  # above everything else
     _refresh()
@@ -1736,7 +1745,7 @@ func _fit_safe_area() -> void:
     if not moved:
         return
     _fitted_insets = insets
-    for control: Control in [background, menu_backdrop, guided_coach]:
+    for control: Control in [background, menu_backdrop, guided_coach, victory_scene]:
         UiStyle.cover_window(control)
     offset_left = insets.x
     offset_top = insets.y
@@ -1767,6 +1776,7 @@ func _resize_board() -> void:
         if fit_excavation.is_valid():
             fit_excavation.call()
         campaign_introduction.fit(ui_unit)
+        victory_scene.fit(ui_unit)
     if reward_panel.visible:
         _refit_realm_menu.call_deferred()
     var portrait := size.x < size.y
@@ -5197,7 +5207,12 @@ func _show_finished_campaign() -> void:
     if _ending_seen != state.get_instance_id():
         _ending_seen = state.get_instance_id()
         # Once per campaign, not each time the screen is built again; a draw is neither a triumph nor a loss.
-        Sounds.play({"Defeat": "defeat", "Campaign Draw": "day"}.get(ending.heading, "victory"))
+        if ending.heading == "Defeat" or state.winner == 0:
+            Sounds.play("defeat" if ending.heading == "Defeat" else "day")
+        else:
+            var steel: bool = state.campaign_outcome == GameState.CampaignOutcome.STEEL
+            victory_scene.play(VictoryScene.Kind.STEEL if steel else VictoryScene.Kind.CROWN, tr(ending.heading),
+                state.faction_label(state.winner), state.faction_color(state.winner), state._scenario_relics, ui_unit)
         Motion.arrive(reward_choices)
     for button: Button in actions.get_children():
         button.custom_minimum_size = Vector2(0, PRESENTATION_ACTION_MIN_HEIGHT)
@@ -6891,6 +6906,10 @@ func _semantic_entries() -> Array[Dictionary]:
             if not front.is_ancestor_of(semantic_controls[index]) and not guided_bar.is_ancestor_of(semantic_controls[index]):
                 semantic_controls.remove_at(index)
                 entries.remove_at(index)
+    if victory_scene.visible:  # the final screen waits beneath it
+        entries.assign([{"name": victory_scene.skip_button.text, "label": victory_scene.skip_button.text, "disabled": false,
+            "pressed_state": false, "selected": false}])
+        semantic_controls.assign([victory_scene.skip_button])
     var dialog := _open_dialog()
     if dialog != null:
         entries.clear()

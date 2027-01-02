@@ -47,4 +47,15 @@ At the Ancient Forge, selecting a Crown Relic on a hero carrying the full requir
 >
 > The Age of Warlords is over.
 
+## Winning scenes
+
+A won campaign opens with a scene of five to six seconds (#962), then the final screen fades in. It plays when a campaign is won or a won save is opened, not again when the final screen is built anew. Defeat and draw have none.
+
+| Victory | Scene |
+| --- | --- |
+| Steel | Two swords clash in a burst of sparks. The warlord of painting 5 appears, banners in the winner's color unroll, and a gleam runs up the raised sword. |
+| Crown, also with the last rival conquered | The campaign's Crown Relics circle into the fire. In a flash painting 6 appears: the forged Crown with turning rays of light and rising motes. |
+
+Continue, a tap anywhere or any key ends it, except in the first 0.4 seconds, when a tap was meant for the screen before. Reduce Motion, or Animations off, goes straight to the final screen. Steel sounds the clash and then the fanfare; the Crown sounds the fanfare as it is forged. The title is live text, and a wide screen keeps the sword or the Crown in view.
+
 Both victory screens should eventually provide access to campaign statistics and the main menu. Their visuals do not add rules or an additional victory phase.

@@ -57,6 +57,7 @@ static func run(check: Callable, tree: SceneTree) -> void:
         instance._ending_seen = 0
         node.played.clear()
         instance._show_finished_campaign()
+        instance.victory_scene.close()  # its fanfare waits for the Crown
         instance._show_finished_save_feedback("Saved")
         check.call(node.played == ends[outcome], "sounds: a campaign's ending is heard once (got %s)" % [node.played])
     Sounds.enabled = false

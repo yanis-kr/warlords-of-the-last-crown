@@ -925,7 +925,7 @@ Balance is judged by seeded simulations over every map and level. People's playt
 
 **Look (#837).** Night blue and gold, from `RealmUi`; the [style bible](design/v0.13/style-bible.md) has the palette. A screen has at most one filled gold button, its main action. Color is never the only sign: every state also has a shape, a word or a number. Text is live, never part of a picture.
 
-**Motion** is short, plays once, moves nothing out of its place and answers taps from the first frame. The Animations setting (System, On, Off) and the system's reduced-motion preference switch it off at once. Nothing is drawn while nothing changes.
+**Motion** is short, plays once, moves nothing out of its place and answers taps from the first frame. The Animations setting (System, On, Off) and the system's reduced-motion preference switch it off at once. Nothing is drawn while nothing changes. The one scene of several seconds is the [winning scene](PRESENTATION.md#winning-scenes) (#962), which a tap ends.
 
 ---
 

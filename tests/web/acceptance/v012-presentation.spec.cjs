@@ -130,7 +130,9 @@ test('@acceptance battle presenter: skip, 2x and replay end identically; the Jou
 
 test('@acceptance campaign victory summary at the end of a won campaign', async ({ page, request }, testInfo) => {
   const s = await resume(page, request, testInfo, 'campaign-victory', false);
-  await page.waitForTimeout(1500);
+  // The winning scene (#962) plays first and ends by itself.
+  await expect.poll(() => names(s), { timeout: 30000 }).toContain('New Campaign');
+  await page.waitForTimeout(500);
   await H.shot(s, 'v012p-06-victory-summary');
   const seen = await names(s);
   expect(seen).toEqual(expect.arrayContaining(['New Campaign', 'Hero Histories']));
