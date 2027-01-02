@@ -965,6 +965,7 @@ Balance is judged by seeded simulations over every map and level. People's playt
 | **Double tap an own city**, any square; another hero can set out today (#932) | Moves that hero to the gate; at another hero the exchange opens |
 | **Double tap an own city**; nobody to send | City Management, City tab, also with a hero in the gate |
 | Double tap the selected hero outside a city | Hero screen |
+| **Hold an enemy hero in sight for half a second**, finger or left mouse button (#969) | The battle estimate (section 31.4). No order is given |
 | Hold any other square | A note about it (section 31.4) |
 | Portrait in the ribbon, one hero; double tap in the Heroes list | Hero screen |
 | Portrait in the ribbon, several heroes | Next hero of the army; the name row or Details opens the hero screen |
@@ -980,6 +981,8 @@ Two taps within 450 ms count together on any squares of the same city, also when
 ## 31.4 Holding a square (#875)
 
 A finger, or the left mouse button, held still for half a second opens a note near the square: the terrain and the cost of a step onto it for the selected army; a city, tower or known site; what a place gives and whether the selected heroes have used it; and Army Power as far as scouting tells. An unexplored square says only that, one out of sight says Last seen. Lifting, moving or adding a finger closes the note and does nothing else. Own cities open instead.
+
+**An enemy hero (#969)** opens the battle estimate instead: the window of an attack with its forecast, both sides and expected losses, but without Attack. It compares the selected army or, with nothing selected, the active one, as a tap does, from any distance and whatever movement is left. It gives the forecast a tap on that hero would give and tells no more than section 9.10 allows. A hero in a city or watchtower is estimated with its defenses. Close leads back to the map; selection and a shown route stay. A player without an army gets the note.
 
 ## 31.5 Place buttons (#682)
 
@@ -1243,6 +1246,7 @@ The rule stands in the section; this list says when and where it was decided.
 | 2027-01-02 | #959 | On larger maps every strong army of Hard marches | 4.4 |
 | 2027-01-02 | #961 | A bigger, visible head start for Hard; against one kingdom it builds for war | 4.4 |
 | 2027-01-02 | #966 | Hero prices rise by 250; Town Hall and City Hall give 100 experience each | 9.2, 14.4 |
+| 2027-01-02 | #969 | Hold an enemy hero for the battle estimate | 31.3, 31.4 |
 
 **Still open for tuning,** without a decision to change them: scouting tiers and forecast limits, the levels of the computer rivals, the numbers of guards, target lengths, prices of return.
 

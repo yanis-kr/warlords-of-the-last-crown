@@ -145,12 +145,21 @@ func open(attacker: Dictionary, target_name: String, prediction: Dictionary, kno
     details.text = "\n".join(lines)
     scroll.scroll_vertical = 0
     confirm_button.disabled = not can_confirm
+    confirm_button.show()
+    cancel_button.text = tr("Cancel")
     if BattleForecast.is_defeat(category):
         confirm_button.text = tr("Attack Anyway")
     else:
         confirm_button.text = tr("Approach and attack") if approaches else tr("Attack")
     show()
     cancel_button.grab_focus()
+
+## The same comparison with nothing to order: a hold on an enemy hero (#969).
+func open_estimate(attacker: Dictionary, target_name: String, prediction: Dictionary, note: String, civilization: String) -> void:
+    open(attacker, target_name, prediction, [], note, false, false, civilization)
+    title_label.text = tr("Battle estimate: %s") % target_name
+    confirm_button.hide()
+    cancel_button.text = tr("Close")
 
 func _show_verdict(category: String) -> void:
     var box := StyleBoxFlat.new()
