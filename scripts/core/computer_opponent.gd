@@ -1297,7 +1297,7 @@ const SEARCH_STEP := 6
 const SEARCH_STRIDE := 24
 ## A way counts this many times for an army that is ready to march, or it would gather at home while the rival recovers (#959).
 const MARCH_DETOUR := 3
-## Armies this near join before a gate that is too strong for one of them.
+## Armies this near to each other and to a gate too strong for one of them join, unless a weaker city is in sight.
 const SIEGE_RANGE := 8
 ## Fresh troops, in leadership, that are worth a way to a city.
 const REFILL_LEAST := 12
@@ -1402,19 +1402,21 @@ static func _march(game: GameState, plan: GameState.MovementPlan, army: Dictiona
     var p := game.player
     var gates: Array[Vector2i] = []
     var barred := false
+    var besieging := false
     for city: Dictionary in game.settlements():
         var owner := game.scouted_settlement_owner(p, city)
         if owner <= 0 or owner == p:
             continue
         if game.tile_visibility(p, city.tile) == Visibility.VISIBLE and not _can_win(game, city.tile):
             barred = true
+            besieging = besieging or _range(army.tile, city.tile) <= SIEGE_RANGE
         else:
             gates.append(city.tile)
     gates.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
         var near := _range(army.tile, a)
         var far := _range(army.tile, b)
         return near < far or (near == far and a < b))
-    if barred:
+    if besieging and not gates.any(func(gate: Vector2i) -> bool: return game.tile_visibility(p, gate) == Visibility.VISIBLE):
         var partner := _siege_partner(game, army)
         if partner != 0:
             return {"join": partner}

@@ -453,6 +453,21 @@ static func _strong_armies_march(check: Callable) -> void:
     game._update_scouting(1)
     game.select_army(1, second)
     check.call(AI._march(game, game._movement_plan(1), helper, cities, {}) == {"join": lead}, "two armies before such a gate join")
+    # A weak city in sight comes first, and a strong one far away is no reason to join.
+    var weak: Dictionary = game.factions[3].capital
+    weak.garrison = {}
+    weak.garrison_origins = {}
+    game._visible[1][weak.tile] = true
+    check.call(not AI._march(game, game._movement_plan(1), helper, cities, {}).has("join"), "a weak city in sight comes before joining")
+    game._visible[1].erase(weak.tile)
+    champion.tile = open[0]
+    helper.tile = open[1]
+    game._visible[1][target] = true
+    check.call(AI._siege_partner(game, helper) == lead and not AI._march(game, game._movement_plan(1), helper, cities, {}).has("join"),
+        "a strong gate far away is no reason to join")
+    champion.tile = beside[0]
+    helper.tile = beside[1]
+    game._update_scouting(1)
     fortress.garrison = {}
     fortress.garrison_origins = {}
     check.call(not AI._march(game, game._movement_plan(1), helper, cities, {}).has("join"), "before a weak one each attacks")
@@ -464,3 +479,15 @@ static func _strong_armies_march(check: Callable) -> void:
     game.ai_difficulties[1] = Game.AiDifficulty.NORMAL
     arm.call(helper, 20)
     check.call(AI._level_choices(game, helper.heroes[0].id) == AI.LEVEL_CHOICES, "Normal is unchanged")
+
+    # A whole turn: one army is left, with both heroes and all troops.
+    game.ai_difficulties[1] = Game.AiDifficulty.HARD
+    arm.call(helper, 120)
+    game.select_army(1, second)
+    var both: int = champion.heroes.size() + helper.heroes.size()
+    check.call(not AI._join(game, second, lead) or AI._range(helper.tile, champion.tile) <= 1, "it walks up to the other army")
+    if game.factions[1].armies.has(second):
+        game.select_army(1, second)
+        AI._join(game, second, lead)
+    check.call(not game.factions[1].armies.has(second) and champion.heroes.size() == both and champion.troops.spearmen == 500,
+        "and becomes part of it")
