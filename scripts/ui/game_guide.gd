@@ -14,6 +14,7 @@ const Movement = preload("res://scripts/core/movement.gd")
 const MovementFormat = preload("res://scripts/core/movement_format.gd")
 const Production = preload("res://scripts/core/production.gd")
 const Tavern = preload("res://scripts/core/tavern.gd")
+const CampaignChoices = preload("res://scripts/ui/campaign_choices.gd")
 const RosterNames = preload("res://scripts/ui/settlement_summary.gd")
 
 const TROOP_ORDER: Array[String] = ["spearmen", "archers", "cavalry", "giant_eagles", "heavy_shooters", "dragons"]
@@ -83,7 +84,9 @@ Luck changes each side's damage by up to a fifth in every round. The forecast al
             ["Three classes", "A Warlord makes troops attack harder. A Warden makes them harder to hurt. A Ranger moves farther and sees farther."],
             ["Experience", "Heroes gain experience from battles, captured cities and discoveries. The highest level is %d." % Heroes.MAX_LEVEL],
             ["Level up", "At each new level you choose one of three improvements. It works at once, even in the middle of a move. Levels %s bring a new title with its own power." % _rank_levels()],
-            ["Hiring heroes", "Hire more heroes at a Tavern. The first costs %d gold, and each further one %d more. Your kingdom can only have a limited number at once." % [Tavern.BASE_PRICE, Tavern.PRICE_STEP]],
+            ["Hiring heroes", "Hire more heroes at a Tavern. The first costs %d gold, and each further one %d more. Hire one a day at most."
+                % [Tavern.BASE_PRICE, Tavern.PRICE_STEP]],
+            ["Most heroes at once", "The size of the map sets how many living heroes your kingdom can have, the first one included. A fallen hero frees a place.\n%s" % _hero_limits()],
         ]},
         {"title": "Artifacts", "art": "artifact_sword_of_dominion", "sections": [
             ["Wearing them", "A hero wears one artifact of each kind. A better one is put on by itself, and the other goes into the backpack. You can change this on the hero screen."],
@@ -112,6 +115,12 @@ static func _terrain() -> String:
         "hills": Movement.Terrain.HILLS, "snow": Movement.Terrain.SNOW, "swamp": Movement.Terrain.SWAMP}
     return ", ".join(kinds.keys().map(func(kind: String) -> String:
         return "%s %s" % [kind, MovementFormat.from_units(Movement.GROUND_COSTS[kinds[kind]])]))
+
+static func _hero_limits() -> String:
+    var lines := PackedStringArray()
+    for map: int in CampaignChoices.MAPS.size():
+        lines.append("%s: %d" % [CampaignChoices.MAPS[map], Game.SCENARIOS[CampaignChoices.MAP_SCENARIOS[map]].FACTION_HERO_LIMIT])
+    return "\n".join(lines)
 
 static func _rank_levels() -> String:
     var levels: Array = Heroes.MILESTONES.values()[0].keys()

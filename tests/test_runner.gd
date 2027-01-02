@@ -3168,8 +3168,13 @@ func _test_settlement_tavern_notice() -> void:
     check(managed.tavern_view.option.get_selected_id() == second.id, "City offer opens the advertised hire")
     managed.tavern_view.recruit_button.pressed.emit()
     await process_frame
-    check(managed.tavern_view.summary.text.contains("available immediately"),
-        "the settlement Tavern tab keeps the immediate hire notice after its refresh")
+    check(managed.visible and managed.tabs.current_tab == managed.TAB_CITY and not managed.tavern_view.is_visible_in_tree()
+        and not managed.hire_offer.visible and game.active_hero_count(1) == 2,
+        "a hire closes the Tavern, and the City tab does not offer the other candidate")
+    game.end_turn(1)
+    game.end_turn(2)
+    managed.open(game, city.tile)
+    check(managed.hire_offer.visible and not managed.hire_offer.text.contains(second.name), "the next day the City tab offers the other candidate")
     instance.free()
 
 func _test_settlement_management_engine_scene() -> void:
@@ -6507,8 +6512,7 @@ func _test_tavern_scene() -> void:
     check(tavern.is_visible_in_tree() and tavern.option.item_count == 2 and tavern.summary.text.contains("500 gold to hire"),
         "Kingdom Overview opens the operational Tavern and displays its candidates and price")
     tavern.recruit_button.pressed.emit()
-    check(tavern.recruit_button.disabled and tavern.option.item_count == 1
-        and tavern.summary.text.contains("joined the visiting army and is available immediately"),
+    check(not tavern.is_visible_in_tree() and tavern.recruit_button.disabled and tavern.option.item_count == 1,
         "the Tavern removes the hired candidate and blocks a second same-day hire")
     instance.settlement_management.back_button.pressed.emit()
     instance.kingdom_overview.done.pressed.emit()
