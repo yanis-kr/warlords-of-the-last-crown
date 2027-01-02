@@ -42,7 +42,7 @@ static func topics() -> Array[Dictionary]:
         {"title": "Moving", "art": "hero_mounted_ranger_human", "sections": [
             ["Tap twice", "Select a hero, tap a destination to see the route, then tap again to go. A long route continues on later days when you press Move again."],
             ["Looking around", "Drag the map to move it. Pinch, or turn the mouse wheel, to zoom. Tap a hero or city in the Heroes and Cities lists to go there."],
-            ["Hold and double tap", "Hold one of your cities to open it. Double tap it to send the selected hero there; with no hero to send, that opens the city too. Hold any other square to read about it. With a mouse, hold the left button."],
+            ["Hold and double tap", "Hold one of your cities to open it. Double tap it to send the selected hero there; with no hero to send, that opens the city too. Hold an enemy hero to compare your army with theirs, as far as your scouting tells. Hold any other square to read about it. With a mouse, hold the left button."],
             ["Large maps", "On maps larger than Extra Small, Map shows the whole land. Tap a place to go there. This moves no hero. Back returns to your hero."],
             ["Pace", "The slowest troop sets the pace of the whole army. A hero without troops has %d movement points a day.\n%s" % [Movement.INDEPENDENT_HERO_POINTS, _paces()]],
             ["Terrain", "Movement points for one step: %s. Mountains and water stop everyone who cannot fly. An army flies only when all its troops do. A Ranger of the highest rank takes any army across." % _terrain()],

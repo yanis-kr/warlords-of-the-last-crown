@@ -609,7 +609,7 @@ func _ready() -> void:
     board.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     board.size_flags_vertical = Control.SIZE_EXPAND_FILL
     board.tile_pressed.connect(_on_tile_pressed)
-    board.hold_opens = _hold_city
+    board.hold_opens = _hold_square
     board.resized.connect(_defer_web_semantics_sync)  # the mirror publishes the board rectangle
     map_window.add_child(board)
     full_map_button = Button.new()
@@ -5669,13 +5669,14 @@ func _open_city_from_map(gate: Vector2i, tab := SettlementManagement.TAB_CITY) -
     _clear_encounter_preview()
     _show_settlement_management(gate, false, tab)
 
-## Holding an own city opens it, whoever is selected (#932). False on every other square, which shows its note.
-func _hold_city(tile: Vector2i) -> bool:
+## Holding an own city opens it, whoever is selected (#932), and holding an enemy hero the battle estimate (#969).
+## False on every other square, which shows its note.
+func _hold_square(tile: Vector2i) -> bool:
     if tutorial or handoff.visible or enemy_turn_running:
         return false
     var gate := _own_city_at(tile)
     if gate == TerrainBoard.NO_FOCUS:
-        return false
+        return _open_battle_estimate(tile)
     _close_unit_popup()
     _last_tap_key = ""
     _open_city_from_map(gate)
@@ -6166,25 +6167,55 @@ func _open_attack_confirmation(order: Dictionary = {}, second_tap := false) -> v
         can_confirm = false
         var reach: Dictionary = state.attack_movement(state.player, attack_tile)
         note = (tr("Not enough movement. ") + reach.reason if reach.required_units > 0 else reach.reason) if not reach.reason.is_empty() else tr("Not enough movement or terrain prevents this attack.")
-    var tower: Dictionary = state.known_towers(state.player).get(attack_tile, {})
-    if not tower.is_empty() and state.tile_visibility(state.player, attack_tile) == GameState.Visibility.VISIBLE:
-        var bonus := tr("Watchtower defense: +%d.") % int(tower.get("defense", 0))
+    var bonus := _watch_defense_note(attack_tile)
+    if not bonus.is_empty():
         note = bonus if note.is_empty() else note + "\n" + bonus
     var category: String = GameState.CombatPrediction.category(confirmed_attack_forecast)
     if second_tap and can_confirm and not tutorial and category in FAVORABLE_FORECASTS \
             and order.get("status", "ready") == "ready":
         _confirm_attack()
         return
-    board_and_controls.hide()
-    attack_confirmation.show_power(state.army_power(state.player, state._selected_armies.get(state.player, 0)),
-        state.known_army_power(state.player, attack_tile), not state.settlement_at(attack_tile).is_empty())
-    attack_confirmation.enemy_kingdom = _kingdom_seen_at(attack_tile)
+    _prepare_attack_window(attack_tile)
     attack_confirmation.open(confirmed_attack_army, target_name, confirmed_attack_forecast,
         _known_protected_reward_labels(attack_tile), note, can_confirm, approaches, state.factions[state.player].civilization)
     if category in ["likely_defeat", "crushing_defeat"]:
         attack_confirmation.confirm_button.text = tr("Attack Anyway")
     _refresh_tutorial()
     _sync_web_semantics()
+
+## The window of an attack for reading only: what a tap on this enemy hero would forecast for the selected army, from any
+## distance and without an order (#969). Like a tap, it takes the active army when nothing is selected. False without
+## an enemy hero in sight here or an own army to compare with.
+func _open_battle_estimate(tile: Vector2i) -> bool:
+    var army: Dictionary = state.selected_army(state.player)
+    if army.is_empty() or state.army_faction_seen(state.player, tile) == 0:
+        return false
+    var town: Dictionary = state.settlement_at(tile)
+    var order: Dictionary = state.preview_targeted_attack(state.player, tile) if town.is_empty() else {}
+    var prediction: Dictionary = order.get("prediction", {})
+    if prediction.is_empty():
+        prediction = state.engagement_prediction(state.player, tile)
+    if prediction.is_empty():
+        return false
+    _close_unit_popup()
+    _last_tap_key = ""
+    _prepare_attack_window(tile)
+    attack_confirmation.open_estimate(army, tr("Army at %d, %d") % [tile.x, tile.y] if town.is_empty() else state.settlement_name(town),
+        prediction, _watch_defense_note(tile), state.factions[state.player].civilization)
+    _sync_web_semantics()
+    return true
+
+func _prepare_attack_window(tile: Vector2i) -> void:
+    board_and_controls.hide()
+    attack_confirmation.show_power(state.army_power(state.player, state._selected_armies.get(state.player, 0)),
+        state.known_army_power(state.player, tile), not state.settlement_at(tile).is_empty())
+    attack_confirmation.enemy_kingdom = _kingdom_seen_at(tile)
+
+func _watch_defense_note(tile: Vector2i) -> String:
+    var tower: Dictionary = state.known_towers(state.player).get(tile, {})
+    if tower.is_empty() or state.tile_visibility(state.player, tile) != GameState.Visibility.VISIBLE:
+        return ""
+    return tr("Watchtower defense: +%d.") % int(tower.get("defense", 0))
 
 func _known_protected_reward_labels(guardian: Vector2i) -> Array[String]:
     var labels: Array[String] = []
