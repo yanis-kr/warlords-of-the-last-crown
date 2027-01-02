@@ -1571,7 +1571,13 @@ static func _wait_in_city(game: GameState, plan: GameState.MovementPlan, army: D
 
 ## Whether the army moved on. After a merge it is part of the champion's army.
 static func _join(game: GameState, army_id: int, champion: int) -> bool:
-    var armies: Dictionary = game.factions[game.player].armies
-    if game.actions.status(game, game.player).blocked == "" and game.merge_with_army(game.player, champion):
+    if _merge_into(game, champion):
         return false
-    return _range(armies[army_id].tile, armies[champion].tile) > 1 and _approach_army(game, army_id, armies[champion].tile)
+    var armies: Dictionary = game.factions[game.player].armies
+    if _range(armies[army_id].tile, armies[champion].tile) <= 1 or not _approach_army(game, army_id, armies[champion].tile):
+        return false
+    # At once when it gets there: out of sight of the gate it would turn back to it (#959). The way can also cost the army.
+    return not (armies.has(army_id) and armies.has(champion) and _merge_into(game, champion))
+
+static func _merge_into(game: GameState, army_id: int) -> bool:
+    return game.actions.status(game, game.player).blocked == "" and game.merge_with_army(game.player, army_id)

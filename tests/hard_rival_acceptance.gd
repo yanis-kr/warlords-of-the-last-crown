@@ -479,15 +479,38 @@ static func _strong_armies_march(check: Callable) -> void:
     game.ai_difficulties[1] = Game.AiDifficulty.NORMAL
     arm.call(helper, 20)
     check.call(AI._level_choices(game, helper.heroes[0].id) == AI.LEVEL_CHOICES, "Normal is unchanged")
+    _siege_join(check, arm)
 
-    # A whole turn: one army is left, with both heroes and all troops.
-    game.ai_difficulties[1] = Game.AiDifficulty.HARD
-    arm.call(helper, 120)
-    game.select_army(1, second)
-    var both: int = champion.heroes.size() + helper.heroes.size()
-    check.call(not AI._join(game, second, lead) or AI._range(helper.tile, champion.tile) <= 1, "it walks up to the other army")
-    if game.factions[1].armies.has(second):
+## A whole turn: from the gate an army walks to its partner and becomes part of it, instead of pacing between the two.
+static func _siege_join(check: Callable, arm: Callable) -> void:
+    for map_seed: int in [12, 21]:
+        var game := Game.new(1, map_seed)
+        game.reset(1, Game.STANDARD, [{"color": "Blue", "civilization": "Human", "ai_difficulty": Game.AiDifficulty.HARD},
+            {"color": "Orange", "civilization": "Human"}, {"color": "Purple", "civilization": "Human"}, {"color": "Green", "civilization": "Human"}])
+        game.ai_difficulties[1] = Game.AiDifficulty.HARD
+        game.day = 12
+        for tile: Vector2i in game.terrain:
+            game._explored[1][tile] = true
+        game.factions[1].gold = 0
+        game.factions[1].capital.garrison = {}
+        game.factions[1].capital.garrison_origins = {}
+        var fortress: Dictionary = game.factions[2].capital
+        fortress.garrison = {"spearmen": 900}
+        fortress.garrison_origins = Game.TroopRoster.from_counts(fortress.garrison, "Human")
+        var lead: int = game._selected_armies[1]
+        var champion: Dictionary = game.selected_army(1)
+        champion.tile = Vector2i(48, 1 if map_seed == 21 else 6)
+        champion.heroes[0].leadership = 400
+        var post := Vector2i(53, 6)
+        var placed := game.add_scenario_army(1, Game.Scenario.create_warlord_army(7, post, {"archers": 2}))
+        var second := game.army_id_at(1, post)
+        var helper: Dictionary = game.factions[1].armies[second]
+        helper.heroes[0].leadership = 200
+        arm.call(champion, 380)
+        arm.call(helper, 120)
+        game._update_scouting(1)
         game.select_army(1, second)
-        AI._join(game, second, lead)
-    check.call(not game.factions[1].armies.has(second) and champion.heroes.size() == both and champion.troops.spearmen == 500,
-        "and becomes part of it")
+        AI._play_army(game, second)
+        var armies: Dictionary = game.factions[1].armies
+        check.call(placed and fortress.tile == Vector2i(55, 8) and armies.keys() == [lead] and champion.heroes.size() == 2 \
+            and champion.troops == {"spearmen": 500}, "map %d: two armies at a strong gate become one in a turn" % map_seed)
