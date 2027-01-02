@@ -27,10 +27,6 @@ const LEVEL_CHOICES := ["leadership", "attack_bonus", "movement_bonus", "defense
 const FIGHTING_CHOICES := ["attack_bonus", "defense_bonus", "leadership", "movement_bonus", "scouting"]
 const NO_TARGET := Vector2i(-1, -1)
 const DEFENSE_RANGE := 3
-## A stronger rival army this near sends an army to a city.
-const SHELTER_RANGE := 11
-## A capital this near to that army is defended before any other city.
-const CAPITAL_ALARM := 10
 const SETTLEMENT_TARGET_PRIORITY := {
     AiDifficulty.EASY: 4, AiDifficulty.NORMAL: 12, AiDifficulty.HARD: 17,
 }
@@ -471,38 +467,6 @@ static func _regrouping(game: GameState, army: Dictionary) -> bool:
 
 # After immediate threats, route depleted forces back to a recruiting gate.
 # Use known routes only and leave Crown commitments to the dedicated planner.
-## An army near a stronger one falls back to a city, where walls and garrison fight with it (#961).
-static func _shelter(game: GameState, army: Dictionary, visited: Dictionary) -> Dictionary:
-    var p := game.player
-    if _rival_forges(game):
-        return {}
-    var danger := NO_TARGET
-    for enemy in _visible_rivals(game):
-        # In a city the walls and the garrison make it look stronger than it is outside.
-        if _range(army.tile, enemy) <= SHELTER_RANGE and game.settlement_at(enemy).is_empty() and game.observed_estimate(p, enemy) == "Risky" \
-                and (danger == NO_TARGET or _range(army.tile, enemy) < _range(army.tile, danger)):
-            danger = enemy
-    if danger == NO_TARGET:
-        return {}
-    var home: Vector2i = game.factions[p].capital.tile
-    var plan := game._movement_plan(p)
-    var best := {}
-    var least := 2147483647
-    for city: Dictionary in game.owned_settlements(p):
-        if city.tile == army.tile:
-            if city.tile == home or _range(home, danger) > CAPITAL_ALARM:
-                return {"hold": true}
-            continue
-        # The capital is worth a longer way, a city behind the enemy a much longer one.
-        var way := _range(army.tile, city.tile) - (6 if city.tile == home else 0) \
-            + (20 if _range(city.tile, danger) < _range(army.tile, danger) >> 1 else 0)
-        if way < least:
-            var order := _approach(game, plan, city.tile, true, visited)
-            if order.has("move"):
-                best = order
-                least = way
-    return best
-
 static func _return_for_troops(game: GameState, army: Dictionary, visited: Dictionary) -> Dictionary:
     if Movement.leadership_used(army.troops) >= _field_minimum(game):
         return {}
@@ -552,12 +516,7 @@ static func _play_army(game: GameState, army_id: int) -> void:
         if game.campaign_outcome != GameState.CampaignOutcome.ONGOING or game.movement_left(game.player) == 0:
             return
         visited[army.tile] = true
-        var order := _shelter(game, army, visited) if _duels(game) else {}
-        if order.get("hold", false):
-            _recruit_local(game)
-            return
-        if order.is_empty():
-            order = _response(game, army, visited)
+        var order := _response(game, army, visited)
         if order.is_empty():
             order = _return_for_troops(game, army, visited)
         if order.is_empty() and _missing_guard(game, army_id) > 0:
@@ -1123,7 +1082,7 @@ static func _scouted_goals(game: GameState) -> Array[Dictionary]:
 static func _presses(game: GameState) -> bool:
     return game.ai_difficulty(game.player) == AiDifficulty.HARD and game.scenario_id != GameState.EXTRA_SMALL
 
-## One kingdom against one. With more rivals about, income counts for more and somebody stronger is always near.
+## One kingdom against one. With more rivals about, income counts for more.
 static func _duels(game: GameState) -> bool:
     return _presses(game) and game.factions.size() == 2
 

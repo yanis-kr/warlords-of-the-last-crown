@@ -14,7 +14,7 @@ const LEVELS: Array[String] = [
 ## What only a Hard rival gets, in numbers (#961).
 static func hard_advantage(scenario: String) -> String:
     var percent := GameState.HARD_SETTLEMENT_INCOME_PERCENT if scenario == GameState.EXTRA_SMALL else GameState.HARD_WIDE_INCOME_PERCENT
-    return TranslationServer.translate("Hard rivals have an advantage: %s more gold and %d more troops at the start, and %d%% more income from cities.") \
+    return TranslationServer.translate("Hard advantage: +%s gold and +%d troops at the start, +%d%% income from cities.") \
         % [ScoreText.number(GameState.HARD_OPENING_GOLD_BONUS), GameState.hard_opening_troops(), percent]
 
 func _init() -> void:

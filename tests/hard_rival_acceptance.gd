@@ -41,7 +41,7 @@ static func run(check: Callable, _tree: SceneTree) -> void:
     _two_gates(check)
     _strong_armies_march(check)
     _head_start(check)
-    _shelter(check)
+    _war_build(check)
 
 ## On Extra Small one of two Hard heroes stays at the capital for the whole campaign (#901, #957).
 static func _home_command(check: Callable) -> void:
@@ -544,44 +544,11 @@ static func _head_start(check: Callable) -> void:
             "%s: the menu names the advantage: %s" % [scenario, words])
 
 ## Against a single kingdom an army near a stronger one goes to a city and stays there, and troops come before trade (#961).
-static func _shelter(check: Callable) -> void:
+static func _war_build(check: Callable) -> void:
     var game := Game.new(1, 101)
     game.reset(1, Game.SEEDED_SMALL, [{"color": "Blue", "civilization": "Human"},
         {"color": "Orange", "civilization": "Human"}])
     game.ai_difficulties[1] = Game.AiDifficulty.HARD
-    var home: Vector2i = game.factions[1].capital.tile
-    for tile: Vector2i in game.terrain:
-        game._explored[1][tile] = true
-    var army := game.selected_army(1)
-    var spot := func(steps: int) -> Vector2i:
-        for tile: Vector2i in game.terrain:
-            if AI._range(tile, home) == steps and Game.Movement.is_ground_passable(game.terrain, tile) \
-                    and not game.is_wall(tile) and not game.locations.has(tile) and not game._movement_plan(1).route(tile).is_empty():
-                return tile
-        return AI.NO_TARGET
-    var field: Vector2i = spot.call(3)
-    var enemy: Dictionary = game.factions[2].armies.values()[0]
-    enemy.tile = spot.call(6)
-    enemy.heroes[0].leadership = 900
-    var arm := func(force: Dictionary, count: int) -> void:
-        force.troops = {"spearmen": count, "archers": count}
-        force.troop_origins = Game.TroopRoster.from_counts(force.troops, "Human")
-    army.tile = field
-    arm.call(army, 10)
-    arm.call(enemy, 200)
-    game._update_scouting(1)
-    game._visible[1][enemy.tile] = true
-    check.call(field != AI.NO_TARGET and enemy.tile != AI.NO_TARGET and AI._shelter(game, army, {}).get("move") == home, "an army falls back to its capital")
-    army.tile = home
-    check.call(AI._shelter(game, army, {}) == {"hold": true}, "and stays there")
-    arm.call(enemy, 1)
-    check.call(AI._shelter(game, army, {}).is_empty(), "a weak enemy keeps nobody at home")
-    arm.call(enemy, 200)
-    game._forging[2] = {}
-    check.call(AI._shelter(game, army, {}).is_empty(), "nor does any while a rival forges the Crown")
-    game._forging.erase(2)
-    game._visible[1].erase(enemy.tile)
-    check.call(AI._shelter(game, army, {}).is_empty(), "an enemy out of sight does not count")
     check.call(AI._duels(game) and not AI._duels(Game.new(1, 3, Game.EXTRA_SMALL)), "this is for larger maps with two kingdoms")
     game.ai_difficulties[1] = Game.AiDifficulty.NORMAL
     check.call(not AI._duels(game), "and for Hard only")

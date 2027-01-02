@@ -153,7 +153,7 @@ All levels use the same scouting, estimates, commands and battle rules as a play
 3. Neutral cities near home are taken as soon as the estimate allows. Every city builds and recruits, and armies return for recruits.
 4. An army marches with troops worth 60 leadership plus 2 for every day, or 90% of its hero's limit; not only the champion's (#959). It then leaves finds, guards and neutral cities alone unless they lie close: a way counts three times as long as before. It goes to the nearest rival city it has seen, or explores toward the far corners to find one. While it knows a rival city it goes back for recruits that add at least a third to it, a quarter once it is out of sight of the gate. Within 8 squares of a city that is too strong, with no weaker one in sight, it joins an army within 8 squares that has at least as many troops and room for its heroes; otherwise it waits for recruits. The others keep gathering or wait in a city.
 
-**One kingdom against one (#961).** On every map but Extra Small, when the campaign has two kingdoms, Hard builds for war: Barracks, Archery Range, Stables, City Walls and Aerie before Market, Town Hall, Siege Workshop and City Hall. An army that sees a rival army within 11 squares against which its estimate is Risky goes to an own city and stays there while it is near, the capital before others. While a rival forges the Crown it does not.
+**One kingdom against one (#961).** On every map but Extra Small, when the campaign has two kingdoms, Hard builds for war: Barracks, Archery Range, Stables, City Walls and Aerie before Market, Town Hall, Siege Workshop and City Hall.
 
 New Campaign names the advantage of Hard rivals in numbers under the players, and so does its explanation of the levels.
 
@@ -544,7 +544,7 @@ Every settlement fills 3 × 3 squares with one gate in the middle of a side. The
 | Starting capital | +10 |
 | Neutral cities and capitals against Normal / Hard rivals (section 4.4) | +16 / +36 |
 
-So a fully built city holds 80, a starting capital 90, before the last line.
+So a fully built city holds 80, a starting capital 90 (216 for a Hard rival, whose extra room in 4.4 stays with the city), before the last line.
 
 ## 15.2 Garrison and visitors
 
@@ -1240,7 +1240,7 @@ The rule stands in the section; this list says when and where it was decided.
 | 2026-12-30 | #936 | Recruit in a full city | 31.5 |
 | 2027-01-01 | #957 | Hard holds its capital on Extra Small | 4.4 |
 | 2027-01-02 | #959 | On larger maps every strong army of Hard marches | 4.4 |
-| 2027-01-02 | #961 | A bigger, visible head start for Hard; it builds for war and avoids stronger armies | 4.4 |
+| 2027-01-02 | #961 | A bigger, visible head start for Hard; against one kingdom it builds for war | 4.4 |
 
 **Still open for tuning,** without a decision to change them: scouting tiers and forecast limits, the levels of the computer rivals, the numbers of guards, target lengths, prices of return.
 
