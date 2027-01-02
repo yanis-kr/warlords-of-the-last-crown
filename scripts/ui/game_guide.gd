@@ -13,6 +13,7 @@ const Heroes = preload("res://scripts/core/heroes.gd")
 const Movement = preload("res://scripts/core/movement.gd")
 const MovementFormat = preload("res://scripts/core/movement_format.gd")
 const Production = preload("res://scripts/core/production.gd")
+const Tavern = preload("res://scripts/core/tavern.gd")
 const RosterNames = preload("res://scripts/ui/settlement_summary.gd")
 
 const TROOP_ORDER: Array[String] = ["spearmen", "archers", "cavalry", "giant_eagles", "heavy_shooters", "dragons"]
@@ -62,7 +63,7 @@ Luck changes each side's damage by up to a fifth in every round. The forecast al
             ["One at a time", "Open a city and tap a building site. Each city builds one thing at a time, and work stops while the city is occupied."],
             ["Income", "Your kingdom earns %d gold a day plus %d for each city. A Market adds %d. A Town Hall adds %d, and a City Hall raises that to %d." % [
                 Economy.BASIC_FACTION_INCOME, _city_income([]), _added_income("Market"), _added_income("Town Hall"), _added_income("City Hall")]],
-            ["City Hall", "Each hero who comes to a city of your kingdom with a City Hall gains %d experience, once in each city. A new hero gains it on returning, not when hired." % Construction.CITY_HALL_XP],
+            ["Town Hall and City Hall", "Each hero who comes to a city of your kingdom with a Town Hall gains %d experience, once in each city. A City Hall gives another %d. A new hero gains it on returning, not when hired." % [Construction.HALL_XP, Construction.HALL_XP]],
             ["Buildings", _buildings()],
         ]},
         {"title": "Recruiting", "art": "building_barracks_human", "sections": [
@@ -82,7 +83,7 @@ Luck changes each side's damage by up to a fifth in every round. The forecast al
             ["Three classes", "A Warlord makes troops attack harder. A Warden makes them harder to hurt. A Ranger moves farther and sees farther."],
             ["Experience", "Heroes gain experience from battles, captured cities and discoveries. The highest level is %d." % Heroes.MAX_LEVEL],
             ["Level up", "At each new level you choose one of three improvements. It works at once, even in the middle of a move. Levels %s bring a new title with its own power." % _rank_levels()],
-            ["Hiring heroes", "Hire more heroes at a Tavern. Your kingdom can only have a limited number at once."],
+            ["Hiring heroes", "Hire more heroes at a Tavern. The first costs %d gold, and each further one %d more. Your kingdom can only have a limited number at once." % [Tavern.BASE_PRICE, Tavern.PRICE_STEP]],
         ]},
         {"title": "Artifacts", "art": "artifact_sword_of_dominion", "sections": [
             ["Wearing them", "A hero wears one artifact of each kind. A better one is put on by itself, and the other goes into the backpack. You can change this on the hero screen."],
